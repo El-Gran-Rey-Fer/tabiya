@@ -1,0 +1,143 @@
+// Repertorio como grafo de posiciones.
+// Cada posición se identifica por su EPD (FEN sin contadores de jugadas),
+// así dos órdenes de jugadas que transponen comparten nodo.
+
+import { parsePgn, startingPosition, type Node, type PgnNodeData } from 'chessops/pgn';
+import { parseSan, makeSan } from 'chessops/san';
+import { makeFen } from 'chessops/fen';
+import { makeUci } from 'chessops/util';
+import type { Position } from 'chessops/chess';
+import type { Color } from 'chessops/types';
+
+export type { Color };
+
+export interface RepMove {
+  from: string; // EPD de origen
+  to: string; // EPD de destino
+  san: string;
+  uci: string;
+  /** true si la jugada la hace el dueño del repertorio */
+  ours: boolean;
+}
+
+export interface Repertoire {
+  color: Color;
+  root: string;
+  /** EPD -> FEN completo (para pintar el tablero) */
+  positions: Map<string, string>;
+  /** EPD de origen -> jugadas del libro desde esa posición */
+  moves: Map<string, RepMove[]>;
+}
+
+export const epd = (pos: Position): string => makeFen(pos.toSetup(), { epd: true });
+
+export function emptyRepertoire(color: Color, rootPos: Position): Repertoire {
+  const root = epd(rootPos);
+  return {
+    color,
+    root,
+    positions: new Map([[root, makeFen(rootPos.toSetup())]]),
+    moves: new Map(),
+  };
+}
+
+function addMove(rep: Repertoire, before: Position, san: string): Position | undefined {
+  const move = parseSan(before, san);
+  if (!move) return undefined;
+  const from = epd(before);
+  const canonicalSan = makeSan(before, move);
+  const after = before.clone();
+  after.play(move);
+  const to = epd(after);
+  if (!rep.positions.has(to)) rep.positions.set(to, makeFen(after.toSetup()));
+  const list = rep.moves.get(from) ?? [];
+  if (!list.some((m) => m.uci === makeUci(move))) {
+    list.push({ from, to, san: canonicalSan, uci: makeUci(move), ours: before.turn === rep.color });
+    rep.moves.set(from, list);
+  }
+  return after;
+}
+
+function walkTree(rep: Repertoire, node: Node<PgnNodeData>, pos: Position, errors: string[]) {
+  for (const child of node.children) {
+    const after = addMove(rep, pos, child.data.san);
+    if (!after) {
+      errors.push(`Jugada ilegal o mal escrita: ${child.data.san}`);
+      continue;
+    }
+    walkTree(rep, child, after, errors);
+  }
+}
+
+/** Importa uno o varios PGN (con variantes) a un repertorio del color dado. */
+export function importPgn(pgn: string, color: Color, into?: Repertoire) {
+  const games = parsePgn(pgn);
+  const errors: string[] = [];
+  let rep = into;
+  for (const game of games) {
+    const start = startingPosition(game.headers);
+    if (start.isErr) {
+      errors.push('Posición inicial no válida en una partida del PGN');
+      continue;
+    }
+    const pos = start.unwrap();
+    if (!rep) rep = emptyRepertoire(color, pos);
+    if (!rep.positions.has(epd(pos))) rep.positions.set(epd(pos), makeFen(pos.toSetup()));
+    walkTree(rep, game.moves, pos, errors);
+  }
+  return { repertoire: rep, errors, games: games.length };
+}
+
+/** Posiciones donde le toca mover al dueño y el libro tiene respuesta: las futuras tarjetas. */
+export function cardPositions(rep: Repertoire): string[] {
+  const out: string[] = [];
+  for (const [from, list] of rep.moves) if (list.some((m) => m.ours)) out.push(from);
+  return out;
+}
+
+export type DeviationKind =
+  /** En mi turno, el libro tenía jugada y jugué otra */
+  | 'mine'
+  /** El rival jugó algo que el libro no cubre */
+  | 'gap'
+  /** Se llegó al final de una línea preparada */
+  | 'end';
+
+export interface Deviation {
+  kind: DeviationKind;
+  /** medio movimiento (1 = primera jugada de blancas) */
+  ply: number;
+  position: string;
+  expected: string[];
+  played?: string;
+}
+
+/**
+ * Recorre la línea principal de una partida contra el repertorio y devuelve
+ * el primer punto donde sale del libro. Compara por posición, así que las
+ * transposiciones no cuentan como desviación.
+ */
+export function findDeviation(rep: Repertoire, gamePgn: string): Deviation | undefined {
+  const [game] = parsePgn(gamePgn);
+  if (!game) return undefined;
+  const start = startingPosition(game.headers);
+  if (start.isErr) return undefined;
+  const pos = start.unwrap();
+  let ply = 0;
+  for (const data of game.moves.mainline()) {
+    ply++;
+    const key = epd(pos);
+    const book = rep.moves.get(key) ?? [];
+    const move = parseSan(pos, data.san);
+    if (!move) return undefined;
+    const uci = makeUci(move);
+    const san = makeSan(pos, move);
+    if (book.length === 0) return { kind: 'end', ply, position: key, expected: [], played: san };
+    if (!book.some((m) => m.uci === uci)) {
+      const ours = pos.turn === rep.color;
+      return { kind: ours ? 'mine' : 'gap', ply, position: key, expected: book.map((m) => m.san), played: san };
+    }
+    pos.play(move);
+  }
+  return undefined;
+}
