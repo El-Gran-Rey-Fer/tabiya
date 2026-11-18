@@ -119,7 +119,7 @@ export function Explorer({ rep, onSave }: { rep: Repertoire; onSave?: (moves: Re
   return (
     <main>
       <div className="board-wrap">
-        <Board key={tick} fen={fen} orientation={rep.color} lastMove={lastMove} onMove={play} />
+        <Board reset={tick} fen={fen} orientation={rep.color} lastMove={lastMove} onMove={play} />
         <GamePanel tree={tree} current={current} base={base} notice={notice} onSelect={select} pending={pendingKeys}>
           {onSave && (
             <div className="introduce">

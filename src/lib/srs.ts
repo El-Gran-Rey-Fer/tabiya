@@ -18,6 +18,13 @@ export const SRS_PARAMS = generatorParameters({
 
 const scheduler = fsrs(SRS_PARAMS);
 
+/**
+ * Mientras una posición no lleve estos aciertos seguidos, la juegas tú aunque
+ * no toque repasarla (al pasar por ella camino de otra). Así no se hace sola
+ * una jugada que aún no te sabes bien.
+ */
+export const REINFORCE_STREAK = 3;
+
 /** Tras ver una posición nueva con la flecha, vuelve a los 10 minutos para probarla de verdad. */
 export const PREVIEW_MINUTES = 10;
 
