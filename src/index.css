@@ -146,3 +146,4 @@ p.pos-stats { display: block; }
 .offline-status { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; background: #374151; color: #e5e7eb; white-space: nowrap; }
 .offline-status.off { background: #7c2d12; color: #ffedd5; }
 .pos-stats-title dd { font-size: 1rem; }
+.rep-summary { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 0 0 12px; font-size: 0.92rem; }
