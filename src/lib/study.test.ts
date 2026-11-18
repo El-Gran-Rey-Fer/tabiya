@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { importPgn } from './repertoire';
+import { buildTree } from './tree';
+import { buildPlan, continueLine, counts, nextTarget } from './study';
+import { grade, isDue, isNew, previewed, type CardRow } from './srs';
+
+const pgn = '1. e4 c5 (1... e5 2. Nf3 Nc6 3. Bb5) 2. d4 cxd4 3. c3 dxc3 4. Nxc3 Nc6 5. Nf3 d6 6. Bc4 *';
+const setup = () => {
+  const rep = importPgn(pgn, 'white').repertoire!;
+  return { rep, tree: buildTree(rep) };
+};
+const now = new Date('2026-11-18T12:00:00Z');
+
+describe('plan de repaso', () => {
+  it('ordena por líneas y respeta la profundidad', () => {
+    const { tree } = setup();
+    const plan = buildPlan(tree, new Map(), { maxDepth: 3, now });
+    // Posiciones con jugada blanca hasta la jugada 3: raíz, tras 1...c5, tras 2...cxd4, tras 1...e5, tras 2...Nc6
+    expect(plan.order.map((o) => o.node.children.find((c) => c.move!.ours)!.move!.san)).toEqual(['e4', 'd4', 'c3', 'Nf3', 'Bb5']);
+    expect(counts(plan)).toEqual({ due: 0, fresh: 5, later: 0 });
+  });
+
+  it('primero lo que toca hoy, luego lo nuevo; la línea sigue hacia lo pendiente', () => {
+    const { tree } = setup();
+    const cards = new Map<string, CardRow>();
+    const root = tree.root;
+    // La raíz ya aprendida y para dentro de mucho; la posición tras 1...c5 vence hoy.
+    const learned = (epd: string, at: Date) => grade(grade(undefined, epd, true, at), epd, true, new Date(at.getTime() + 11 * 60e3));
+    cards.set(root.epd, learned(root.epd, new Date('2026-11-17T08:00:00Z')));
+    const afterC5 = tree.byId.get('e2e4 c7c5')!;
+    const old = learned(afterC5.epd, new Date('2026-10-01T08:00:00Z'));
+    cards.set(afterC5.epd, { ...old, fsrs: { ...old.fsrs!, due: new Date('2026-11-18T00:00:00Z') } });
+
+    const plan = buildPlan(tree, cards, { maxDepth: 8, now });
+    expect(plan.statusOf.get('')).toBe('later');
+    expect(nextTarget(plan)!.id).toBe('e2e4 c7c5');
+    // Desde 1.e4 el rival "elige" la rama con algo pendiente: c5 (la primera).
+    expect(continueLine(tree, plan, tree.byId.get('e2e4')!)!.move!.san).toBe('c5');
+  });
+
+  it('repertorio de negras: la primera tarjeta es tras la jugada blanca', () => {
+    const rep = importPgn('1. e4 c6 (1. d4 d5) 2. d4 d5 *', 'black').repertoire!;
+    const tree = buildTree(rep);
+    const plan = buildPlan(tree, new Map(), { maxDepth: 8, now });
+    expect(nextTarget(plan)!.id).toBe('e2e4');
+    expect(continueLine(tree, plan, tree.root)!.move!.san).toBe('e4');
+  });
+
+  it('vista con la flecha: no se puntúa y vuelve a los 10 minutos', () => {
+    const v = previewed('x', now);
+    expect(isNew(v)).toBe(false);
+    expect(isDue(v, now)).toBe(false);
+    expect(isDue(v, new Date(now.getTime() + 11 * 60e3))).toBe(true);
+    expect(grade(v, 'x', true, now).successes).toBe(1);
+  });
+
+  it('acierto y fallo', () => {
+    const a = grade(undefined, 'x', true, now);
+    expect(a.successes).toBe(1);
+    expect(a.streak).toBe(1);
+    const b = grade(a, 'x', false, new Date(now.getTime() + 20 * 60e3));
+    expect(b.failures).toBe(1);
+    expect(b.streak).toBe(0);
+    // Tras fallar vuelve en minutos, no en días.
+    expect(new Date(b.due!).getTime() - now.getTime()).toBeLessThan(60 * 60e3);
+  });
+});

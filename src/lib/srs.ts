@@ -1,0 +1,66 @@
+// Repetición espaciada con FSRS (el algoritmo de Anki).
+// Los parámetros se ajustan aquí, por detrás; el usuario no los ve.
+// Solo hay dos respuestas: acierto (Good) o fallo (Again). La dificultad de cada
+// posición la lleva FSRS: si fallas a menudo, los plazos crecen más despacio.
+
+import { createEmptyCard, fsrs, generatorParameters, Rating, State, type Card } from 'ts-fsrs';
+
+export const SRS_PARAMS = generatorParameters({
+  // Probabilidad buscada de acordarse el día del repaso. Con 0.97, acertando
+  // siempre: 1, 2, 4, 7, 13, 22, 36, 58, 90 días... y más de un año hacia el
+  // acierto 13. Con 0.9 los plazos se disparaban (3 años al sexto acierto).
+  request_retention: 0.97,
+  maximum_interval: 1095, // como mucho, 3 años sin ver una posición
+  enable_fuzz: true, // reparte un poco las fechas para que no se amontonen
+  learning_steps: ['10m'], // primer intento fallado: vuelve a los 10 minutos
+  relearning_steps: ['5m'], // tras un fallo: vuelve a los 5 minutos, en la misma sesión
+});
+
+const scheduler = fsrs(SRS_PARAMS);
+
+/** Tras ver una posición nueva con la flecha, vuelve a los 10 minutos para probarla de verdad. */
+export const PREVIEW_MINUTES = 10;
+
+/** Estado de una tarjeta tal y como se guarda en la base de datos. */
+export interface CardRow {
+  epd: string;
+  /** null = el algoritmo aún no la ha puntuado (nunca vista, o solo vista con la flecha) */
+  fsrs: Card | null;
+  due: string | null;
+  successes: number;
+  failures: number;
+  streak: number;
+}
+
+/** Nunca vista: toca enseñarla con la flecha. */
+export const isNew = (c: CardRow | undefined) => !c || (!c.fsrs && !c.due) || c.fsrs?.state === State.New;
+/** Toca repasarla ya (incluida una vista con la flecha cuyo plazo ha pasado). */
+export const isDue = (c: CardRow | undefined, now: Date) =>
+  !!c && !isNew(c) && new Date(c.fsrs ? c.fsrs.due : c.due!) <= now;
+
+/** Vista por primera vez con la flecha: no se puntúa, solo se programa la prueba. */
+export function previewed(epd: string, now: Date): CardRow {
+  return {
+    epd, fsrs: null, due: new Date(now.getTime() + PREVIEW_MINUTES * 60e3).toISOString(),
+    successes: 0, failures: 0, streak: 0,
+  };
+}
+
+/** Las fechas llegan de la base de datos como texto. */
+function revive(card: Card): Card {
+  return { ...card, due: new Date(card.due), last_review: card.last_review ? new Date(card.last_review) : undefined };
+}
+
+/** Resultado de responder una posición: la tarjeta nueva y lo que se guarda en el historial. */
+export function grade(prev: CardRow | undefined, epd: string, correct: boolean, now: Date): CardRow {
+  const card = prev?.fsrs ? revive(prev.fsrs) : createEmptyCard(now);
+  const next = scheduler.next(card, now, correct ? Rating.Good : Rating.Again).card;
+  return {
+    epd,
+    fsrs: next,
+    due: next.due.toISOString(),
+    successes: (prev?.successes ?? 0) + (correct ? 1 : 0),
+    failures: (prev?.failures ?? 0) + (correct ? 0 : 1),
+    streak: correct ? (prev?.streak ?? 0) + 1 : 0,
+  };
+}
