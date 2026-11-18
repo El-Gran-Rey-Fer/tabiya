@@ -5,7 +5,7 @@ import { Library } from './components/Library';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
-import { deleteRepertoire, loadRepertoire } from './lib/store';
+import { addMoves, deleteRepertoire, loadRepertoire } from './lib/store';
 import { useSession } from './lib/useSession';
 
 interface Open {
@@ -52,7 +52,7 @@ export default function App() {
 }
 
 function OpenRepertoire({ open, onBack, onReload }: {
-  open: Open; onBack: () => void; onReload: () => void;
+  open: Open; onBack: () => void; onReload: () => Promise<void>;
 }) {
   const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
 
@@ -66,7 +66,7 @@ function OpenRepertoire({ open, onBack, onReload }: {
         <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0}>⬇ Exportar PGN</button>
         <button className="danger" onClick={() => setModal('delete')}>🗑 Borrar</button>
       </div>
-      <Explorer key={open.repertoire.moves.size} rep={open.repertoire} />
+      <Explorer rep={open.repertoire} onSave={async (moves) => { await addMoves(open.id, moves); await onReload(); }} />
       {modal === 'props' && (
         <PropertiesModal id={open.id} name={open.name} color={open.repertoire.color}
           onClose={() => setModal(null)} onSaved={() => { setModal(null); onReload(); }} />

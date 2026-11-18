@@ -2,8 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Board } from './Board';
 import { GamePanel } from './GamePanel';
 import { TreeView } from './TreeView';
-import { findDeviation, type Deviation, type Repertoire } from '../lib/repertoire';
-import { buildTree } from '../lib/tree';
+import { Modal } from './Modal';
+import { boardMove, findDeviation, withMoves, type Deviation, type RepMove, type Repertoire } from '../lib/repertoire';
+import { buildTree, moveKey } from '../lib/tree';
+
+type Added = NonNullable<ReturnType<typeof boardMove>>;
 
 const KIND_LABEL: Record<Deviation['kind'], string> = {
   mine: 'Me desvié yo',
@@ -13,9 +16,19 @@ const KIND_LABEL: Record<Deviation['kind'], string> = {
 
 const parentId = (id: string) => id.split(' ').slice(0, -1).join(' ');
 
-/** Tablero sincronizado con el árbol del repertorio, y comprobación de una partida. */
-export function Explorer({ rep }: { rep: Repertoire }) {
-  const tree = useMemo(() => buildTree(rep), [rep]);
+/**
+ * Tablero sincronizado con el árbol del repertorio, y comprobación de una partida.
+ * Con onSave se puede activar el modo introducir: las jugadas que no están en el
+ * libro se añaden como provisionales hasta que se guardan o se descartan.
+ */
+export function Explorer({ rep, onSave }: { rep: Repertoire; onSave?: (moves: RepMove[]) => Promise<void> }) {
+  const [introducing, setIntroducing] = useState(false);
+  const [pending, setPending] = useState<Added[]>([]);
+  const [confirm, setConfirm] = useState<Added | null>(null);
+  const [saving, setSaving] = useState(false);
+  const shown = useMemo(() => withMoves(rep, pending), [rep, pending]);
+  const pendingKeys = useMemo(() => new Set(pending.map((p) => moveKey(p.move))), [pending]);
+  const tree = useMemo(() => buildTree(shown), [shown]);
   const [current, setCurrent] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [tick, setTick] = useState(0); // recoloca el tablero tras una jugada fuera de libro
@@ -25,7 +38,7 @@ export function Explorer({ rep }: { rep: Repertoire }) {
   const node = tree.byId.get(current) ?? tree.root;
   // En una transposición, la continuación está en el nodo donde se despliega la posición.
   const base = node.transposedTo !== undefined ? tree.byId.get(node.transposedTo)! : node;
-  const fen = rep.positions.get(node.epd)!;
+  const fen = shown.positions.get(node.epd)!;
   const lastMove = node.move ? ([node.move.uci.slice(0, 2), node.move.uci.slice(2, 4)] as [string, string]) : undefined;
 
   function select(id: string) {
@@ -33,15 +46,57 @@ export function Explorer({ rep }: { rep: Repertoire }) {
     setCurrent(id);
   }
 
-  function play(uci: string) {
-    const child = base.children.find((c) => c.move!.uci.startsWith(uci));
-    if (!child) {
+  const childId = (uci: string) => (base.id ? `${base.id} ${uci}` : uci);
+  const resetBoard = () => setTick((t) => t + 1);
+
+  function play(orig: string, dest: string) {
+    const made = boardMove(fen, orig, dest, rep.color);
+    if (!made) return resetBoard();
+    const child = base.children.find((c) => c.move!.uci === made.move.uci);
+    if (child) return select(child.id);
+    if (!introducing) {
       setNotice('Fuera de libro');
-      setTick((t) => t + 1);
-      return;
+      return resetBoard();
     }
-    select(child.id);
+    // Lo normal es una sola jugada propia por posición: si ya hay otra, se pregunta.
+    if (made.move.ours && base.children.some((c) => c.move!.ours)) return setConfirm(made);
+    add(made);
   }
+
+  function add(made: Added) {
+    setPending((p) => [...p, made]);
+    select(childId(made.move.uci));
+  }
+
+  function discard() {
+    // Vuelve a la última posición que sigue existiendo sin las provisionales.
+    const saved = buildTree(rep);
+    let id = current;
+    while (id && !saved.byId.has(id)) id = parentId(id);
+    setPending([]);
+    select(id);
+  }
+
+  async function save() {
+    if (!onSave) return;
+    setSaving(true);
+    try {
+      await onSave(pending.map((p) => p.move));
+      setPending([]);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Avisa antes de cerrar la pestaña con jugadas sin guardar.
+  useEffect(() => {
+    if (pending.length === 0) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [pending.length]);
 
   // Flechas del teclado: ← atrás, → adelante si solo hay una continuación.
   useEffect(() => {
@@ -57,11 +112,31 @@ export function Explorer({ rep }: { rep: Repertoire }) {
   return (
     <main>
       <div className="board-wrap">
-        <Board key={tick} fen={fen} orientation={rep.color} lastMove={lastMove} onMove={(o, d) => play(o + d)} />
-        <GamePanel tree={tree} current={current} base={base} notice={notice} onSelect={select} />
+        <Board key={tick} fen={fen} orientation={rep.color} lastMove={lastMove} onMove={play} />
+        <GamePanel tree={tree} current={current} base={base} notice={notice} onSelect={select} pending={pendingKeys}>
+          {onSave && (
+            <div className="introduce">
+              <button className={introducing ? 'primary' : ''} aria-pressed={introducing}
+                disabled={introducing && pending.length > 0}
+                title={introducing && pending.length > 0 ? 'Guarda o descarta las jugadas nuevas antes de salir' : undefined}
+                onClick={() => { setIntroducing(!introducing); setNotice(null); }}>
+                ✚ Introducir
+              </button>
+              {introducing && pending.length === 0 && <span className="muted">Mueve en el tablero para añadir jugadas.</span>}
+              {pending.length > 0 && (
+                <>
+                  <button className="primary" disabled={saving} onClick={save}>
+                    {saving ? 'Guardando…' : `Guardar ${pending.length} ${pending.length === 1 ? 'jugada' : 'jugadas'}`}
+                  </button>
+                  <button disabled={saving} onClick={discard}>Descartar</button>
+                </>
+              )}
+            </div>
+          )}
+        </GamePanel>
       </div>
       <aside>
-        <TreeView tree={tree} current={current} onSelect={select} />
+        <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} />
 
         <details className="check-game">
           <summary>Comprobar una partida</summary>
@@ -77,6 +152,21 @@ export function Explorer({ rep }: { rep: Repertoire }) {
           )}
         </details>
       </aside>
+      {confirm && (
+        <Modal
+          title="¿Añadir una alternativa?"
+          onClose={() => { setConfirm(null); resetBoard(); }}
+          footer={<>
+            <button onClick={() => { setConfirm(null); resetBoard(); }}>Cancelar</button>
+            <button className="primary" onClick={() => { add(confirm); setConfirm(null); }}>Añadir</button>
+          </>}
+        >
+          <p>
+            En esta posición ya juegas {base.children.filter((c) => c.move!.ours).map((c) => c.move!.san).join(', ')}.
+            ¿Quieres añadir también {confirm.move.san}?
+          </p>
+        </Modal>
+      )}
     </main>
   );
 }

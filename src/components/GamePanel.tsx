@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { loadOpenings, openingName } from '../lib/openings';
-import { moveNumber, pathTo, type Tree, type TreeNode } from '../lib/tree';
+import { moveClass, moveNumber, pathTo, type Tree, type TreeNode } from '../lib/tree';
 
 /** Panel de partida: apertura, línea actual y navegación, como en ChessTempo. */
-export function GamePanel({ tree, current, base, notice, onSelect }: {
+export function GamePanel({ tree, current, base, notice, onSelect, pending, children }: {
   tree: Tree; current: string; base: TreeNode; notice: string | null; onSelect: (id: string) => void;
+  pending?: Set<string>; children?: React.ReactNode;
 }) {
   const [, setReady] = useState(false);
   useEffect(() => { loadOpenings().then(() => setReady(true)); }, []);
@@ -24,7 +25,7 @@ export function GamePanel({ tree, current, base, notice, onSelect }: {
           return (
             <span key={n.id}>
               {(white || i === 0) && <span className="num">{number}{white ? '.' : '...'}</span>}
-              <button className={`tree-move ${n.move!.ours ? 'ours' : 'theirs'}${n.id === current ? ' current' : ''}`} onClick={() => onSelect(n.id)}>
+              <button className={moveClass(n, current, pending)} onClick={() => onSelect(n.id)}>
                 {n.move!.san}
               </button>
             </span>
@@ -38,6 +39,7 @@ export function GamePanel({ tree, current, base, notice, onSelect }: {
         {base.children.length > 1 && <span className="muted">{base.children.length} continuaciones: elige en el tablero o en el árbol</span>}
         {notice && <span className="error">{notice}</span>}
       </div>
+      {children}
     </section>
   );
 }
