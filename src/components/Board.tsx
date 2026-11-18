@@ -30,9 +30,26 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
   onMoveRef.current = onMove;
 
   useEffect(() => {
-    if (!el.current) return;
-    api.current = Chessground(el.current, {});
-    return () => api.current?.destroy();
+    const node = el.current;
+    if (!node) return;
+    api.current = Chessground(node, {});
+    // El tablero guarda dónde está en la pantalla. Si algo de encima cambia de
+    // altura y lo empuja, esa medida queda vieja y un toque en e2 cae en e1.
+    // Se vuelve a medir justo al tocar, y se redibuja si cambia de tamaño.
+    const remeasure = () => api.current?.state.dom.bounds.clear();
+    const opts = { capture: true, passive: true } as const;
+    node.addEventListener('mousedown', remeasure, opts);
+    node.addEventListener('touchstart', remeasure, opts);
+    node.addEventListener('pointerdown', remeasure, opts);
+    const ro = new ResizeObserver(() => api.current?.redrawAll());
+    ro.observe(node);
+    return () => {
+      node.removeEventListener('mousedown', remeasure, opts);
+      node.removeEventListener('touchstart', remeasure, opts);
+      node.removeEventListener('pointerdown', remeasure, opts);
+      ro.disconnect();
+      api.current?.destroy();
+    };
   }, []);
 
   useEffect(() => {
