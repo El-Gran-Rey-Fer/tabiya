@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardPositions, findDeviation, importPgn } from './repertoire';
+import { cardPositions, findDeviation, importPgn, boardMove } from './repertoire';
 
 // Repertorio de negras contra 1.e4 con una variante y una transposición:
 // 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5  y  1.Nf3 Nc6 2.e4 e5 (misma posición tras 2...e5)
@@ -77,5 +77,25 @@ describe('newMoves', () => {
     const base = importPgn('1. e4 e5 2. Nf3 Nc6 *', 'black').repertoire!;
     const extra = importPgn('1. e4 e5 2. Nf3 Nc6 3. Bc4 (3. Bb5 a6) 3... Bc5 *', 'black').repertoire!;
     expect(newMoves(base, extra).map((m) => m.san).sort()).toEqual(['Bb5', 'Bc4', 'Bc5', 'a6']);
+  });
+});
+
+describe('boardMove', () => {
+  const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  it('crea la jugada con SAN y de quién es', () => {
+    const r = boardMove(start, 'e2', 'e4', 'white')!;
+    expect(r.move.san).toBe('e4');
+    expect(r.move.ours).toBe(true);
+    expect(boardMove(start, 'e2', 'e5', 'white')).toBeUndefined();
+  });
+  it('el enroque arrastrando el rey coincide con el del PGN', () => {
+    const rep = importPgn('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O *', 'white').repertoire!;
+    const castle = [...rep.moves.values()].flat().find((m) => m.san === 'O-O')!;
+    const fen = rep.positions.get(castle.from)!;
+    expect(boardMove(fen, 'e1', 'g1', 'white')!.move.uci).toBe(castle.uci);
+  });
+  it('corona a dama', () => {
+    const r = boardMove('8/P6k/8/8/8/8/8/K7 w - - 0 1', 'a7', 'a8', 'white')!;
+    expect(r.move.san).toBe('a8=Q');
   });
 });

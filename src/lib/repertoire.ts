@@ -4,9 +4,9 @@
 
 import { parsePgn, startingPosition, type Node, type PgnNodeData } from 'chessops/pgn';
 import { parseSan, makeSan } from 'chessops/san';
-import { makeFen } from 'chessops/fen';
-import { makeUci } from 'chessops/util';
-import type { Position } from 'chessops/chess';
+import { makeFen, parseFen } from 'chessops/fen';
+import { makeUci, parseUci } from 'chessops/util';
+import { Chess, normalizeMove, type Position } from 'chessops/chess';
 import type { Color } from 'chessops/types';
 
 export type { Color };
@@ -166,4 +166,44 @@ export function newMoves(base: Repertoire, incoming: Repertoire): RepMove[] {
     for (const m of list) if (!have.some((h) => h.uci === m.uci)) out.push({ ...m, ours: m.ours });
   }
   return out;
+}
+
+/**
+ * Jugada hecha en el tablero (casilla de origen y destino) desde una posición.
+ * Normaliza el enroque (e1g1 y e1h1 son la misma jugada) y corona a dama si
+ * no se indica otra pieza. Devuelve undefined si la jugada no es legal.
+ */
+export function boardMove(fen: string, orig: string, dest: string, color: Color, promotion = 'q') {
+  const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
+  let move = parseUci(orig + dest);
+  if (!move || !('from' in move)) return undefined;
+  const piece = pos.board.get(move.from);
+  const lastRank = dest[1] === '1' || dest[1] === '8';
+  if (piece?.role === 'pawn' && lastRank) move = parseUci(orig + dest + promotion)!;
+  move = normalizeMove(pos, move);
+  if (!pos.isLegal(move)) return undefined;
+  const from = epd(pos);
+  const san = makeSan(pos, move);
+  const ours = pos.turn === color;
+  const after = pos.clone();
+  after.play(move);
+  const result: { move: RepMove; fen: string } = {
+    move: { from, to: epd(after), san, uci: makeUci(move), ours },
+    fen: makeFen(after.toSetup()),
+  };
+  return result;
+}
+
+/** Repertorio con jugadas añadidas (sin tocar el original). */
+export function withMoves(rep: Repertoire, extra: { move: RepMove; fen: string }[]): Repertoire {
+  if (extra.length === 0) return rep;
+  const positions = new Map(rep.positions);
+  const moves = new Map([...rep.moves].map(([k, v]) => [k, [...v]]));
+  for (const { move, fen } of extra) {
+    if (!positions.has(move.to)) positions.set(move.to, fen);
+    const list = moves.get(move.from) ?? [];
+    if (!list.some((m) => m.uci === move.uci)) list.push(move);
+    moves.set(move.from, list);
+  }
+  return { ...rep, positions, moves };
 }

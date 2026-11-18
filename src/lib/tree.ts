@@ -80,3 +80,14 @@ export function pathTo(tree: Tree, id: string): TreeNode[] {
   const ucis = id.split(' ');
   return ucis.map((_, i) => tree.byId.get(ucis.slice(0, i + 1).join(' '))!);
 }
+
+/** Clave de una jugada del grafo, para marcar las provisionales. */
+export const moveKey = (m: { from: string; uci: string }) => `${m.from} ${m.uci}`;
+
+/** Clases CSS de una jugada en el árbol y en el panel. */
+export function moveClass(n: TreeNode, current: string, pending?: Set<string>) {
+  let c = `tree-move ${n.move!.ours ? 'ours' : 'theirs'}`;
+  if (pending?.has(moveKey(n.move!))) c += ' pending';
+  if (n.id === current) c += ' current';
+  return c;
+}
