@@ -43,7 +43,7 @@ describe('plan de repaso', () => {
     const cards = new Map<string, CardRow>();
     const t0 = new Date('2026-11-01T08:00:00Z');
     const plan0 = buildPlan(tree, new Map(), { maxDepth: 2, now });
-    for (const { node } of plan0.order) cards.set(node.epd, grade(undefined, node.epd, true, t0));
+    for (const { node } of plan0.order) cards.set(node.epd, { ...grade(undefined, node.epd, true, t0), successes: 3 });
     // La raíz aprendida (próximo repaso a 10 días): ya no se refuerza.
     const r = cards.get(tree.root.epd)!;
     cards.set(tree.root.epd, { ...r, fsrs: { ...r.fsrs!, state: 2, scheduled_days: 10 } });
@@ -54,14 +54,16 @@ describe('plan de repaso', () => {
     expect(plan.weak.has('e2e4 c7c5')).toBe(true);
   });
 
-  it('una no aprendida acertada hace poco no se vuelve a pedir; si fallaste, sí', () => {
+  it('las 3 primeras veces siempre a mano; después, como mucho cada 12 horas', () => {
     const { tree } = setup();
     const t0 = new Date('2026-11-18T10:00:00Z');
-    const ok = grade(undefined, tree.root.epd, true, t0);
+    const one = grade(undefined, tree.root.epd, true, t0);
+    expect(buildPlan(tree, new Map([[tree.root.epd, one]]), { maxDepth: 8, now: new Date('2026-11-18T10:05:00Z') }).weak.has('')).toBe(true);
+    const ok = { ...one, successes: 3, streak: 3 };
     const later = new Date('2026-11-18T11:00:00Z');
     expect(buildPlan(tree, new Map([[tree.root.epd, ok]]), { maxDepth: 8, now: later }).weak.has('')).toBe(false);
     const bad = grade(ok, tree.root.epd, false, later);
-    const fixed = { ...bad, fsrs: { ...bad.fsrs!, due: new Date('2026-11-20T00:00:00Z') } };
+    const fixed = { ...bad, successes: 3, fsrs: { ...bad.fsrs!, due: new Date('2026-11-20T00:00:00Z') } };
     expect(buildPlan(tree, new Map([[tree.root.epd, fixed]]), { maxDepth: 8, now: new Date('2026-11-18T11:30:00Z') }).weak.has('')).toBe(true);
     // Al día siguiente, sin aprender aún, se vuelve a pedir.
     expect(buildPlan(tree, new Map([[tree.root.epd, ok]]), { maxDepth: 8, now: new Date('2026-11-19T09:00:00Z') }).weak.has('')).toBe(true);
