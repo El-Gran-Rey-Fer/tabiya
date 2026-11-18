@@ -62,6 +62,24 @@ describe('plan de repaso', () => {
     expect(nextTarget(plan)!.id).toBe('e2e4 c7c5');
   });
 
+  it('una rama sigue a través de una transposición', () => {
+    // 1.e4 e6 2.d4 d5 y, en otra rama, 1.d4 d5 2.e4 e6 (misma posición): lo de
+    // después (3.Nc3 Nf6 4.Bg5) se despliega en la primera.
+    const rep = importPgn('1. e4 (1. d4 d5 2. e4 e6) 1... e6 2. d4 d5 3. Nc3 Nf6 4. Bg5 *', 'white').repertoire!;
+    const tree = buildTree(rep);
+    const branch = 'd2d4 d7d5';
+    const plan = buildPlan(tree, new Map(), { maxDepth: 8, now, branch });
+    const sans = plan.order.map((o) => o.node.children.find((c) => c.move!.ours)!.move!.san);
+    expect(sans).toEqual(['e4', 'Nc3', 'Bg5']);
+    // Se llega por el camino de la rama: 1.d4 d5 2.e4 e6 3.Nc3 Nf6
+    const target = plan.order.find((o) => o.node.children.some((c) => c.move!.san === 'Bg5'))!.node;
+    const route = plan.routeOf.get(target.id)!.map((id) => tree.byId.get(id)!.move!.san);
+    expect(route).toEqual(['d4', 'd5', 'e4', 'e6', 'Nc3', 'Nf6']);
+    // Desde la transposición, la línea sigue hacia lo pendiente.
+    const t = tree.byId.get('d2d4 d7d5 e2e4 e7e6')!;
+    expect(continueLine(tree, plan, t)!.move!.san).toBe('Nc3');
+  });
+
   it('repertorio de negras: la primera tarjeta es tras la jugada blanca', () => {
     const rep = importPgn('1. e4 c6 (1. d4 d5) 2. d4 d5 *', 'black').repertoire!;
     const tree = buildTree(rep);
