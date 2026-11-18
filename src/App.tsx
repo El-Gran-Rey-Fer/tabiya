@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Auth } from './components/Auth';
+import { Login, SessionBadge } from './components/Auth';
+import { supabase } from './lib/supabase';
 import { Explorer } from './components/Explorer';
 import { Library } from './components/Library';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
@@ -18,6 +19,7 @@ export default function App() {
   const session = useSession();
   const [open, setOpen] = useState<Open | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [local, setLocal] = useState(false);
 
   async function openRepertoire(id: string) {
     setError(null);
@@ -31,10 +33,14 @@ export default function App() {
 
   return (
     <div className="app">
-      <header>
-        <h1>Tabiya</h1>
-        <Auth session={session} />
-      </header>
+      {session === null && supabase && !local ? null : (
+        <header>
+          <h1>Tabiya</h1>
+          {session && <SessionBadge session={session} />}
+          {session === null && supabase && <button onClick={() => setLocal(false)}>Entrar</button>}
+          {!supabase && <span className="muted">Sin servidor configurado: modo local</span>}
+        </header>
+      )}
       {error && <p className="error">{error}</p>}
 
       {session && !open && <Library onOpen={openRepertoire} />}
@@ -46,7 +52,8 @@ export default function App() {
           onReload={() => openRepertoire(open.id)}
         />
       )}
-      {session === null && <LocalMode />}
+      {session === null && supabase && !local && <Login onTryLocal={() => setLocal(true)} />}
+      {session === null && (local || !supabase) && <LocalMode />}
     </div>
   );
 }
@@ -87,7 +94,7 @@ function LocalMode() {
   const [rep, setRep] = useState<Repertoire | null>(null);
   return (
     <>
-      <p className="muted">Entra con tu email para guardar tus repertorios. Mientras tanto puedes probar con un PGN; no se guardará.</p>
+      <p className="muted">Modo de prueba: sube un PGN para verlo como árbol. No se guarda nada; entra con tu cuenta para guardar tus repertorios.</p>
       <section className="import">
         <select value={color} onChange={(e) => setColor(e.target.value as Color)}>
           <option value="white">Juego con blancas</option>
