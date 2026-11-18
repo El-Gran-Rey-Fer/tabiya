@@ -1,121 +1,112 @@
-import { useMemo, useState } from 'react';
-import { Board } from './components/Board';
+import { useState } from 'react';
 import { Auth } from './components/Auth';
-import { cardPositions, findDeviation, importPgn, type Color, type Deviation, type Repertoire } from './lib/repertoire';
+import { Explorer } from './components/Explorer';
+import { Library } from './components/Library';
+import { importPgn, type Color, type Repertoire } from './lib/repertoire';
+import { deleteRepertoire, loadRepertoire, renameRepertoire } from './lib/store';
+import { useSession } from './lib/useSession';
 
-interface Step {
-  epd: string;
-  lastMove?: [string, string];
-  san?: string;
+interface Open {
+  id: string;
+  name: string;
+  repertoire: Repertoire;
 }
 
-const KIND_LABEL: Record<Deviation['kind'], string> = {
-  mine: 'Me desvié yo',
-  gap: 'Hueco en el libro: el rival jugó algo que no tengo',
-  end: 'Fin de la línea preparada',
-};
-
 export default function App() {
-  const [color, setColor] = useState<Color>('white');
-  const [rep, setRep] = useState<Repertoire | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
-  const [path, setPath] = useState<Step[]>([]);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [tick, setTick] = useState(0); // fuerza a recolocar el tablero tras una jugada fuera de libro
-  const [gamePgn, setGamePgn] = useState('');
-  const [deviation, setDeviation] = useState<Deviation | null | undefined>(undefined);
+  const session = useSession();
+  const [open, setOpen] = useState<Open | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const current = path.at(-1);
-  const fen = rep && current ? rep.positions.get(current.epd)! : undefined;
-  const bookMoves = rep && current ? rep.moves.get(current.epd) ?? [] : [];
-  const cards = useMemo(() => (rep ? cardPositions(rep).length : 0), [rep]);
-
-  async function onFile(file: File) {
-    const text = await file.text();
-    const result = importPgn(text, color);
-    setErrors(result.errors);
-    if (result.repertoire) {
-      setRep(result.repertoire);
-      setPath([{ epd: result.repertoire.root }]);
-      setNotice(null);
-      setDeviation(undefined);
+  async function openRepertoire(id: string) {
+    setError(null);
+    try {
+      const { name, repertoire } = await loadRepertoire(id);
+      setOpen({ id, name, repertoire });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     }
-  }
-
-  function play(uci: string) {
-    const move = bookMoves.find((m) => m.uci.startsWith(uci));
-    if (!move) {
-      setNotice('Fuera de libro');
-      setTick((t) => t + 1);
-      return;
-    }
-    setNotice(null);
-    setPath((p) => [...p, { epd: move.to, san: move.san, lastMove: [move.uci.slice(0, 2), move.uci.slice(2, 4)] }]);
   }
 
   return (
     <div className="app">
       <header>
         <h1>Tabiya</h1>
-        <Auth />
+        <Auth session={session} />
       </header>
+      {error && <p className="error">{error}</p>}
 
-      <section className="import">
-        <label>
-          Repertorio de{' '}
-          <select value={color} onChange={(e) => setColor(e.target.value as Color)}>
-            <option value="white">blancas</option>
-            <option value="black">negras</option>
-          </select>
-        </label>
-        <input type="file" accept=".pgn,text/plain" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
-        {rep && (
-          <span className="muted">
-            {rep.positions.size} posiciones · {cards} tarjetas de repaso
-          </span>
-        )}
-        {errors.length > 0 && <span className="error">{errors.length} jugadas no se pudieron leer</span>}
-      </section>
-
-      {rep && fen && (
-        <main>
-          <div className="board-wrap">
-            <Board key={tick} fen={fen} orientation={rep.color} lastMove={current?.lastMove} onMove={(o, d) => play(o + d)} />
-          </div>
-          <aside>
-            <div className="line">{path.slice(1).map((s) => s.san).join(' ') || 'Posición inicial'}</div>
-            <div className="nav">
-              <button disabled={path.length < 2} onClick={() => setPath((p) => p.slice(0, -1))}>Atrás</button>
-              <button disabled={path.length < 2} onClick={() => setPath((p) => p.slice(0, 1))}>Inicio</button>
-            </div>
-            {notice && <div className="error">{notice}</div>}
-            <h3>Jugadas del libro</h3>
-            {bookMoves.length === 0 ? (
-              <p className="muted">Final de la línea</p>
-            ) : (
-              <ul className="moves">
-                {bookMoves.map((m) => (
-                  <li key={m.uci}>
-                    <button className={m.ours ? 'ours' : ''} onClick={() => play(m.uci)}>{m.san}</button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <h3>Comprobar una partida</h3>
-            <textarea rows={4} placeholder="Pega aquí el PGN de una partida" value={gamePgn} onChange={(e) => setGamePgn(e.target.value)} />
-            <button onClick={() => setDeviation(findDeviation(rep, gamePgn) ?? null)}>Analizar</button>
-            {deviation === null && <p className="muted">La partida no sale del libro.</p>}
-            {deviation && (
-              <p>
-                <strong>{KIND_LABEL[deviation.kind]}</strong> en la jugada {Math.ceil(deviation.ply / 2)}
-                {deviation.ply % 2 ? '.' : '...'} {deviation.played}
-                {deviation.expected.length > 0 && <> (libro: {deviation.expected.join(', ')})</>}
-              </p>
-            )}
-          </aside>
-        </main>
+      {session && !open && <Library onOpen={openRepertoire} />}
+      {session && open && (
+        <OpenRepertoire
+          key={open.id}
+          open={open}
+          onBack={() => setOpen(null)}
+          onRenamed={(name) => setOpen({ ...open, name })}
+        />
       )}
+      {session === null && <LocalMode />}
     </div>
+  );
+}
+
+function OpenRepertoire({ open, onBack, onRenamed }: { open: Open; onBack: () => void; onRenamed: (name: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(open.name);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = (fn: () => Promise<void>) => fn().catch((e) => setError(e instanceof Error ? e.message : String(e)));
+
+  return (
+    <>
+      <div className="rep-header">
+        <button onClick={onBack}>← Mis repertorios</button>
+        {editing ? (
+          <form onSubmit={(e) => { e.preventDefault(); run(async () => { await renameRepertoire(open.id, name.trim()); onRenamed(name.trim()); setEditing(false); }); }}>
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+            <button type="submit" disabled={!name.trim()}>Guardar</button>
+            <button type="button" onClick={() => { setName(open.name); setEditing(false); }}>Cancelar</button>
+          </form>
+        ) : (
+          <>
+            <h2>{open.name}</h2>
+            <button onClick={() => setEditing(true)}>Renombrar</button>
+          </>
+        )}
+        {confirmDelete ? (
+          <span>
+            ¿Borrar este repertorio?{' '}
+            <button className="danger" onClick={() => run(async () => { await deleteRepertoire(open.id); onBack(); })}>Sí, borrar</button>{' '}
+            <button onClick={() => setConfirmDelete(false)}>No</button>
+          </span>
+        ) : (
+          <button onClick={() => setConfirmDelete(true)}>Borrar</button>
+        )}
+      </div>
+      {error && <p className="error">{error}</p>}
+      <Explorer rep={open.repertoire} />
+    </>
+  );
+}
+
+/** Sin sesión: se puede probar con un PGN, pero no se guarda nada. */
+function LocalMode() {
+  const [color, setColor] = useState<Color>('white');
+  const [rep, setRep] = useState<Repertoire | null>(null);
+  return (
+    <>
+      <p className="muted">Entra con tu email para guardar tus repertorios. Mientras tanto puedes probar con un PGN; no se guardará.</p>
+      <section className="import">
+        <select value={color} onChange={(e) => setColor(e.target.value as Color)}>
+          <option value="white">Juego con blancas</option>
+          <option value="black">Juego con negras</option>
+        </select>
+        <input type="file" accept=".pgn,text/plain" onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (f) setRep(importPgn(await f.text(), color).repertoire ?? null);
+        }} />
+      </section>
+      {rep && <Explorer key={rep.root + rep.moves.size} rep={rep} />}
+    </>
   );
 }

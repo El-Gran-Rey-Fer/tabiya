@@ -1,27 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 
-export function Auth() {
-  const [session, setSession] = useState<Session | null>(null);
+export function Auth({ session }: { session: Session | null | undefined }) {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
-  }, []);
-
   if (!supabase) return <span className="muted">Sin servidor configurado: modo local</span>;
+  if (session === undefined) return null;
 
   if (session)
     return (
-      <span>
-        {session.user.email}{' '}
-        <button onClick={() => supabase!.auth.signOut()}>Salir</button>
+      <span className="muted">
+        {session.user.email} <button onClick={() => supabase!.auth.signOut()}>Salir</button>
       </span>
     );
 
