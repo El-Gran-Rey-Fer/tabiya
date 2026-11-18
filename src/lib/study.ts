@@ -10,7 +10,7 @@ export type Status = 'due' | 'new' | 'later';
 
 export interface Plan {
   /** Posiciones con tarjeta, en orden de líneas, con su estado. */
-  order: { node: TreeNode; status: Status; due?: number }[];
+  order: { node: TreeNode; status: Status; due?: number; learned: boolean }[];
   statusOf: Map<string, Status>; // por id de nodo
   /** Ids de nodos cuyo subárbol tiene algo pendiente (due o new). */
   pendingBelow: Set<string>;
@@ -19,9 +19,11 @@ export interface Plan {
 }
 
 export interface PlanOptions {
-  /** Profundidad máxima en jugadas completas (8 = hasta la jugada 8). */
+  /** Profundidad máxima en jugadas completas (8 = hasta la jugada 8). Con rama, cuenta desde su primera jugada. */
   maxDepth: number;
   now: Date;
+  /** Entrenar solo una rama: id del nodo donde empieza (las posiciones de debajo, incluida esa). */
+  branch?: string;
 }
 
 /** El nodo donde se despliega una posición (las transposiciones apuntan a él). */
@@ -30,19 +32,28 @@ export const canonical = (tree: Tree, n: TreeNode) => (n.transposedTo !== undefi
 const isCard = (n: TreeNode) => !n.transposedTo && n.children.some((c) => c.move!.ours);
 const depthOf = (tree: Tree, n: TreeNode) => moveNumber(n.ply + 1, tree.blackStarts).number;
 
+/** Profundidad absoluta para una rama: su primera jugada propia + X - 1 (X = 8: ocho jugadas desde ahí). */
+export function branchMaxDepth(tree: Tree, branchId: string | undefined, maxDepth: number) {
+  if (!branchId) return maxDepth;
+  const start = tree.byId.get(branchId);
+  return start ? depthOf(tree, start) + maxDepth - 1 : maxDepth;
+}
+
 export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOptions): Plan {
   const order: Plan['order'] = [];
   const statusOf = new Map<string, Status>();
   const weak = new Set<string>();
-  const stack = [tree.root];
+  const start = opts.branch ? canonical(tree, tree.byId.get(opts.branch) ?? tree.root) : tree.root;
+  const maxDepth = branchMaxDepth(tree, opts.branch, opts.maxDepth);
+  const stack = [start];
   while (stack.length) {
     const n = stack.pop()!;
     if (n.transposedTo) continue;
-    if (isCard(n) && depthOf(tree, n) <= opts.maxDepth) {
+    if (isCard(n) && depthOf(tree, n) <= maxDepth) {
       const c = cards.get(n.epd);
       const status: Status = isNew(c) ? 'new' : isDue(c, opts.now) ? 'due' : 'later';
       const due = c && !isNew(c) ? new Date(c.fsrs ? c.fsrs.due : c.due!).getTime() : undefined;
-      order.push({ node: n, status, due });
+      order.push({ node: n, status, due, learned: isLearned(c) });
       statusOf.set(n.id, status);
       if (status === 'later' && !isLearned(c)) weak.add(n.id);
     }
@@ -86,13 +97,15 @@ export function continueLine(tree: Tree, plan: Plan, at: TreeNode): TreeNode | u
   return base.children.find((c) => plan.pendingBelow.has(canonical(tree, c).id));
 }
 
-export interface Counts { due: number; fresh: number; later: number }
+/** Contadores: por repasar hoy, y el total repartido en aprendidas, aprendiendo y sin ver. */
+export interface Counts { due: number; learned: number; learning: number; unseen: number }
 export function counts(plan: Plan): Counts {
-  const c = { due: 0, fresh: 0, later: 0 };
+  const c = { due: 0, learned: 0, learning: 0, unseen: 0 };
   for (const o of plan.order) {
     if (o.status === 'due') c.due++;
-    else if (o.status === 'new') c.fresh++;
-    else c.later++;
+    if (o.status === 'new') c.unseen++;
+    else if (o.learned) c.learned++;
+    else c.learning++;
   }
   return c;
 }

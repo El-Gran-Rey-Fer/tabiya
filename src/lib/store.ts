@@ -181,3 +181,19 @@ export async function saveReview(repertoireId: string, card: CardRow, review: {
   });
   if (e) throw e;
 }
+
+/**
+ * Posiciones que tocan ya, por repertorio (para la lista). Es aproximado: no
+ * aplica la profundidad máxima ni mira si la posición sigue en el libro.
+ */
+export async function loadDueCounts(): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db().from('cards').select('repertoire_id')
+      .lte('due', new Date().toISOString()).range(from, from + 999);
+    if (error) throw error;
+    for (const r of data ?? []) out.set(r.repertoire_id, (out.get(r.repertoire_id) ?? 0) + 1);
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}

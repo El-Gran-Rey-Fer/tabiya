@@ -91,3 +91,11 @@ export function moveClass(n: TreeNode, current: string, pending?: Set<string>) {
   if (n.id === current) c += ' current';
   return c;
 }
+
+/** Línea de un nodo en texto: "1.e4 c5 2.d4 cxd4". */
+export function lineText(tree: Tree, id: string): string {
+  return pathTo(tree, id).map((n, i) => {
+    const { number, white } = moveNumber(n.ply, tree.blackStarts);
+    return (white ? `${number}.` : i === 0 ? `${number}...` : '') + n.move!.san;
+  }).join(' ');
+}

@@ -136,3 +136,9 @@ button.link { background: none; border: none; padding: 0; color: #60a5fa; text-d
   padding: 10px 14px; border-radius: 10px; background: #1e3a8a; color: #e0e7ff; border: 1px solid #60a5fa; box-shadow: 0 6px 20px rgba(0,0,0,.45);
   font-size: 0.95rem; line-height: 1.4; text-align: center; animation: detour-in .25s ease-out; }
 @keyframes detour-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.pos-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px 14px; margin: 0; border-top: 1px solid #374151; padding-top: 8px; font-size: 0.88rem; }
+.pos-stats dt { color: #9ca3af; font-size: 0.78rem; }
+.pos-stats dd { margin: 0; }
+p.pos-stats { display: block; }
+.due-badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: #e5c07b; color: #111827; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+.train-branch { justify-self: start; }

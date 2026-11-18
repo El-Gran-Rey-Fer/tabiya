@@ -3,6 +3,7 @@ import { Login, SessionBadge } from './components/Auth';
 import { supabase } from './lib/supabase';
 import { Explorer } from './components/Explorer';
 import { Study } from './components/Study';
+import { buildTree, lineText } from './lib/tree';
 import { Library } from './components/Library';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
@@ -65,7 +66,8 @@ function OpenRepertoire({ open, onBack, onReload }: {
   open: Open; onBack: () => void; onReload: () => Promise<void>;
 }) {
   const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
-  const [studying, setStudying] = useState(!!open.study);
+  // false = explorando; { branch } = estudiando (sin branch, todo el repertorio)
+  const [studying, setStudying] = useState<false | { branch?: string }>(open.study ? {} : false);
   const cards = [...open.repertoire.moves.values()].some((l) => l.some((m) => m.ours));
 
   if (studying)
@@ -73,9 +75,10 @@ function OpenRepertoire({ open, onBack, onReload }: {
       <>
         <div className="rep-header">
           <button onClick={() => setStudying(false)}>← {open.name}</button>
-          <h2>Estudiar</h2>
+          <h2>{studying.branch ? 'Entrenar rama' : 'Estudiar'}</h2>
+          {studying.branch && <span className="muted">{lineText(buildTree(open.repertoire), studying.branch)}</span>}
         </div>
-        <Study repertoireId={open.id} rep={open.repertoire} onExit={() => setStudying(false)} />
+        <Study key={studying.branch ?? ''} repertoireId={open.id} rep={open.repertoire} branch={studying.branch} onExit={() => setStudying(false)} />
       </>
     );
 
@@ -84,13 +87,13 @@ function OpenRepertoire({ open, onBack, onReload }: {
       <div className="rep-header">
         <button onClick={onBack}>← Mis repertorios</button>
         <h2>{open.name}</h2>
-        <button className="primary" disabled={!cards} onClick={() => setStudying(true)}>▶ Estudiar</button>
+        <button className="primary" disabled={!cards} onClick={() => setStudying({})}>▶ Estudiar</button>
         <button onClick={() => setModal('props')}>⚙ Propiedades</button>
         <button onClick={() => setModal('add')}>Añadir PGN</button>
         <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0}>⬇ Exportar PGN</button>
         <button className="danger" onClick={() => setModal('delete')}>🗑 Borrar</button>
       </div>
-      <Explorer rep={open.repertoire} onSave={async (moves) => { await addMoves(open.id, moves); await onReload(); }} />
+      <Explorer rep={open.repertoire} repertoireId={open.id} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { await addMoves(open.id, moves); await onReload(); }} />
       {modal === 'props' && (
         <PropertiesModal id={open.id} name={open.name} color={open.repertoire.color}
           onClose={() => setModal(null)} onSaved={() => { setModal(null); onReload(); }} />
