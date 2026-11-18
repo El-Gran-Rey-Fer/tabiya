@@ -169,7 +169,8 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch }: {
               )}
             </div>
           )}
-          {repertoireId && base.children.some((c) => c.move!.ours) && cards && <PositionStats card={cards.get(base.epd)} />}
+          {/* Los datos son de tu jugada: de la posición desde la que la juegas. */}
+          {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} card={cards.get(node.move.from)} />}
           {onTrainBranch && current && hasCardsBelow && pending.length === 0 && (
             <button className="train-branch" onClick={() => onTrainBranch(base.id)}>🎯 Entrenar esta rama</button>
           )}
