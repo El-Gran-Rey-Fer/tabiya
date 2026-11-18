@@ -145,3 +145,4 @@ p.pos-stats { display: block; }
 .train-branch { justify-self: start; }
 .offline-status { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; background: #374151; color: #e5e7eb; white-space: nowrap; }
 .offline-status.off { background: #7c2d12; color: #ffedd5; }
+.pos-stats-title dd { font-size: 1rem; }
