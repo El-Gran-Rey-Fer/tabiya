@@ -19,11 +19,14 @@ export const SRS_PARAMS = generatorParameters({
 const scheduler = fsrs(SRS_PARAMS);
 
 /**
- * Mientras una posición no lleve estos aciertos seguidos, la juegas tú aunque
- * no toque repasarla (al pasar por ella camino de otra). Así no se hace sola
- * una jugada que aún no te sabes bien.
+ * Una posición está aprendida cuando su próximo repaso está a estos días o más
+ * (con los plazos de arriba, unos 4 aciertos seguidos). Mientras no lo esté, la
+ * juegas tú aunque vayas camino de otra; si fallas una aprendida, deja de estarlo.
  */
-export const REINFORCE_STREAK = 3;
+export const LEARNED_DAYS = 7;
+
+export const isLearned = (c: CardRow | undefined) =>
+  !!c?.fsrs && c.fsrs.state === State.Review && c.fsrs.scheduled_days >= LEARNED_DAYS;
 
 /** Tras ver una posición nueva con la flecha, vuelve a los 10 minutos para probarla de verdad. */
 export const PREVIEW_MINUTES = 10;

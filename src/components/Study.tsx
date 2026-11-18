@@ -146,7 +146,7 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
         const pathNext = pathRef.current[0];
         const detour = pathNext && pathNext !== hit.id ? ours.find((o) => o.id === pathNext) : undefined;
         if (detour) {
-          setFeedback({ ok: true, text: `✓ También es tuya. Ahora repasamos ${detour.move!.san}.` });
+          setFeedback({ ok: true, text: `✓ ${made!.move.san} también es tuya. Para llegar a lo que toca repasar, seguimos por ${detour.move!.san}.` });
           return goOn(detour.id);
         }
         setFeedback({ ok: true, text: '✓ Correcto' });
@@ -184,6 +184,7 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
         <div className="study-status">
           {phase === 'loading' && !error && <span className="muted">Cargando…</span>}
           {phase === 'answer' && preview && <span>{feedback && !feedback.ok ? <span className="error">{feedback.text}</span> : 'Posición nueva: juega la jugada de la flecha.'}</span>}
+          {phase === 'answer' && feedback?.ok && <span className="ok">{feedback.text}</span>}
           {phase === 'answer' && !preview && <span>Tu jugada.{ahead && atTarget && <span className="muted"> Repaso adelantado: tocaba el {ahead.toLocaleDateString('es-ES')}.</span>}</span>}
           {feedback && phase !== 'answer' && <span className={feedback.ok ? 'ok' : 'error'}>{feedback.text}</span>}
           {phase === 'end' && <><span>Línea terminada.</span> <button className="primary" autoFocus onClick={startNext}>Siguiente</button></>}
