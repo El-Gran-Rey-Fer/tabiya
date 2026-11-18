@@ -114,3 +114,18 @@ export async function deleteRepertoire(id: string) {
   const { error } = await db().from('repertoires').delete().eq('id', id);
   if (error) throw error;
 }
+
+/** Añade jugadas a un repertorio existente; las que ya estuvieran se ignoran. */
+export async function addMoves(repertoireId: string, moves: RepMove[]) {
+  const rows: MoveRow[] = moves.map((m) => ({
+    repertoire_id: repertoireId, from_epd: m.from, uci: m.uci, san: m.san, to_epd: m.to, ours: m.ours,
+  }));
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const { error } = await db()
+      .from('repertoire_moves')
+      .upsert(rows.slice(i, i + CHUNK), { onConflict: 'repertoire_id,from_epd,uci', ignoreDuplicates: true });
+    if (error) throw error;
+  }
+  // Marca el repertorio como modificado para la lista.
+  await db().from('repertoires').update({ updated_at: new Date().toISOString() }).eq('id', repertoireId);
+}

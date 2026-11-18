@@ -141,3 +141,29 @@ export function findDeviation(rep: Repertoire, gamePgn: string): Deviation | und
   }
   return undefined;
 }
+
+/**
+ * Propone el color del repertorio: en un repertorio, el dueño suele tener una
+ * sola jugada por posición y el rival varias. Devuelve undefined si no está claro.
+ */
+export function detectColor(pgn: string): Color | undefined {
+  const asWhite = importPgn(pgn, 'white').repertoire;
+  if (!asWhite) return undefined;
+  const branching = { white: 0, black: 0 };
+  for (const [epd, list] of asWhite.moves) {
+    if (list.length < 2) continue;
+    branching[epd.split(' ')[1] === 'w' ? 'white' : 'black']++;
+  }
+  if (branching.white === branching.black) return undefined;
+  return branching.white < branching.black ? 'white' : 'black';
+}
+
+/** Jugadas de `incoming` que no están ya en `base` (misma posición y misma jugada). */
+export function newMoves(base: Repertoire, incoming: Repertoire): RepMove[] {
+  const out: RepMove[] = [];
+  for (const [from, list] of incoming.moves) {
+    const have = base.moves.get(from) ?? [];
+    for (const m of list) if (!have.some((h) => h.uci === m.uci)) out.push({ ...m, ours: m.ours });
+  }
+  return out;
+}

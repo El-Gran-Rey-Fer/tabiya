@@ -57,3 +57,25 @@ describe('findDeviation', () => {
     expect(d).toMatchObject({ kind: 'end', ply: 7 });
   });
 });
+
+import { detectColor, newMoves } from './repertoire';
+
+describe('detectColor', () => {
+  it('propone blancas cuando el rival es quien ramifica', () => {
+    expect(detectColor('1. e4 c5 (1... e5 2. Nf3) (1... e6 2. d4) 2. Nf3 *')).toBe('white');
+  });
+  it('propone negras cuando las blancas ramifican', () => {
+    expect(detectColor('1. e4 (1. d4 d5) (1. c4 c5) 1... c5 *')).toBe('black');
+  });
+  it('no propone nada si no hay variantes', () => {
+    expect(detectColor('1. e4 e5 2. Nf3 *')).toBeUndefined();
+  });
+});
+
+describe('newMoves', () => {
+  it('cuenta solo las jugadas que faltan en el repertorio', () => {
+    const base = importPgn('1. e4 e5 2. Nf3 Nc6 *', 'black').repertoire!;
+    const extra = importPgn('1. e4 e5 2. Nf3 Nc6 3. Bc4 (3. Bb5 a6) 3... Bc5 *', 'black').repertoire!;
+    expect(newMoves(base, extra).map((m) => m.san).sort()).toEqual(['Bb5', 'Bc4', 'Bc5', 'a6']);
+  });
+});
