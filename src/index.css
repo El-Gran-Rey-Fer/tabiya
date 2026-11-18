@@ -64,3 +64,21 @@ button.danger { border-color: #f87171; color: #f87171; }
 .check-game { margin-top: 16px; }
 .check-game summary { cursor: pointer; color: #9ca3af; margin-bottom: 8px; }
 .board-wrap .nav { margin-top: 8px; align-items: center; }
+
+/* Ventanas emergentes */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+.modal { background: #1f2937; border: 1px solid #374151; border-radius: 16px; width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; }
+.modal-head { display: flex; align-items: center; gap: 10px; padding: 16px 20px 4px; }
+.modal-head h2 { color: #e5c07b; }
+.modal-close { background: none; border: none; font-size: 1.1rem; padding: 2px 6px; }
+.modal-body { padding: 12px 20px; display: grid; gap: 14px; }
+.modal-body p { margin: 0; }
+.modal-body fieldset { border: none; padding: 0; margin: 0; display: flex; gap: 18px; }
+.modal-body legend { color: #9ca3af; margin-bottom: 6px; font-size: 0.9rem; }
+.modal-body label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 8px 20px 18px; }
+button.primary { background: #e5c07b; color: #111827; border-color: #e5c07b; font-weight: 600; }
+button.primary:disabled { opacity: 0.5; }
+.pgn-picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.library-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 0 10px; }
+.library-head h2 { margin: 0; }

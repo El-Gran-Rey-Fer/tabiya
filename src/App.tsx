@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Auth } from './components/Auth';
 import { Explorer } from './components/Explorer';
 import { Library } from './components/Library';
+import { AddPgnModal, DeleteModal } from './components/RepertoireModals';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
 import { deleteRepertoire, loadRepertoire, renameRepertoire } from './lib/store';
 import { useSession } from './lib/useSession';
@@ -42,6 +43,7 @@ export default function App() {
           open={open}
           onBack={() => setOpen(null)}
           onRenamed={(name) => setOpen({ ...open, name })}
+          onReload={() => openRepertoire(open.id)}
         />
       )}
       {session === null && <LocalMode />}
@@ -49,10 +51,12 @@ export default function App() {
   );
 }
 
-function OpenRepertoire({ open, onBack, onRenamed }: { open: Open; onBack: () => void; onRenamed: (name: string) => void }) {
+function OpenRepertoire({ open, onBack, onRenamed, onReload }: {
+  open: Open; onBack: () => void; onRenamed: (name: string) => void; onReload: () => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(open.name);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [modal, setModal] = useState<'add' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const run = (fn: () => Promise<void>) => fn().catch((e) => setError(e instanceof Error ? e.message : String(e)));
@@ -73,18 +77,17 @@ function OpenRepertoire({ open, onBack, onRenamed }: { open: Open; onBack: () =>
             <button onClick={() => setEditing(true)}>Renombrar</button>
           </>
         )}
-        {confirmDelete ? (
-          <span>
-            ¿Borrar este repertorio?{' '}
-            <button className="danger" onClick={() => run(async () => { await deleteRepertoire(open.id); onBack(); })}>Sí, borrar</button>{' '}
-            <button onClick={() => setConfirmDelete(false)}>No</button>
-          </span>
-        ) : (
-          <button onClick={() => setConfirmDelete(true)}>Borrar</button>
-        )}
+        <button onClick={() => setModal('add')}>Añadir PGN</button>
+        <button onClick={() => setModal('delete')}>Borrar</button>
       </div>
       {error && <p className="error">{error}</p>}
-      <Explorer rep={open.repertoire} />
+      <Explorer key={open.repertoire.moves.size} rep={open.repertoire} />
+      {modal === 'add' && (
+        <AddPgnModal id={open.id} name={open.name} rep={open.repertoire} onClose={() => setModal(null)} onAdded={() => { setModal(null); onReload(); }} />
+      )}
+      {modal === 'delete' && (
+        <DeleteModal name={open.name} onClose={() => setModal(null)} onConfirm={async () => { await deleteRepertoire(open.id); onBack(); }} />
+      )}
     </>
   );
 }
