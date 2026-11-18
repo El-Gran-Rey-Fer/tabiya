@@ -18,10 +18,12 @@ interface Props {
   interactive?: boolean;
   /** Flechas a dibujar, de casilla a casilla */
   arrows?: { orig: string; dest: string; brush?: 'green' | 'red' | 'blue' }[];
+  /** Al cambiar, el tablero vuelve a la posición fen (deshace una jugada rechazada) sin rehacerse */
+  reset?: number;
 }
 
 /** Tablero de Lichess (chessground) con jugadas legales calculadas por chessops. */
-export function Board({ fen, orientation, lastMove, onMove, interactive = true, arrows }: Props) {
+export function Board({ fen, orientation, lastMove, onMove, interactive = true, arrows, reset }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const onMoveRef = useRef(onMove);
@@ -51,7 +53,7 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
         autoShapes: (arrows ?? []).map((a) => ({ orig: a.orig as Key, dest: a.dest as Key, brush: a.brush ?? 'green' })),
       },
     });
-  }, [fen, orientation, lastMove, interactive, arrows]);
+  }, [fen, orientation, lastMove, interactive, arrows, reset]);
 
   return <div className="board" ref={el} />;
 }

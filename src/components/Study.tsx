@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './Board';
+import { GamePanel } from './GamePanel';
 import { boardMove, type RepMove, type Repertoire } from '../lib/repertoire';
 import { grade, previewed, type CardRow } from '../lib/srs';
 import { loadCards, saveReview } from '../lib/store';
-import { buildPlan, canonical, continueLine, counts, nextTarget, type Plan } from '../lib/study';
+import { buildPlan, canonical, continueLine, counts, nextTarget, reviewAhead, type Plan } from '../lib/study';
 import { buildTree, pathTo } from '../lib/tree';
 import { useStudySettings } from '../lib/useStudySettings';
 
@@ -36,7 +37,11 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
   const [tick, setTick] = useState(0); // recoloca el tablero tras una jugada no válida
   const [clock, setClock] = useState(() => Date.now()); // hora con la que se calculan los contadores
 
+  const [ahead, setAhead] = useState<Date | null>(null); // repaso adelantado: cuándo tocaba
+  const [atTarget, setAtTarget] = useState(false);
   const cardsRef = useRef<Map<string, CardRow>>(new Map());
+  const pathRef = useRef<string[]>([]); // camino que queda hasta la posición objetivo
+  const targetRef = useRef<string | null>(null);
   const timers = useRef<number[]>([]);
   const startedAt = useRef(0);
   const settingsRef = useRef(settings);
@@ -54,23 +59,27 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
   const ours = here.children.filter((c) => c.move!.ours);
 
   // Llega a una posición y decide: pedir jugada, seguir solo o acabar la línea.
-  const arrive = useCallback((id: string, p: Plan) => {
+  const arrive = useCallback(function arriveAt(id: string, p: Plan) {
     const n = canonical(tree, tree.byId.get(id)!);
     const status = p.statusOf.get(n.id);
-    if (status === 'due' || status === 'new') {
+    // Se pide la jugada si toca, si es nueva, si es el objetivo adelantado o si aún no te la sabes bien.
+    if (status === 'due' || status === 'new' || targetRef.current === n.id || p.weak.has(n.id)) {
+      setAtTarget(targetRef.current === n.id);
+      if (targetRef.current === n.id) targetRef.current = null;
       setPreview(status === 'new');
       setPhase('answer');
       startedAt.current = performance.now();
       return;
     }
-    const next = continueLine(tree, p, n);
+    const nextId = pathRef.current.shift();
+    const next = nextId !== undefined ? tree.byId.get(nextId) : continueLine(tree, p, n);
     if (!next) {
       if (settingsRef.current.pauseAtEnd) setPhase('end');
       else timers.current.push(window.setTimeout(() => startNextRef.current(), 600));
       return;
     }
     setPhase('auto');
-    timers.current.push(window.setTimeout(() => { setNodeId(next.id); arrive(next.id, p); }, STEP_MS));
+    timers.current.push(window.setTimeout(() => { setNodeId(next.id); arriveAt(next.id, p); }, STEP_MS));
   }, [tree]);
 
   const startNext = useCallback(() => {
@@ -78,16 +87,17 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
     setFeedback(null);
     setClock(Date.now());
     const p = plan();
-    const target = nextTarget(p);
+    let target = nextTarget(p);
+    // Si no toca nada, se adelanta la que antes vaya a tocar: siempre hay algo que repasar.
+    const early = target ? undefined : reviewAhead(p);
+    if (early) target = early.node;
+    setAhead(early ? new Date(early.due) : null);
     if (!target) { setNodeId(''); setPhase('done'); return; }
-    const path = pathTo(tree, target.id);
+    targetRef.current = target.id;
+    pathRef.current = pathTo(tree, target.id).map((n) => n.id);
     setNodeId('');
     setPhase('auto');
-    if (path.length === 0) { arrive('', p); return; }
-    path.forEach((n, i) => timers.current.push(window.setTimeout(() => {
-      setNodeId(n.id);
-      if (i === path.length - 1) arrive(n.id, p);
-    }, STEP_MS * (i + 1))));
+    timers.current.push(window.setTimeout(() => arrive('', p), STEP_MS));
   }, [plan, tree, arrive]);
   const startNextRef = useRef(startNext);
   startNextRef.current = startNext;
@@ -109,15 +119,21 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
   }
 
   function goOn(childId: string) {
+    // Si has jugado otra jugada tuya válida distinta de la del camino, se sigue por la tuya.
+    if (pathRef.current[0] === childId) pathRef.current.shift();
+    else { pathRef.current = []; targetRef.current = null; }
     setNodeId(childId);
-    arrive(childId, plan());
+    timers.current.push(window.setTimeout(() => arrive(childId, plan()), STEP_MS));
   }
 
   function onMove(orig: string, dest: string) {
     const made = boardMove(rep.positions.get(here.epd)!, orig, dest, rep.color);
     const hit = made && ours.find((c) => c.move!.uci === made.move.uci);
     if (phase === 'answer' && preview) {
-      if (!hit) return setTick((t) => t + 1); // en una posición nueva hay que jugar la de la flecha
+      if (!hit) { // en una posición nueva hay que jugar la de la flecha
+        setFeedback({ ok: false, text: 'Esa no: juega la de la flecha.' });
+        return setTick((t) => t + 1);
+      }
       record(true, 'learn');
       setFeedback({ ok: true, text: 'Vista: te la pregunto en unos minutos' });
       return goOn(hit.id);
@@ -155,18 +171,19 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
         <label className="muted"><input type="checkbox" checked={settings.pauseAtEnd} onChange={(e) => setSettings({ pauseAtEnd: e.target.checked })} /> Pausa al final de línea</label>
       </div>
       <div className="board-wrap">
-        <Board key={tick} fen={rep.positions.get(node.epd)!} orientation={rep.color} lastMove={lastMove}
+        <Board reset={tick} fen={rep.positions.get(node.epd)!} orientation={rep.color} lastMove={lastMove}
           interactive={phase === 'answer' || phase === 'fix'} arrows={arrows} onMove={onMove} />
         <div className="study-status">
           {phase === 'loading' && !error && <span className="muted">Cargando…</span>}
-          {phase === 'answer' && preview && <span>Posición nueva: juega la jugada de la flecha.</span>}
-          {phase === 'answer' && !preview && <span>Tu jugada.</span>}
+          {phase === 'answer' && preview && <span>{feedback && !feedback.ok ? <span className="error">{feedback.text}</span> : 'Posición nueva: juega la jugada de la flecha.'}</span>}
+          {phase === 'answer' && !preview && <span>Tu jugada.{ahead && atTarget && <span className="muted"> Repaso adelantado: tocaba el {ahead.toLocaleDateString('es-ES')}.</span>}</span>}
           {feedback && phase !== 'answer' && <span className={feedback.ok ? 'ok' : 'error'}>{feedback.text}</span>}
           {phase === 'end' && <><span>Línea terminada.</span> <button className="primary" autoFocus onClick={startNext}>Siguiente</button></>}
-          {phase === 'done' && <><span>No queda nada por repasar ahora. Vuelve más tarde o sube la profundidad máxima.</span> <button onClick={startNext}>Comprobar de nuevo</button></>}
+          {phase === 'done' && <span>Este repertorio no tiene posiciones tuyas hasta esta profundidad.</span>}
           {error && <span className="error">{error}</span>}
         </div>
-        <button onClick={() => { clearTimers(); onExit(); }}>Salir del estudio</button>
+        <GamePanel tree={tree} current={nodeId} base={here} notice={null} onSelect={() => {}} readOnly />
+        <button className="study-exit" onClick={() => { clearTimers(); onExit(); }}>Salir del estudio</button>
       </div>
     </div>
   );

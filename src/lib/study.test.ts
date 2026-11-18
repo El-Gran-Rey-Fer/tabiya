@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { importPgn } from './repertoire';
 import { buildTree } from './tree';
-import { buildPlan, continueLine, counts, nextTarget } from './study';
+import { buildPlan, continueLine, counts, nextTarget, reviewAhead } from './study';
 import { grade, isDue, isNew, previewed, type CardRow } from './srs';
 
 const pgn = '1. e4 c5 (1... e5 2. Nf3 Nc6 3. Bb5) 2. d4 cxd4 3. c3 dxc3 4. Nxc3 Nc6 5. Nf3 d6 6. Bc4 *';
@@ -36,6 +36,21 @@ describe('plan de repaso', () => {
     expect(nextTarget(plan)!.id).toBe('e2e4 c7c5');
     // Desde 1.e4 el rival "elige" la rama con algo pendiente: c5 (la primera).
     expect(continueLine(tree, plan, tree.byId.get('e2e4')!)!.move!.san).toBe('c5');
+  });
+
+  it('sin nada para hoy, adelanta la que antes toque; refuerza las de menos de 3 aciertos', () => {
+    const { tree } = setup();
+    const cards = new Map<string, CardRow>();
+    const t0 = new Date('2026-11-01T08:00:00Z');
+    const plan0 = buildPlan(tree, new Map(), { maxDepth: 2, now });
+    for (const { node } of plan0.order) cards.set(node.epd, grade(undefined, node.epd, true, t0));
+    // La raíz con racha larga: ya no se refuerza.
+    cards.set(tree.root.epd, { ...cards.get(tree.root.epd)!, streak: 5 });
+    const plan = buildPlan(tree, cards, { maxDepth: 2, now: t0 });
+    expect(nextTarget(plan)).toBeUndefined();
+    expect(reviewAhead(plan)).toBeDefined();
+    expect(plan.weak.has('')).toBe(false);
+    expect(plan.weak.has('e2e4 c7c5')).toBe(true);
   });
 
   it('repertorio de negras: la primera tarjeta es tras la jugada blanca', () => {
