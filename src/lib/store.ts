@@ -5,6 +5,31 @@
 import { supabase } from './supabase';
 import type { Color, RepMove, Repertoire } from './repertoire';
 import type { CardRow } from './srs';
+import { dequeue, enqueue, getLocal, isNetworkError, localUser, putLocal, queued, withQueued } from './local';
+
+/**
+ * Lee de Supabase y guarda una copia en el dispositivo; sin conexión, devuelve
+ * la copia. Si no hay copia, avisa con un error claro.
+ */
+async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toStore: (v: T) => S, fromStore: (v: S) => T): Promise<T> {
+  // Si el dispositivo sabe que no hay conexión, se va directo a la copia
+  // (Supabase reintenta varias veces antes de rendirse: unos 7 segundos).
+  if (navigator.onLine === false) {
+    const local = await getLocal<S>(k).catch(() => undefined);
+    if (local !== undefined) return fromStore(local);
+  }
+  try {
+    const v = await fetch();
+    putLocal(k, toStore(v)).catch(() => {}); // si el navegador no deja guardar, se sigue sin copia
+    return v;
+  } catch (e) {
+    if (!isNetworkError(e)) throw e;
+    const local = await getLocal<S>(k).catch(() => undefined);
+    if (local === undefined) throw new Error('Sin conexión, y este dispositivo aún no tiene copia de esto. Ábrelo una vez con conexión.');
+    return fromStore(local);
+  }
+}
+const same = <T,>(v: T) => v;
 
 export interface RepertoireSummary {
   id: string;
@@ -76,6 +101,10 @@ export async function saveRepertoire(name: string, rep: Repertoire): Promise<str
 }
 
 export async function listRepertoires(): Promise<RepertoireSummary[]> {
+  return cached('list', fetchList, same, same);
+}
+
+async function fetchList(): Promise<RepertoireSummary[]> {
   const { data, error } = await db()
     .from('repertoires')
     .select('id, name, color, updated_at, repertoire_moves(count)')
@@ -93,7 +122,14 @@ export async function listRepertoires(): Promise<RepertoireSummary[]> {
   }));
 }
 
+interface StoredRep { name: string; color: Color; root: string; rows: Omit<MoveRow, 'repertoire_id'>[] }
+
 export async function loadRepertoire(id: string): Promise<{ name: string; repertoire: Repertoire }> {
+  const r = await cached(`rep:${id}`, () => fetchRepRows(id), same, same);
+  return { name: r.name, repertoire: fromRows(r.color, r.root, r.rows) };
+}
+
+async function fetchRepRows(id: string): Promise<StoredRep> {
   const { data: rep, error } = await db().from('repertoires').select('name, color, root_epd').eq('id', id).single();
   if (error) throw error;
   const rows: Omit<MoveRow, 'repertoire_id'>[] = [];
@@ -107,7 +143,7 @@ export async function loadRepertoire(id: string): Promise<{ name: string; repert
     rows.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
-  return { name: rep.name, repertoire: fromRows(rep.color as Color, rep.root_epd, rows) };
+  return { name: rep.name, color: rep.color as Color, root: rep.root_epd, rows };
 }
 
 export async function renameRepertoire(id: string, name: string) {
@@ -146,6 +182,13 @@ export async function addMoves(repertoireId: string, moves: RepMove[]) {
 
 /** Tarjetas del usuario actual en un repertorio (la RLS solo devuelve las suyas). */
 export async function loadCards(repertoireId: string): Promise<Map<string, CardRow>> {
+  const cards = await cached(`cards:${repertoireId}`, () => fetchCards(repertoireId),
+    (m) => [...m.entries()], (a: [string, CardRow][]) => new Map(a));
+  // Los repasos aún sin subir son más recientes que lo del servidor.
+  return withQueued(repertoireId, cards);
+}
+
+async function fetchCards(repertoireId: string): Promise<Map<string, CardRow>> {
   const out = new Map<string, CardRow>();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db()
@@ -163,23 +206,67 @@ export async function loadCards(repertoireId: string): Promise<Map<string, CardR
   return out;
 }
 
-/** Guarda el resultado de un repaso: la tarjeta y una línea en el historial. */
+/**
+ * Guarda el resultado de un repaso. Primero en el dispositivo (cola y copia de
+ * las tarjetas) y después se sube; sin conexión, se sube cuando vuelva.
+ */
 export async function saveReview(repertoireId: string, card: CardRow, review: {
   correct: boolean; source: 'learn' | 'review'; responseMs: number;
   /** false = solo se programó (vista con la flecha), sin entrada en el historial */
   log?: boolean;
 }) {
-  const { error } = await db().from('cards').upsert({
-    repertoire_id: repertoireId, epd: card.epd, fsrs: card.fsrs ?? {}, due: card.due,
-    successes: card.successes, failures: card.failures, streak: card.streak,
-  }, { onConflict: 'user_id,repertoire_id,epd' });
-  if (error) throw error;
-  if (review.log === false) return;
-  const { error: e } = await db().from('review_log').insert({
-    repertoire_id: repertoireId, epd: card.epd, grade: review.correct ? 'good' : 'again',
-    source: review.source, response_ms: Math.round(review.responseMs),
+  await enqueue({
+    repertoireId, card, reviewedAt: new Date().toISOString(),
+    log: review.log === false ? null : {
+      id: crypto.randomUUID(), grade: review.correct ? 'good' : 'again',
+      source: review.source, responseMs: Math.round(review.responseMs),
+    },
   });
-  if (e) throw e;
+  const local = await getLocal<[string, CardRow][]>(`cards:${repertoireId}`).catch(() => undefined);
+  const m = new Map(local ?? []);
+  m.set(card.epd, card);
+  putLocal(`cards:${repertoireId}`, [...m.entries()]).catch(() => {});
+  void flushReviews();
+}
+
+const DEVICE_KEY = 'tabiya-dispositivo';
+function deviceId() {
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) { id = crypto.randomUUID(); localStorage.setItem(DEVICE_KEY, id); }
+    return id;
+  } catch { return null; }
+}
+
+let flushing: Promise<void> | null = null;
+/**
+ * Sube los repasos pendientes, en orden. Se para al primer error de red (se
+ * reintenta luego). Un error que no es de red (p. ej. el repertorio ya no
+ * existe) descarta ese repaso para no bloquear la cola.
+ */
+export function flushReviews(): Promise<void> {
+  if (!supabase || !localUser() || navigator.onLine === false) return Promise.resolve();
+  flushing ??= (async () => {
+    try {
+      for (const q of await queued()) {
+        const { error } = await db().rpc('save_review', {
+          rep: q.repertoireId, p_epd: q.card.epd, p_fsrs: q.card.fsrs ?? {}, p_due: q.card.due,
+          p_successes: q.card.successes, p_failures: q.card.failures, p_streak: q.card.streak,
+          p_reviewed_at: q.reviewedAt,
+          p_log_id: q.log?.id ?? null, p_grade: q.log?.grade ?? null, p_source: q.log?.source ?? null,
+          p_response_ms: q.log?.responseMs ?? null, p_device: q.log ? deviceId() : null,
+        });
+        if (error) {
+          if (isNetworkError(error)) return;
+          console.error('Repaso descartado al subirlo:', error.message);
+        }
+        await dequeue(q.seq!);
+      }
+    } finally {
+      flushing = null;
+    }
+  })();
+  return flushing;
 }
 
 /**
@@ -187,6 +274,24 @@ export async function saveReview(repertoireId: string, card: CardRow, review: {
  * aplica la profundidad máxima ni mira si la posición sigue en el libro.
  */
 export async function loadDueCounts(): Promise<Map<string, number>> {
+  try {
+    if (navigator.onLine === false) throw new Error('Failed to fetch');
+    return await fetchDueCounts();
+  } catch (e) {
+    if (!isNetworkError(e)) throw e;
+    // Sin conexión: se cuentan con las copias del dispositivo.
+    const out = new Map<string, number>();
+    const now = Date.now();
+    for (const r of (await getLocal<RepertoireSummary[]>('list')) ?? []) {
+      const cards = await loadCards(r.id).catch(() => new Map<string, CardRow>());
+      const n = [...cards.values()].filter((c) => c.due && new Date(c.due).getTime() <= now).length;
+      if (n) out.set(r.id, n);
+    }
+    return out;
+  }
+}
+
+async function fetchDueCounts(): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db().from('cards').select('repertoire_id')
