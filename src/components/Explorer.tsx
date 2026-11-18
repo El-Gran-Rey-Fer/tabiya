@@ -25,12 +25,14 @@ const parentId = (id: string) => id.split(' ').slice(0, -1).join(' ');
  * Con onSave se puede activar el modo introducir: las jugadas que no están en el
  * libro se añaden como provisionales hasta que se guardan o se descartan.
  */
-export function Explorer({ rep, onSave, repertoireId, onTrainBranch }: {
+export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = true }: {
   rep: Repertoire; onSave?: (moves: RepMove[]) => Promise<void>;
   /** Con repertorio guardado: se cargan tus datos de repaso de cada posición */
   repertoireId?: string;
   /** Entrenar solo la rama de la posición actual */
   onTrainBranch?: (id: string) => void;
+  /** false = sin conexión: no se pueden introducir jugadas */
+  canEdit?: boolean;
 }) {
   const [cards, setCards] = useState<Map<string, CardRow> | null>(null);
   useEffect(() => {
@@ -145,8 +147,8 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch }: {
           {onSave && (
             <div className="introduce">
               <button className={introducing ? 'primary' : ''} aria-pressed={introducing}
-                disabled={introducing && pending.length > 0}
-                title={introducing && pending.length > 0 ? 'Guarda o descarta las jugadas nuevas antes de salir' : undefined}
+                disabled={(introducing && pending.length > 0) || (!canEdit && !introducing)}
+                title={introducing && pending.length > 0 ? 'Guarda o descarta las jugadas nuevas antes de salir' : !canEdit ? 'Necesita conexión: sin conexión solo se puede ver y estudiar' : undefined}
                 onClick={() => { setIntroducing(!introducing); setNotice(null); }}>
                 ✚ Introducir
               </button>

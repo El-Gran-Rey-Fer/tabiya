@@ -143,4 +143,6 @@ button.link { background: none; border: none; padding: 0; color: #60a5fa; text-d
 p.pos-stats { display: block; }
 .due-badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: #e5c07b; color: #111827; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
 .train-branch { justify-self: start; }
+.offline-status { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; background: #374151; color: #e5e7eb; white-space: nowrap; }
+.offline-status.off { background: #7c2d12; color: #ffedd5; }
 .pos-stats-title dd { font-size: 1rem; }

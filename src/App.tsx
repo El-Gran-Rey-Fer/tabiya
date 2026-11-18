@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Login, SessionBadge } from './components/Auth';
+import { OfflineStatus } from './components/OfflineStatus';
+import { NEEDS_ONLINE, useOnline } from './lib/useOnline';
 import { supabase } from './lib/supabase';
 import { Explorer } from './components/Explorer';
 import { Study } from './components/Study';
@@ -40,6 +42,7 @@ export default function App() {
       {session === null && supabase && !local ? null : (
         <header>
           <h1>Tabiya</h1>
+          <OfflineStatus />
           {session && <SessionBadge session={session} />}
           {session === null && supabase && <button onClick={() => setLocal(false)}>Entrar</button>}
           {!supabase && <span className="muted">Sin servidor configurado: modo local</span>}
@@ -68,6 +71,7 @@ function OpenRepertoire({ open, onBack, onReload }: {
   const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
   // false = explorando; { branch } = estudiando (sin branch, todo el repertorio)
   const [studying, setStudying] = useState<false | { branch?: string }>(open.study ? {} : false);
+  const online = useOnline();
   const cards = [...open.repertoire.moves.values()].some((l) => l.some((m) => m.ours));
 
   if (studying)
@@ -89,12 +93,12 @@ function OpenRepertoire({ open, onBack, onReload }: {
         <button onClick={onBack}>← Mis repertorios</button>
         <h2>{open.name}</h2>
         <button className="primary" disabled={!cards} onClick={() => setStudying({})}>▶ Estudiar</button>
-        <button onClick={() => setModal('props')}>⚙ Propiedades</button>
-        <button onClick={() => setModal('add')}>Añadir PGN</button>
+        <button disabled={!online} title={online ? undefined : NEEDS_ONLINE} onClick={() => setModal('props')}>⚙ Propiedades</button>
+        <button disabled={!online} title={online ? undefined : NEEDS_ONLINE} onClick={() => setModal('add')}>Añadir PGN</button>
         <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0}>⬇ Exportar PGN</button>
-        <button className="danger" onClick={() => setModal('delete')}>🗑 Borrar</button>
+        <button className="danger" disabled={!online} title={online ? undefined : NEEDS_ONLINE} onClick={() => setModal('delete')}>🗑 Borrar</button>
       </div>
-      <Explorer rep={open.repertoire} repertoireId={open.id} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { await addMoves(open.id, moves); await onReload(); }} />
+      <Explorer rep={open.repertoire} repertoireId={open.id} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { await addMoves(open.id, moves); await onReload(); }} />
       {modal === 'props' && (
         <PropertiesModal id={open.id} name={open.name} color={open.repertoire.color}
           onClose={() => setModal(null)} onSaved={() => { setModal(null); onReload(); }} />
