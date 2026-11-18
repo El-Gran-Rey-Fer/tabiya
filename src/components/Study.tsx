@@ -17,7 +17,7 @@ function arrowOf(m: RepMove) {
   const orig = m.uci.slice(0, 2);
   let dest = m.uci.slice(2, 4);
   if (m.san.startsWith('O-O')) dest = (m.san.startsWith('O-O-O') ? 'c' : 'g') + orig[1];
-  return { orig, dest, brush: 'green' as const };
+  return { orig, dest, brush: 'green' as 'green' | 'blue' };
 }
 
 /**
@@ -39,6 +39,8 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
 
   const [ahead, setAhead] = useState<Date | null>(null); // repaso adelantado: cuándo tocaba
   const [atTarget, setAtTarget] = useState(false);
+  // Cambio de camino: tu jugada era buena, pero el repaso pendiente va por otra.
+  const [detourNote, setDetourNote] = useState<{ played: string; via: string; arrow: ReturnType<typeof arrowOf> } | null>(null);
   const cardsRef = useRef<Map<string, CardRow>>(new Map());
   const pathRef = useRef<string[]>([]); // camino que queda hasta la posición objetivo
   const targetRef = useRef<string | null>(null);
@@ -146,8 +148,16 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
         const pathNext = pathRef.current[0];
         const detour = pathNext && pathNext !== hit.id ? ours.find((o) => o.id === pathNext) : undefined;
         if (detour) {
-          setFeedback({ ok: true, text: `✓ ${made!.move.san} también es tuya. Para llegar a lo que toca repasar, seguimos por ${detour.move!.san}.` });
-          return goOn(detour.id);
+          // Se ve tu jugada, luego se deshace y se juega la del camino con una flecha azul, sin prisa.
+          const parentId = here.id;
+          setFeedback(null);
+          setPhase('auto');
+          setNodeId(hit.id);
+          setDetourNote({ played: made!.move.san, via: detour.move!.san, arrow: { ...arrowOf(detour.move!), brush: 'blue' as const } });
+          timers.current.push(window.setTimeout(() => setNodeId(parentId), 1400));
+          timers.current.push(window.setTimeout(() => goOn(detour.id), 2400));
+          timers.current.push(window.setTimeout(() => setDetourNote(null), 4200));
+          return;
         }
         setFeedback({ ok: true, text: '✓ Correcto' });
         return goOn(hit.id);
@@ -165,7 +175,10 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
 
   const c = useMemo(() => (cards ? counts(buildPlan(tree, cards, { maxDepth: settings.maxDepth, now: new Date(Math.max(clock, Date.now())) })) : null), [cards, tree, settings.maxDepth, clock]);
   const showArrows = (phase === 'answer' && preview) || phase === 'fix';
-  const arrows = useMemo(() => (showArrows ? ours.map((o) => arrowOf(o.move!)) : undefined), [showArrows, here.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const arrows = useMemo(
+    () => (showArrows ? ours.map((o) => arrowOf(o.move!)) : detourNote ? [detourNote.arrow] : undefined),
+    [showArrows, here.id, detourNote], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const lastMove = node.move ? ([node.move.uci.slice(0, 2), node.move.uci.slice(2, 4)] as [string, string]) : undefined;
 
   return (
@@ -179,6 +192,11 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
         <label className="muted"><input type="checkbox" checked={settings.pauseAtEnd} onChange={(e) => setSettings({ pauseAtEnd: e.target.checked })} /> Pausa al final de línea</label>
       </div>
       <div className="board-wrap">
+        {detourNote && (
+          <div className="detour" role="status">
+            <strong>✓ {detourNote.played} también es tuya.</strong> Pero lo que toca repasar va por <strong>{detourNote.via}</strong>: seguimos por ahí.
+          </div>
+        )}
         <Board reset={tick} fen={rep.positions.get(node.epd)!} orientation={rep.color} lastMove={lastMove}
           interactive={phase === 'answer' || phase === 'fix'} arrows={arrows} onMove={onMove} />
         <div className="study-status">
