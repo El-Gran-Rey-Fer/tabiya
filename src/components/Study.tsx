@@ -25,7 +25,11 @@ function arrowOf(m: RepMove) {
  * jugada. Acierto o fallo se puntúa solo; la línea sigue mientras haya algo
  * pendiente debajo. El árbol no se ve.
  */
-export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep: Repertoire; onExit: () => void }) {
+export function Study({ repertoireId, rep, onExit, branch }: {
+  repertoireId: string; rep: Repertoire; onExit: () => void;
+  /** Entrenar solo esta rama (id del nodo donde empieza) */
+  branch?: string;
+}) {
   const tree = useMemo(() => buildTree(rep), [rep]);
   const [settings, setSettings] = useStudySettings();
   const [cards, setCards] = useState<Map<string, CardRow> | null>(null);
@@ -50,8 +54,8 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
   settingsRef.current = settings;
 
   const plan = useCallback(
-    (c = cardsRef.current): Plan => buildPlan(tree, c, { maxDepth: settingsRef.current.maxDepth, now: new Date() }),
-    [tree],
+    (c = cardsRef.current): Plan => buildPlan(tree, c, { maxDepth: settingsRef.current.maxDepth, now: new Date(), branch }),
+    [tree, branch],
   );
   const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
   useEffect(() => clearTimers, []);
@@ -173,7 +177,7 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
     }
   }
 
-  const c = useMemo(() => (cards ? counts(buildPlan(tree, cards, { maxDepth: settings.maxDepth, now: new Date(Math.max(clock, Date.now())) })) : null), [cards, tree, settings.maxDepth, clock]);
+  const c = useMemo(() => (cards ? counts(buildPlan(tree, cards, { maxDepth: settings.maxDepth, now: new Date(Math.max(clock, Date.now())), branch })) : null), [cards, tree, settings.maxDepth, clock, branch]);
   const showArrows = (phase === 'answer' && preview) || phase === 'fix';
   const arrows = useMemo(
     () => (showArrows ? ours.map((o) => arrowOf(o.move!)) : detourNote ? [detourNote.arrow] : undefined),
@@ -184,8 +188,12 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
   return (
     <div className="study">
       <div className="study-bar">
-        {c && <span className="muted">Por repasar: <strong>{c.due}</strong> · Nuevas: <strong>{c.fresh}</strong> · Para más tarde: {c.later}</span>}
-        <label className="muted">Profundidad máx.{' '}
+        {c && (
+          <span className="muted">
+            Por repasar: <strong>{c.due}</strong> · Aprendidas: {c.learned} · Aprendiendo: {c.learning} · Sin ver: {c.unseen}
+          </span>
+        )}
+        <label className="muted" title={branch ? 'En una rama, cuenta desde su primera jugada' : undefined}>{branch ? 'Jugadas desde el inicio de la rama' : 'Profundidad máx.'}{' '}
           <input type="number" min={1} max={60} value={settings.maxDepth}
             onChange={(e) => setSettings({ maxDepth: Math.max(1, Number(e.target.value) || 1) })} />
         </label>
@@ -206,7 +214,7 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
           {phase === 'answer' && !preview && <span>Tu jugada.{ahead && atTarget && <span className="muted"> Repaso adelantado: tocaba el {ahead.toLocaleDateString('es-ES')}.</span>}</span>}
           {feedback && phase !== 'answer' && <span className={feedback.ok ? 'ok' : 'error'}>{feedback.text}</span>}
           {phase === 'end' && <><span>Línea terminada.</span> <button className="primary" autoFocus onClick={startNext}>Siguiente</button></>}
-          {phase === 'done' && <span>Este repertorio no tiene posiciones tuyas hasta esta profundidad.</span>}
+          {phase === 'done' && <span>{branch ? 'Esta rama' : 'Este repertorio'} no tiene posiciones tuyas hasta esta profundidad.</span>}
           {error && <span className="error">{error}</span>}
         </div>
         <GamePanel tree={tree} current={nodeId} base={here} notice={null} onSelect={() => {}} readOnly />

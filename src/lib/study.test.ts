@@ -17,7 +17,7 @@ describe('plan de repaso', () => {
     const plan = buildPlan(tree, new Map(), { maxDepth: 3, now });
     // Posiciones con jugada blanca hasta la jugada 3: raíz, tras 1...c5, tras 2...cxd4, tras 1...e5, tras 2...Nc6
     expect(plan.order.map((o) => o.node.children.find((c) => c.move!.ours)!.move!.san)).toEqual(['e4', 'd4', 'c3', 'Nf3', 'Bb5']);
-    expect(counts(plan)).toEqual({ due: 0, fresh: 5, later: 0 });
+    expect(counts(plan)).toEqual({ due: 0, learned: 0, learning: 0, unseen: 5 });
   });
 
   it('primero lo que toca hoy, luego lo nuevo; la línea sigue hacia lo pendiente', () => {
@@ -52,6 +52,14 @@ describe('plan de repaso', () => {
     expect(reviewAhead(plan)).toBeDefined();
     expect(plan.weak.has('')).toBe(false);
     expect(plan.weak.has('e2e4 c7c5')).toBe(true);
+  });
+
+  it('entrenar una rama: solo las posiciones de debajo, profundidad desde su inicio', () => {
+    const { tree } = setup();
+    // Rama tras 1.e4 c5 (blancas juegan la jugada 2): con X = 2 llega hasta la jugada 3.
+    const plan = buildPlan(tree, new Map(), { maxDepth: 2, now, branch: 'e2e4 c7c5' });
+    expect(plan.order.map((o) => o.node.children.find((c) => c.move!.ours)!.move!.san)).toEqual(['d4', 'c3']);
+    expect(nextTarget(plan)!.id).toBe('e2e4 c7c5');
   });
 
   it('repertorio de negras: la primera tarjeta es tras la jugada blanca', () => {

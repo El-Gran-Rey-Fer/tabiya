@@ -3,6 +3,10 @@ import { Board } from './Board';
 import { GamePanel } from './GamePanel';
 import { TreeView } from './TreeView';
 import { Modal } from './Modal';
+import { PositionStats } from './PositionStats';
+import type { CardRow } from '../lib/srs';
+import { loadCards } from '../lib/store';
+import { buildPlan } from '../lib/study';
 import { boardMove, findDeviation, withMoves, type Deviation, type RepMove, type Repertoire } from '../lib/repertoire';
 import { buildTree, moveKey } from '../lib/tree';
 
@@ -21,7 +25,18 @@ const parentId = (id: string) => id.split(' ').slice(0, -1).join(' ');
  * Con onSave se puede activar el modo introducir: las jugadas que no están en el
  * libro se añaden como provisionales hasta que se guardan o se descartan.
  */
-export function Explorer({ rep, onSave }: { rep: Repertoire; onSave?: (moves: RepMove[]) => Promise<void> }) {
+export function Explorer({ rep, onSave, repertoireId, onTrainBranch }: {
+  rep: Repertoire; onSave?: (moves: RepMove[]) => Promise<void>;
+  /** Con repertorio guardado: se cargan tus datos de repaso de cada posición */
+  repertoireId?: string;
+  /** Entrenar solo la rama de la posición actual */
+  onTrainBranch?: (id: string) => void;
+}) {
+  const [cards, setCards] = useState<Map<string, CardRow> | null>(null);
+  useEffect(() => {
+    if (!repertoireId) return;
+    loadCards(repertoireId).then(setCards).catch(() => setCards(null));
+  }, [repertoireId]);
   const [introducing, setIntroducing] = useState(false);
   const [pending, setPending] = useState<Added[]>([]);
   const [confirm, setConfirm] = useState<Added | null>(null);
@@ -51,6 +66,12 @@ export function Explorer({ rep, onSave }: { rep: Repertoire; onSave?: (moves: Re
     () => [...tree.byId.values()].filter((n) =>
       n.move && !n.move.ours && pendingKeys.has(moveKey(n.move)) && !n.transposedTo && n.children.length === 0),
     [tree, pendingKeys],
+  );
+
+  // ¿Hay posiciones tuyas desde aquí? (sin límite de profundidad)
+  const hasCardsBelow = useMemo(
+    () => buildPlan(tree, new Map(), { maxDepth: 999, now: new Date(0), branch: base.id }).order.length > 0,
+    [tree, base.id],
   );
 
   const childId = (uci: string) => (base.id ? `${base.id} ${uci}` : uci);
@@ -147,6 +168,10 @@ export function Explorer({ rep, onSave }: { rep: Repertoire; onSave?: (moves: Re
                 </>
               )}
             </div>
+          )}
+          {repertoireId && base.children.some((c) => c.move!.ours) && cards && <PositionStats card={cards.get(base.epd)} />}
+          {onTrainBranch && current && hasCardsBelow && pending.length === 0 && (
+            <button className="train-branch" onClick={() => onTrainBranch(base.id)}>🎯 Entrenar esta rama</button>
           )}
         </GamePanel>
       </div>
