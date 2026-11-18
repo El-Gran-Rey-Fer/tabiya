@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { Chess } from 'chessops/chess';
 import { Modal } from './Modal';
-import { detectColor, emptyRepertoire, importPgn, newMoves, type Color, type Repertoire } from '../lib/repertoire';
+import { detectColor, emptyRepertoire, importPgn, newMoves, type Color, type RepMove, type Repertoire } from '../lib/repertoire';
 import { addMoves, saveRepertoire, updateRepertoire } from '../lib/store';
 
 const COLOR_NAME: Record<Color, string> = { white: 'blancas', black: 'negras' };
+const ourCount = (moves: RepMove[]) => moves.filter((m) => m.ours).length;
+const allMoves = (rep: Repertoire) => [...rep.moves.values()].flat();
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 interface LoadedPgn {
@@ -83,7 +85,7 @@ export function NewRepertoireModal({ onClose, onCreated }: { onClose: () => void
       }} />
       {pgn?.detected && color === pgn.detected && <p className="muted">Por las variantes, parece un repertorio de {COLOR_NAME[pgn.detected]}.</p>}
       {mismatch && <p className="error">Ojo: por las variantes, parece un repertorio de {COLOR_NAME[pgn!.detected!]}, no de {COLOR_NAME[color!]}.</p>}
-      {parsed?.repertoire && <p className="muted">{[...parsed.repertoire.moves.values()].flat().length} jugadas en {parsed.games} {parsed.games === 1 ? 'partida' : 'partidas'}.</p>}
+      {parsed?.repertoire && <p className="muted">{ourCount(allMoves(parsed.repertoire))} jugadas tuyas en {parsed.games} {parsed.games === 1 ? 'partida' : 'partidas'}.</p>}
       {parsed && parsed.errors.length > 0 && <p className="error">{parsed.errors.length} jugadas no se pudieron leer y se ignorarán.</p>}
       {!pgn && <p className="muted">Sin PGN se crea vacío, para añadir líneas más adelante.</p>}
       {error && <p className="error">{error}</p>}
@@ -101,7 +103,8 @@ export function AddPgnModal({ id, name, rep, onClose, onAdded }: {
 
   const parsed = pgn ? importPgn(pgn.text, rep.color) : null;
   const fresh = parsed?.repertoire ? newMoves(rep, parsed.repertoire) : [];
-  const total = parsed?.repertoire ? [...parsed.repertoire.moves.values()].flat().length : 0;
+  const total = parsed?.repertoire ? ourCount(allMoves(parsed.repertoire)) : 0;
+  const freshOurs = ourCount(fresh);
 
   async function add() {
     setBusy(true);
@@ -129,7 +132,7 @@ export function AddPgnModal({ id, name, rep, onClose, onAdded }: {
       {pgn?.detected && pgn.detected !== rep.color && (
         <p className="error">Ojo: por las variantes, este PGN parece de {COLOR_NAME[pgn.detected]}.</p>
       )}
-      {parsed && <p>{fresh.length} jugadas nuevas · {total - fresh.length} ya estaban en el repertorio</p>}
+      {parsed && <p>{freshOurs} jugadas tuyas nuevas · {total - freshOurs} ya estaban en el repertorio{fresh.length > freshOurs && ` (y ${fresh.length - freshOurs} respuestas nuevas del rival)`}</p>}
       {parsed && parsed.errors.length > 0 && <p className="error">{parsed.errors.length} jugadas no se pudieron leer y se ignorarán.</p>}
       {error && <p className="error">{error}</p>}
     </Modal>
