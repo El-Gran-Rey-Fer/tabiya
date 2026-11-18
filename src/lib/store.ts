@@ -10,6 +10,7 @@ export interface RepertoireSummary {
   name: string;
   color: Color;
   updatedAt: string;
+  /** Jugadas del dueño del repertorio (no se cuentan las del rival). */
   moveCount: number;
 }
 
@@ -77,6 +78,9 @@ export async function listRepertoires(): Promise<RepertoireSummary[]> {
   const { data, error } = await db()
     .from('repertoires')
     .select('id, name, color, updated_at, repertoire_moves(count)')
+    // Solo cuentan las jugadas del dueño: son las "jugadas" del repertorio;
+    // las del rival son las respuestas a las que hay que estar preparado.
+    .eq('repertoire_moves.ours', true)
     .order('updated_at', { ascending: false });
   if (error) throw error;
   return (data ?? []).map((r) => ({
