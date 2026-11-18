@@ -1,0 +1,82 @@
+// Árbol del repertorio para mostrarlo como en ChessTempo.
+// El repertorio es un grafo (las transposiciones unen ramas). Para pintarlo se
+// recorre en profundidad desde la raíz: la primera vez que se llega a una
+// posición se despliega; las siguientes quedan marcadas como transposición
+// y apuntan a la primera, para no repetir la misma continuación.
+
+import type { RepMove, Repertoire } from './repertoire';
+
+export interface TreeNode {
+  /** Camino desde la raíz: jugadas UCI separadas por espacios ("" = raíz). */
+  id: string;
+  epd: string;
+  move?: RepMove;
+  /** Medio movimiento desde la raíz (1 = primera jugada). */
+  ply: number;
+  children: TreeNode[];
+  /** Si es una transposición: id del nodo donde se despliega esa posición. */
+  transposedTo?: string;
+}
+
+export interface Tree {
+  root: TreeNode;
+  byId: Map<string, TreeNode>;
+  /** EPD -> id del nodo donde se despliega (el primero que se visita). */
+  canonical: Map<string, string>;
+  /** true si en la raíz mueven negras. */
+  blackStarts: boolean;
+}
+
+export function buildTree(rep: Repertoire): Tree {
+  const byId = new Map<string, TreeNode>();
+  const canonical = new Map<string, string>();
+  const root: TreeNode = { id: '', epd: rep.root, ply: 0, children: [] };
+  byId.set('', root);
+  canonical.set(rep.root, '');
+
+  // Recorrido iterativo en profundidad (los repertorios pueden ser muy hondos).
+  const stack: TreeNode[] = [root];
+  while (stack.length) {
+    const node = stack.pop()!;
+    const moves = rep.moves.get(node.epd) ?? [];
+    for (const move of moves) {
+      const id = node.id ? `${node.id} ${move.uci}` : move.uci;
+      const child: TreeNode = { id, epd: move.to, move, ply: node.ply + 1, children: [] };
+      node.children.push(child);
+      byId.set(id, child);
+      const seen = canonical.get(move.to);
+      if (seen !== undefined) child.transposedTo = seen;
+      else canonical.set(move.to, id);
+    }
+    // Se apilan al revés para visitar en el orden del PGN.
+    for (let i = node.children.length - 1; i >= 0; i--) {
+      const c = node.children[i];
+      if (!c.transposedTo) stack.push(c);
+    }
+  }
+  return { root, byId, canonical, blackStarts: rep.root.split(' ')[1] === 'b' };
+}
+
+/** Número de jugada y si la juegan las blancas. */
+export function moveNumber(ply: number, blackStarts: boolean) {
+  const p = ply + (blackStarts ? 1 : 0); // medio movimiento contado desde 1.e4
+  return { number: Math.ceil(p / 2), white: p % 2 === 1 };
+}
+
+/** Tramo que se pinta en una línea: desde un nodo, mientras no haya bifurcación. */
+export function segment(start: TreeNode): TreeNode[] {
+  const out = [start];
+  let last = start;
+  while (last.children.length === 1 && !last.transposedTo) {
+    last = last.children[0];
+    out.push(last);
+  }
+  return out;
+}
+
+/** Jugadas desde la raíz hasta un nodo. */
+export function pathTo(tree: Tree, id: string): TreeNode[] {
+  if (!id) return [];
+  const ucis = id.split(' ');
+  return ucis.map((_, i) => tree.byId.get(ucis.slice(0, i + 1).join(' '))!);
+}

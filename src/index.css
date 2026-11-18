@@ -24,7 +24,7 @@ textarea { width: 100%; box-sizing: border-box; }
 .muted { color: #9ca3af; font-size: 0.9rem; }
 .error { color: #f87171; font-size: 0.9rem; }
 
-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 20px; align-items: start; }
 @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
 
 .board-wrap { width: 100%; max-width: 560px; }
@@ -45,3 +45,22 @@ h2 { font-size: 1.15rem; margin: 0; }
 .rep-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0; }
 .rep-header form { display: flex; gap: 6px; flex-wrap: wrap; }
 button.danger { border-color: #f87171; color: #f87171; }
+
+/* Árbol del repertorio */
+.tree { max-height: 70vh; overflow-y: auto; font-size: 0.92rem; line-height: 1.5; padding-right: 4px; }
+@media (max-width: 760px) { .tree { max-height: none; } }
+.tree-line { display: flex; align-items: flex-start; gap: 6px; }
+.tree-moves { flex: 1; }
+.tree-children { margin-left: 9px; padding-left: 12px; border-left: 1px solid #4b5563; }
+.tree-block { margin: 2px 0; }
+.tree-toggle, .tree-toggle-space { flex: none; width: 18px; height: 18px; margin-top: 2px; }
+.tree-toggle { padding: 0; border-radius: 50%; background: #e5e7eb; color: #111827; border: none; font-weight: 700; line-height: 18px; font-size: 0.85rem; }
+.tree-move { background: none; border: none; padding: 1px 3px; margin-right: 2px; border-radius: 4px; cursor: pointer; }
+.tree-move.ours { color: #4ade80; }
+.tree-move.theirs { color: #9ca3af; }
+.tree-move:hover { background: #374151; }
+.tree-move.current { background: #e5c07b; color: #111827; }
+.tree-transpose { background: none; border: none; padding: 0 4px; color: #e5c07b; cursor: pointer; }
+.check-game { margin-top: 16px; }
+.check-game summary { cursor: pointer; color: #9ca3af; margin-bottom: 8px; }
+.board-wrap .nav { margin-top: 8px; align-items: center; }
