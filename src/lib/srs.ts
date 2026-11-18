@@ -25,6 +25,18 @@ const scheduler = fsrs(SRS_PARAMS);
  */
 export const LEARNED_DAYS = 7;
 
+/**
+ * Una posición no aprendida se pide a mano como mucho una vez cada tantas horas:
+ * si la acertaste hace poco, en las siguientes líneas se juega sola. Repetirla
+ * muchas veces el mismo día apenas ayuda a recordarla más tiempo.
+ */
+export const REINFORCE_GAP_HOURS = 12;
+
+/** Acertada hace menos de REINFORCE_GAP_HOURS (y la última vez fue acierto). */
+export const recentlyCorrect = (c: CardRow | undefined, now: Date) =>
+  !!c?.fsrs?.last_review && c.streak > 0 &&
+  now.getTime() - new Date(c.fsrs.last_review).getTime() < REINFORCE_GAP_HOURS * 3600e3;
+
 export const isLearned = (c: CardRow | undefined) =>
   !!c?.fsrs && c.fsrs.state === State.Review && c.fsrs.scheduled_days >= LEARNED_DAYS;
 

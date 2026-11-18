@@ -47,11 +47,24 @@ describe('plan de repaso', () => {
     // La raíz aprendida (próximo repaso a 10 días): ya no se refuerza.
     const r = cards.get(tree.root.epd)!;
     cards.set(tree.root.epd, { ...r, fsrs: { ...r.fsrs!, state: 2, scheduled_days: 10 } });
-    const plan = buildPlan(tree, cards, { maxDepth: 2, now: t0 });
+    const plan = buildPlan(tree, cards, { maxDepth: 2, now: new Date(t0.getTime() + 20 * 3600e3) });
     expect(nextTarget(plan)).toBeUndefined();
     expect(reviewAhead(plan)).toBeDefined();
     expect(plan.weak.has('')).toBe(false);
     expect(plan.weak.has('e2e4 c7c5')).toBe(true);
+  });
+
+  it('una no aprendida acertada hace poco no se vuelve a pedir; si fallaste, sí', () => {
+    const { tree } = setup();
+    const t0 = new Date('2026-11-18T10:00:00Z');
+    const ok = grade(undefined, tree.root.epd, true, t0);
+    const later = new Date('2026-11-18T11:00:00Z');
+    expect(buildPlan(tree, new Map([[tree.root.epd, ok]]), { maxDepth: 8, now: later }).weak.has('')).toBe(false);
+    const bad = grade(ok, tree.root.epd, false, later);
+    const fixed = { ...bad, fsrs: { ...bad.fsrs!, due: new Date('2026-11-20T00:00:00Z') } };
+    expect(buildPlan(tree, new Map([[tree.root.epd, fixed]]), { maxDepth: 8, now: new Date('2026-11-18T11:30:00Z') }).weak.has('')).toBe(true);
+    // Al día siguiente, sin aprender aún, se vuelve a pedir.
+    expect(buildPlan(tree, new Map([[tree.root.epd, ok]]), { maxDepth: 8, now: new Date('2026-11-19T09:00:00Z') }).weak.has('')).toBe(true);
   });
 
   it('entrenar una rama: solo las posiciones de debajo, profundidad desde su inicio', () => {
