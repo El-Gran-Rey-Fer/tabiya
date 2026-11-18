@@ -74,7 +74,8 @@ function OpenRepertoire({ open, onBack, onReload }: {
     return (
       <>
         <div className="rep-header">
-          <button onClick={() => setStudying(false)}>← {open.name}</button>
+          <button onClick={onBack}>← Mis repertorios</button>
+          <button onClick={() => setStudying(false)} title="Volver al árbol del repertorio">Ver {open.name}</button>
           <h2>{studying.branch ? 'Entrenar rama' : 'Estudiar'}</h2>
           {studying.branch && <span className="muted">{lineText(buildTree(open.repertoire), studying.branch)}</span>}
         </div>

@@ -229,7 +229,7 @@ export function Study({ repertoireId, rep, onExit, branch }: {
         </div>
         <GamePanel tree={tree} current={nodeId} base={here} notice={null} onSelect={() => {}} readOnly
           line={lineIds.map((id) => tree.byId.get(id)!)} />
-        <button className="study-exit" onClick={() => { clearTimers(); onExit(); }}>Salir del estudio</button>
+        <button className="study-exit" onClick={() => { clearTimers(); onExit(); }}>Salir al repertorio</button>
       </div>
     </div>
   );
