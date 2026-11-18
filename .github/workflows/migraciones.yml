@@ -46,4 +46,4 @@ jobs:
         run: supabase migration list --remote
 
       - name: Aplicar migraciones pendientes
-        run: supabase db push --linked --yes
+        run: supabase db push --remote --yes
