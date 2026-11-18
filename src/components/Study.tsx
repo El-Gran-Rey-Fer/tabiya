@@ -142,6 +142,13 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
       if (!made) return setTick((t) => t + 1);
       record(!!hit, 'review');
       if (hit) {
+        // Otra jugada tuya válida, pero el repaso pendiente está por la del camino: se sigue por esa.
+        const pathNext = pathRef.current[0];
+        const detour = pathNext && pathNext !== hit.id ? ours.find((o) => o.id === pathNext) : undefined;
+        if (detour) {
+          setFeedback({ ok: true, text: `✓ También es tuya. Ahora repasamos ${detour.move!.san}.` });
+          return goOn(detour.id);
+        }
         setFeedback({ ok: true, text: '✓ Correcto' });
         return goOn(hit.id);
       }
@@ -151,7 +158,8 @@ export function Study({ repertoireId, rep, onExit }: { repertoireId: string; rep
     }
     if (phase === 'fix') {
       if (!hit) return setTick((t) => t + 1);
-      return goOn(hit.id);
+      const pathNext = pathRef.current[0];
+      return goOn(pathNext && ours.some((o) => o.id === pathNext) ? pathNext : hit.id);
     }
   }
 
