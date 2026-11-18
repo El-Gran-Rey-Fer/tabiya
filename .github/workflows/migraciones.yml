@@ -1,0 +1,48 @@
+# Aplica en Supabase las migraciones de supabase/migrations.
+# Se ejecuta al subir cambios en esa carpeta (en cualquier rama, para que
+# las versiones de prueba tengan la base de datos al día) y a mano desde
+# la pestaña Actions. Las migraciones deben ser aditivas: la base de datos
+# es la misma para las versiones de prueba y la app publicada.
+name: Migraciones de Supabase
+
+on:
+  push:
+    paths:
+      - 'supabase/migrations/**'
+  workflow_dispatch:
+
+# Nunca dos migraciones a la vez.
+concurrency:
+  group: supabase-migraciones
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrar:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: bkmlixsqltzpbtghsvmo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Conectar con el proyecto
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+
+      # Estas dos se ejecutaron a mano en el SQL Editor antes de existir esta
+      # Action: se marcan como aplicadas para que no se repitan.
+      - name: Registrar las migraciones aplicadas a mano
+        run: supabase migration repair --status applied 20261117000000 20261118000000 --password "$SUPABASE_DB_PASSWORD" || true
+
+      - name: Ver qué falta por aplicar
+        run: supabase migration list --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Aplicar migraciones pendientes
+        run: supabase db push --password "$SUPABASE_DB_PASSWORD"
