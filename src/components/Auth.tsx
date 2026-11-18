@@ -75,7 +75,7 @@ export function Login({ onTryLocal }: { onTryLocal: () => void }) {
         )}
         {error && <p className="error">{error}</p>}
       </div>
-      <button className="link login-local" onClick={onTryLocal}>Probar sin cuenta con un PGN (no se guarda nada)</button>
+      <button className="link login-local" onClick={onTryLocal}>Probar Tabiya sin registrarse (los datos no se guardan)</button>
     </div>
   );
 }
