@@ -40,10 +40,10 @@ jobs:
       # Action: se marcan como aplicadas para que no se repitan. Repetirlo no
       # cambia nada. La CLI lee la contraseña de SUPABASE_DB_PASSWORD.
       - name: Registrar las migraciones aplicadas a mano
-        run: supabase migration repair --status applied 20261117000000 20261118000000 --remote
+        run: supabase migration repair --status applied 20261117000000 20261118000000 --remote --yes
 
       - name: Ver qué falta por aplicar
         run: supabase migration list --remote
 
       - name: Aplicar migraciones pendientes
-        run: supabase db push --linked
+        run: supabase db push --linked --yes
