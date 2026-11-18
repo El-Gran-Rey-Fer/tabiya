@@ -157,8 +157,8 @@ export function DeleteModal({ name, onClose, onConfirm }: { name: string; onClos
   );
 }
 
-/** Editar nombre y color de un repertorio. */
-export function EditModal({ id, name, color, onClose, onSaved }: {
+/** Propiedades de un repertorio: nombre y color. */
+export function PropertiesModal({ id, name, color, onClose, onSaved }: {
   id: string; name: string; color: Color; onClose: () => void; onSaved: (name: string, color: Color) => void;
 }) {
   const [newName, setNewName] = useState(name);
@@ -181,7 +181,7 @@ export function EditModal({ id, name, color, onClose, onSaved }: {
 
   return (
     <Modal
-      title="Editar repertorio"
+      title="Propiedades del repertorio"
       onClose={onClose}
       footer={<>
         <button onClick={onClose}>Cancelar</button>

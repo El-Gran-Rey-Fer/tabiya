@@ -1,0 +1,2 @@
+/** Cuenta de prueba para las vistas previas; null en la app publicada (ver vite.config.ts). */
+declare const __TEST_LOGIN__: { email: string; password: string } | null;

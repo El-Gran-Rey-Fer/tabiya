@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { NO_AUTO } from '../lib/useSession';
 
 export function Auth({ session }: { session: Session | null | undefined }) {
   const [email, setEmail] = useState('');
@@ -13,7 +14,7 @@ export function Auth({ session }: { session: Session | null | undefined }) {
   if (session)
     return (
       <span className="muted">
-        {session.user.email} <button onClick={() => supabase!.auth.signOut()}>Salir</button>
+        {session.user.email} <button onClick={() => { sessionStorage.setItem(NO_AUTO, '1'); supabase!.auth.signOut(); }}>Salir</button>
       </span>
     );
 

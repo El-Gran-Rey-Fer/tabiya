@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Auth } from './components/Auth';
 import { Explorer } from './components/Explorer';
 import { Library } from './components/Library';
-import { AddPgnModal, DeleteModal, EditModal } from './components/RepertoireModals';
+import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
 import { deleteRepertoire, loadRepertoire } from './lib/store';
@@ -54,21 +54,21 @@ export default function App() {
 function OpenRepertoire({ open, onBack, onReload }: {
   open: Open; onBack: () => void; onReload: () => void;
 }) {
-  const [modal, setModal] = useState<'edit' | 'add' | 'delete' | null>(null);
+  const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
 
   return (
     <>
       <div className="rep-header">
         <button onClick={onBack}>← Mis repertorios</button>
         <h2>{open.name}</h2>
-        <button onClick={() => setModal('edit')}>✎ Editar</button>
+        <button onClick={() => setModal('props')}>⚙ Propiedades</button>
         <button onClick={() => setModal('add')}>Añadir PGN</button>
         <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0}>⬇ Exportar PGN</button>
         <button className="danger" onClick={() => setModal('delete')}>🗑 Borrar</button>
       </div>
       <Explorer key={open.repertoire.moves.size} rep={open.repertoire} />
-      {modal === 'edit' && (
-        <EditModal id={open.id} name={open.name} color={open.repertoire.color}
+      {modal === 'props' && (
+        <PropertiesModal id={open.id} name={open.name} color={open.repertoire.color}
           onClose={() => setModal(null)} onSaved={() => { setModal(null); onReload(); }} />
       )}
       {modal === 'add' && (

@@ -2,7 +2,18 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Entrada automática con la cuenta de prueba, solo en las vistas previas de Vercel.
+// Las variables no llevan el prefijo VITE_, así que Vite nunca las mete en el
+// código por su cuenta: solo entran aquí, y solo si VERCEL_ENV es "preview".
+// En la app publicada (VERCEL_ENV = "production") esto vale siempre null.
+const env = process.env
+const testLogin =
+  env.VERCEL_ENV === 'preview' && env.TEST_EMAIL && env.TEST_PASSWORD
+    ? { email: env.TEST_EMAIL.trim(), password: env.TEST_PASSWORD }
+    : null
+
 export default defineConfig({
+  define: { __TEST_LOGIN__: JSON.stringify(testLogin) },
   plugins: [
     react(),
     VitePWA({
