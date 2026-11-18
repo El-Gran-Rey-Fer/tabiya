@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Login, SessionBadge } from './components/Auth';
 import { supabase } from './lib/supabase';
 import { Explorer } from './components/Explorer';
+import { Study } from './components/Study';
 import { Library } from './components/Library';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
@@ -11,6 +12,8 @@ import { useSession } from './lib/useSession';
 
 interface Open {
   id: string;
+  /** true = abrir directamente en modo estudio */
+  study?: boolean;
   name: string;
   repertoire: Repertoire;
 }
@@ -21,11 +24,11 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [local, setLocal] = useState(false);
 
-  async function openRepertoire(id: string) {
+  async function openRepertoire(id: string, study = false) {
     setError(null);
     try {
       const { name, repertoire } = await loadRepertoire(id);
-      setOpen({ id, name, repertoire });
+      setOpen({ id, name, repertoire, study });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -62,12 +65,26 @@ function OpenRepertoire({ open, onBack, onReload }: {
   open: Open; onBack: () => void; onReload: () => Promise<void>;
 }) {
   const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
+  const [studying, setStudying] = useState(!!open.study);
+  const cards = [...open.repertoire.moves.values()].some((l) => l.some((m) => m.ours));
+
+  if (studying)
+    return (
+      <>
+        <div className="rep-header">
+          <button onClick={() => setStudying(false)}>← {open.name}</button>
+          <h2>Estudiar</h2>
+        </div>
+        <Study repertoireId={open.id} rep={open.repertoire} onExit={() => setStudying(false)} />
+      </>
+    );
 
   return (
     <>
       <div className="rep-header">
         <button onClick={onBack}>← Mis repertorios</button>
         <h2>{open.name}</h2>
+        <button className="primary" disabled={!cards} onClick={() => setStudying(true)}>▶ Estudiar</button>
         <button onClick={() => setModal('props')}>⚙ Propiedades</button>
         <button onClick={() => setModal('add')}>Añadir PGN</button>
         <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0}>⬇ Exportar PGN</button>

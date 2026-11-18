@@ -4,6 +4,7 @@
 
 import { supabase } from './supabase';
 import type { Color, RepMove, Repertoire } from './repertoire';
+import type { CardRow } from './srs';
 
 export interface RepertoireSummary {
   id: string;
@@ -141,4 +142,42 @@ export async function addMoves(repertoireId: string, moves: RepMove[]) {
   }
   // Marca el repertorio como modificado para la lista.
   await db().from('repertoires').update({ updated_at: new Date().toISOString() }).eq('id', repertoireId);
+}
+
+/** Tarjetas del usuario actual en un repertorio (la RLS solo devuelve las suyas). */
+export async function loadCards(repertoireId: string): Promise<Map<string, CardRow>> {
+  const out = new Map<string, CardRow>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db()
+      .from('cards')
+      .select('epd, fsrs, due, successes, failures, streak')
+      .eq('repertoire_id', repertoireId)
+      .range(from, from + 999);
+    if (error) throw error;
+    for (const r of data ?? []) {
+      const fsrs = r.fsrs && Object.keys(r.fsrs).length ? (r.fsrs as CardRow['fsrs']) : null;
+      out.set(r.epd, { ...r, fsrs } as CardRow);
+    }
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+
+/** Guarda el resultado de un repaso: la tarjeta y una línea en el historial. */
+export async function saveReview(repertoireId: string, card: CardRow, review: {
+  correct: boolean; source: 'learn' | 'review'; responseMs: number;
+  /** false = solo se programó (vista con la flecha), sin entrada en el historial */
+  log?: boolean;
+}) {
+  const { error } = await db().from('cards').upsert({
+    repertoire_id: repertoireId, epd: card.epd, fsrs: card.fsrs ?? {}, due: card.due,
+    successes: card.successes, failures: card.failures, streak: card.streak,
+  }, { onConflict: 'user_id,repertoire_id,epd' });
+  if (error) throw error;
+  if (review.log === false) return;
+  const { error: e } = await db().from('review_log').insert({
+    repertoire_id: repertoireId, epd: card.epd, grade: review.correct ? 'good' : 'again',
+    source: review.source, response_ms: Math.round(review.responseMs),
+  });
+  if (e) throw e;
 }
