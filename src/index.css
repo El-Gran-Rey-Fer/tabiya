@@ -100,6 +100,7 @@ button.primary:disabled { opacity: 0.5; }
 .introduce { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-top: 1px solid #374151; padding-top: 8px; }
 .tree-move.pending { color: #60a5fa; text-decoration: underline dashed; text-underline-offset: 3px; }
 .tree-move.pending.current { color: #111827; }
+button.link { background: none; border: none; padding: 0; color: #60a5fa; text-decoration: underline; cursor: pointer; font: inherit; }
 
 /* Pantalla de entrada */
 .login { min-height: 85vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
@@ -114,5 +115,4 @@ button.primary:disabled { opacity: 0.5; }
 .login-note { margin: 0; }
 .login-sent p { margin: 0 0 8px; }
 .login-local { font-size: 0.9rem; }
-button.link { background: none; border: none; padding: 0; color: #60a5fa; text-decoration: underline; cursor: pointer; font: inherit; }
 .login-local.link { color: #9ca3af; }

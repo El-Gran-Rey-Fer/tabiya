@@ -46,6 +46,13 @@ export function Explorer({ rep, onSave }: { rep: Repertoire; onSave?: (moves: Re
     setCurrent(id);
   }
 
+  // Una línea nueva no puede quedarse en una jugada del rival: falta nuestra respuesta.
+  const openEnds = useMemo(
+    () => [...tree.byId.values()].filter((n) =>
+      n.move && !n.move.ours && pendingKeys.has(moveKey(n.move)) && !n.transposedTo && n.children.length === 0),
+    [tree, pendingKeys],
+  );
+
   const childId = (uci: string) => (base.id ? `${base.id} ${uci}` : uci);
   const resetBoard = () => setTick((t) => t + 1);
 
@@ -125,10 +132,18 @@ export function Explorer({ rep, onSave }: { rep: Repertoire; onSave?: (moves: Re
               {introducing && pending.length === 0 && <span className="muted">Mueve en el tablero para añadir jugadas.</span>}
               {pending.length > 0 && (
                 <>
-                  <button className="primary" disabled={saving} onClick={save}>
+                  <button className="primary" disabled={saving || openEnds.length > 0} onClick={save}>
                     {saving ? 'Guardando…' : `Guardar ${pending.length} ${pending.length === 1 ? 'jugada' : 'jugadas'}`}
                   </button>
                   <button disabled={saving} onClick={discard}>Descartar</button>
+                  {openEnds.length > 0 && (
+                    <span className="error">
+                      {openEnds.length === 1 ? 'Una línea acaba' : `${openEnds.length} líneas acaban`} en una jugada del rival: añade tu respuesta.{' '}
+                      {!openEnds.some((n) => n.id === current) && (
+                        <button className="link" onClick={() => select(openEnds[0].id)}>Ir</button>
+                      )}
+                    </span>
+                  )}
                 </>
               )}
             </div>
