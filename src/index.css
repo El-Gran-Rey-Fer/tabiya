@@ -20,7 +20,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 textarea { width: 100%; box-sizing: border-box; }
 
 .import { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
-.auth { display: flex; gap: 6px; flex-wrap: wrap; }
+.auth { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+button.google { background: #fff; color: #1f1f1f; border-color: #dadce0; font-weight: 500; }
 .muted { color: #9ca3af; font-size: 0.9rem; }
 .error { color: #f87171; font-size: 0.9rem; }
 
