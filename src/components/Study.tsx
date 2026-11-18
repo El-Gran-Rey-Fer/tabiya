@@ -151,7 +151,7 @@ export function Study({ repertoireId, rep, onExit, branch }: {
         return setTick((t) => t + 1);
       }
       record(true, 'learn');
-      setFeedback({ ok: true, text: 'Vista: te la pregunto en unos minutos' });
+      setFeedback({ ok: true, text: '✓ Correcto' });
       return goOn(hit.id);
     }
     if (phase === 'answer') {
