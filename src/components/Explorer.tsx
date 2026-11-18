@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Board } from './Board';
+import { GamePanel } from './GamePanel';
 import { TreeView } from './TreeView';
 import { findDeviation, type Deviation, type Repertoire } from '../lib/repertoire';
 import { buildTree } from '../lib/tree';
@@ -57,12 +58,7 @@ export function Explorer({ rep }: { rep: Repertoire }) {
     <main>
       <div className="board-wrap">
         <Board key={tick} fen={fen} orientation={rep.color} lastMove={lastMove} onMove={(o, d) => play(o + d)} />
-        <div className="nav">
-          <button disabled={!current} onClick={() => select('')}>⏮</button>
-          <button disabled={!current} onClick={() => select(parentId(current))}>◀</button>
-          <button disabled={base.children.length !== 1} onClick={() => select(base.children[0].id)}>▶</button>
-          {notice && <span className="error">{notice}</span>}
-        </div>
+        <GamePanel tree={tree} current={current} base={base} notice={notice} onSelect={select} />
       </div>
       <aside>
         <TreeView tree={tree} current={current} onSelect={select} />

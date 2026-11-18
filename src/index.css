@@ -84,3 +84,13 @@ button.primary:disabled { opacity: 0.5; }
 .pgn-picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .library-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 0 10px; }
 .library-head h2 { margin: 0; }
+
+/* Panel de partida */
+.game-panel { margin-top: 10px; padding: 10px 12px; border: 1px solid #374151; border-radius: 8px; background: #1f2937; display: grid; gap: 8px; }
+.game-panel .opening { font-weight: 600; color: #e5c07b; }
+.game-panel .line { line-height: 1.9; font-size: 0.95rem; }
+.game-panel .num { color: #9ca3af; margin: 0 2px 0 6px; }
+.game-panel .line > span:first-child .num { margin-left: 0; }
+.game-panel .nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; }
+.game-panel .line > span { white-space: nowrap; }
+.game-panel .tree-move, .game-panel .num { font: inherit; }
