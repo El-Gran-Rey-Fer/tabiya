@@ -40,4 +40,4 @@ Todas las tablas tienen RLS activado. El rol anónimo no tiene acceso a nada.
 
 ## Licencia
 
-[AGPL-3.0-or-later](LICENSE). Usa [chessground](https://github.com/lichess-org/chessground) y [chessops](https://github.com/niklasf/chessops), ambas GPL-3.0.
+[AGPL-3.0-or-later](LICENSE). Usa [chessground](https://github.com/lichess-org/chessground) y [chessops](https://github.com/niklasf/chessops), ambas GPL-3.0. Los nombres de las aperturas vienen de [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0); se regeneran con `node tools/build-openings.mjs <carpeta>`.
