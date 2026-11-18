@@ -100,3 +100,19 @@ button.primary:disabled { opacity: 0.5; }
 .introduce { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-top: 1px solid #374151; padding-top: 8px; }
 .tree-move.pending { color: #60a5fa; text-decoration: underline dashed; text-underline-offset: 3px; }
 .tree-move.pending.current { color: #111827; }
+
+/* Pantalla de entrada */
+.login { min-height: 85vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.login-card { width: 100%; max-width: 380px; box-sizing: border-box; padding: 28px 24px; border: 1px solid #374151; border-radius: 14px; background: #1f2937; display: grid; gap: 14px; text-align: center; }
+.login-title { font-size: 2.2rem; letter-spacing: 0.02em; }
+.login-tagline { margin: 0; color: #d1d5db; line-height: 1.45; }
+.login-btn { width: 100%; padding: 11px 14px; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.login-or { display: flex; align-items: center; gap: 10px; color: #9ca3af; font-size: 0.85rem; }
+.login-or::before, .login-or::after { content: ''; flex: 1; border-top: 1px solid #374151; }
+.login-form { display: grid; gap: 8px; }
+.login-form input { width: 100%; box-sizing: border-box; padding: 11px 12px; font-size: 1rem; }
+.login-note { margin: 0; }
+.login-sent p { margin: 0 0 8px; }
+.login-local { font-size: 0.9rem; }
+button.link { background: none; border: none; padding: 0; color: #60a5fa; text-decoration: underline; cursor: pointer; font: inherit; }
+.login-local.link { color: #9ca3af; }
