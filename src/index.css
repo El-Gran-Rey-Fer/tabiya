@@ -54,8 +54,16 @@ button.danger { border-color: #f87171; color: #f87171; }
 @media (max-width: 760px) { .tree { max-height: none; } }
 .tree-line { display: flex; align-items: flex-start; gap: 6px; }
 .tree-moves { flex: 1; }
-.tree-children { margin-left: 9px; padding-left: 12px; border-left: 1px solid #4b5563; }
+.tree-children { margin-left: 9px; padding-left: 12px; }
 .tree-block { margin: 2px 0; }
+/* Guía horizontal desde la línea vertical hasta cada variante, como en ChessTempo */
+.tree-children > .tree-block { position: relative; }
+.tree-children > .tree-block::before { content: ''; position: absolute; left: -12px; top: 11px; width: 10px; border-top: 1px solid #4b5563; }
+/* Vertical: cada variante pinta su tramo; en la última acaba en su rama (└) */
+.tree-children > .tree-block::after { content: ''; position: absolute; left: -12px; top: -2px; bottom: -2px; border-left: 1px solid #4b5563; }
+.tree-children > .tree-block:last-child::after { bottom: auto; height: 13px; }
+/* Sin botón de plegar, la horizontal llega hasta el texto */
+.tree-children > .tree-block:not(:has(> .tree-line > .tree-toggle))::before { width: 26px; }
 .tree-toggle, .tree-toggle-space { flex: none; width: 18px; height: 18px; margin-top: 2px; }
 .tree-toggle { padding: 0; border-radius: 50%; background: #e5e7eb; color: #111827; border: none; font-weight: 700; line-height: 18px; font-size: 0.85rem; }
 .tree-move { background: none; border: none; padding: 1px 3px; margin-right: 2px; border-radius: 4px; cursor: pointer; }
