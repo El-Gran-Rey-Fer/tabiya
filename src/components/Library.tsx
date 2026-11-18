@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { NEEDS_ONLINE, useOnline } from '../lib/useOnline';
 import { DeleteModal, PropertiesModal, NewRepertoireModal } from './RepertoireModals';
 import type { Color } from '../lib/repertoire';
 import { downloadPgn } from '../lib/pgnExport';
@@ -11,6 +12,8 @@ export function Library({ onOpen }: { onOpen: (id: string, study?: boolean) => v
   const [items, setItems] = useState<RepertoireSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const online = useOnline();
+  const offlineTitle = online ? undefined : NEEDS_ONLINE;
   const [editing, setEditing] = useState<RepertoireSummary | null>(null);
   const [deleting, setDeleting] = useState<RepertoireSummary | null>(null);
 
@@ -25,7 +28,7 @@ export function Library({ onOpen }: { onOpen: (id: string, study?: boolean) => v
     <section className="library">
       <div className="library-head">
         <h2>Mis repertorios</h2>
-        <button className="primary" onClick={() => setAdding(true)}>+ Añadir repertorio</button>
+        <button className="primary" disabled={!online} title={offlineTitle} onClick={() => setAdding(true)}>+ Añadir repertorio</button>
       </div>
       {items === null && !error && <p className="muted">Cargando…</p>}
       {items?.length === 0 && <p className="muted">Todavía no tienes repertorios. Pulsa "Añadir repertorio" para crear el primero.</p>}
@@ -42,8 +45,8 @@ export function Library({ onOpen }: { onOpen: (id: string, study?: boolean) => v
               <button className="icon" title="Estudiar" aria-label={`Estudiar ${r.name}`} disabled={r.moveCount === 0} onClick={() => onOpen(r.id, true)}>▶</button>
               <button className="icon" title="Exportar a PGN" aria-label={`Exportar ${r.name} a PGN`} disabled={r.moveCount === 0}
                 onClick={() => loadRepertoire(r.id).then(({ name, repertoire }) => downloadPgn(repertoire, name)).catch((e) => setError(e.message))}>⬇</button>
-              <button className="icon" title="Propiedades" aria-label={`Propiedades de ${r.name}`} onClick={() => setEditing(r)}>⚙</button>
-              <button className="icon danger" title="Eliminar" aria-label={`Eliminar ${r.name}`} onClick={() => setDeleting(r)}>🗑</button>
+              <button className="icon" title={offlineTitle ?? 'Propiedades'} disabled={!online} aria-label={`Propiedades de ${r.name}`} onClick={() => setEditing(r)}>⚙</button>
+              <button className="icon danger" title={offlineTitle ?? 'Eliminar'} disabled={!online} aria-label={`Eliminar ${r.name}`} onClick={() => setDeleting(r)}>🗑</button>
             </li>
           ))}
         </ul>
