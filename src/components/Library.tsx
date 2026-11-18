@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NewRepertoireModal } from './RepertoireModals';
+import { DeleteModal, EditModal, NewRepertoireModal } from './RepertoireModals';
 import type { Color } from '../lib/repertoire';
-import { listRepertoires, type RepertoireSummary } from '../lib/store';
+import { deleteRepertoire, listRepertoires, type RepertoireSummary } from '../lib/store';
 
 const COLOR_LABEL: Record<Color, string> = { white: 'Blancas', black: 'Negras' };
 
@@ -10,6 +10,8 @@ export function Library({ onOpen }: { onOpen: (id: string) => void }) {
   const [items, setItems] = useState<RepertoireSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<RepertoireSummary | null>(null);
+  const [deleting, setDeleting] = useState<RepertoireSummary | null>(null);
 
   const refresh = useCallback(() => {
     listRepertoires().then(setItems).catch((e) => setError(e.message));
@@ -27,12 +29,14 @@ export function Library({ onOpen }: { onOpen: (id: string) => void }) {
       {items && items.length > 0 && (
         <ul className="rep-list">
           {items.map((r) => (
-            <li key={r.id}>
+            <li key={r.id} className="rep-row">
               <button className="rep-item" onClick={() => onOpen(r.id)}>
                 <span className={`badge ${r.color}`}>{COLOR_LABEL[r.color]}</span>
                 <span className="rep-name">{r.name}</span>
                 <span className="muted">{r.moveCount} jugadas</span>
               </button>
+              <button className="icon" title="Editar" aria-label={`Editar ${r.name}`} onClick={() => setEditing(r)}>✎</button>
+              <button className="icon danger" title="Eliminar" aria-label={`Eliminar ${r.name}`} onClick={() => setDeleting(r)}>🗑</button>
             </li>
           ))}
         </ul>
@@ -43,6 +47,14 @@ export function Library({ onOpen }: { onOpen: (id: string) => void }) {
           onClose={() => setAdding(false)}
           onCreated={(id) => { setAdding(false); onOpen(id); }}
         />
+      )}
+      {editing && (
+        <EditModal id={editing.id} name={editing.name} color={editing.color}
+          onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />
+      )}
+      {deleting && (
+        <DeleteModal name={deleting.name} onClose={() => setDeleting(null)}
+          onConfirm={async () => { await deleteRepertoire(deleting.id); setDeleting(null); refresh(); }} />
       )}
     </section>
   );

@@ -110,6 +110,15 @@ export async function renameRepertoire(id: string, name: string) {
   if (error) throw error;
 }
 
+/** Cambia nombre y color. Al cambiar el color se recalcula de quién es cada jugada. */
+export async function updateRepertoire(id: string, changes: { name: string; color?: Color }) {
+  if (changes.color) {
+    const { error } = await db().rpc('set_repertoire_color', { rep: id, new_color: changes.color });
+    if (error) throw error;
+  }
+  await renameRepertoire(id, changes.name);
+}
+
 export async function deleteRepertoire(id: string) {
   const { error } = await db().from('repertoires').delete().eq('id', id);
   if (error) throw error;
