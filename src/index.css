@@ -36,14 +36,16 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px)
 
 h2 { font-size: 1.15rem; margin: 0; }
 .library h2 { margin: 16px 0 10px; }
-.rep-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.rep-item { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; }
-.rep-name { flex: 1; font-weight: 600; }
-.badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; border: 1px solid #374151; }
+.rep-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.rep-row { display: flex; gap: 6px; align-items: stretch; }
+.rep-item { flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; }
+.rep-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { flex-shrink: 0; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; border: 1px solid #374151; }
 .badge.white { background: #e5e7eb; color: #111827; }
 .badge.black { background: #000; color: #e5e7eb; }
 .rep-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0; }
 .rep-header form { display: flex; gap: 6px; flex-wrap: wrap; }
+button.icon { width: 42px; padding: 0; font-size: 1.05rem; }
 button.danger { border-color: #f87171; color: #f87171; }
 
 /* Árbol del repertorio */

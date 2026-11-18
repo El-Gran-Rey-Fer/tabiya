@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Chess } from 'chessops/chess';
 import { Modal } from './Modal';
 import { detectColor, emptyRepertoire, importPgn, newMoves, type Color, type Repertoire } from '../lib/repertoire';
-import { addMoves, saveRepertoire } from '../lib/store';
+import { addMoves, saveRepertoire, updateRepertoire } from '../lib/store';
 
 const COLOR_NAME: Record<Color, string> = { white: 'blancas', black: 'negras' };
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -152,6 +152,53 @@ export function DeleteModal({ name, onClose, onConfirm }: { name: string; onClos
       </>}
     >
       <p>¿Seguro que quieres borrar <strong>{name}</strong>? Se borrarán todas sus líneas y no se puede deshacer.</p>
+      {error && <p className="error">{error}</p>}
+    </Modal>
+  );
+}
+
+/** Editar nombre y color de un repertorio. */
+export function EditModal({ id, name, color, onClose, onSaved }: {
+  id: string; name: string; color: Color; onClose: () => void; onSaved: (name: string, color: Color) => void;
+}) {
+  const [newName, setNewName] = useState(name);
+  const [newColor, setNewColor] = useState<Color>(color);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const changed = newName.trim() !== name || newColor !== color;
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      await updateRepertoire(id, { name: newName.trim(), color: newColor !== color ? newColor : undefined });
+      onSaved(newName.trim(), newColor);
+    } catch (e) {
+      setError(errMsg(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="Editar repertorio"
+      onClose={onClose}
+      footer={<>
+        <button onClick={onClose}>Cancelar</button>
+        <button className="primary" disabled={!newName.trim() || !changed || busy} onClick={save}>{busy ? 'Guardando…' : 'Guardar'}</button>
+      </>}
+    >
+      <input autoFocus placeholder="Nombre del repertorio" value={newName} onChange={(e) => setNewName(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && newName.trim() && changed && !busy) save(); }} />
+      <fieldset>
+        <legend>Color del repertorio</legend>
+        {(['white', 'black'] as Color[]).map((c) => (
+          <label key={c}><input type="radio" name="edit-color" checked={newColor === c} onChange={() => setNewColor(c)} /> {c === 'white' ? 'Blancas' : 'Negras'}</label>
+        ))}
+      </fieldset>
+      {newColor !== color && (
+        <p className="error">Al cambiar a {COLOR_NAME[newColor]}, las jugadas que eran tuyas pasarán a ser del rival y al revés.</p>
+      )}
       {error && <p className="error">{error}</p>}
     </Modal>
   );
