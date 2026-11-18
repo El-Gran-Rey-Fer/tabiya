@@ -3,7 +3,7 @@
 // Se recorre el árbol por líneas (profundidad primero) sin pasar de la
 // profundidad máxima: primero lo que toca repasar hoy, después lo nuevo.
 
-import { isDue, isLearned, isNew, recentlyCorrect, type CardRow } from './srs';
+import { isDue, isLearned, isNew, MANUAL_FIRST_SUCCESSES, recentlyCorrect, type CardRow } from './srs';
 import { moveNumber, pathTo, type Tree, type TreeNode } from './tree';
 
 export type Status = 'due' | 'new' | 'later';
@@ -14,7 +14,7 @@ export interface Plan {
   statusOf: Map<string, Status>; // por id de nodo
   /** Ids de nodos cuyo subárbol tiene algo pendiente (due o new). */
   pendingBelow: Set<string>;
-  /** Posiciones ya vistas, aún no aprendidas y no acertadas hace poco: se juegan a mano. */
+  /** Posiciones que se juegan a mano al pasar por ellas: las primeras veces, y luego las no aprendidas no acertadas hace poco. */
   weak: Set<string>;
   /** Camino (ids desde la raíz) por el que se llega a cada posición del plan; atraviesa transposiciones. */
   routeOf: Map<string, string[]>;
@@ -65,7 +65,9 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
       const due = c && !isNew(c) ? new Date(c.fsrs ? c.fsrs.due : c.due!).getTime() : undefined;
       order.push({ node: n, status, due, learned: isLearned(c) });
       statusOf.set(n.id, status);
-      if (status === 'later' && !isLearned(c) && !recentlyCorrect(c, opts.now)) weak.add(n.id);
+      // A mano: siempre hasta los primeros aciertos; luego, si no está aprendida y no la acertaste hace poco.
+      const firstTimes = (c?.successes ?? 0) < MANUAL_FIRST_SUCCESSES;
+      if (status === 'later' && (firstTimes || (!isLearned(c) && !recentlyCorrect(c, opts.now)))) weak.add(n.id);
     }
     for (let i = n.children.length - 1; i >= 0; i--) stack.push({ n: n.children[i], route: [...route, n.children[i].id] });
   }

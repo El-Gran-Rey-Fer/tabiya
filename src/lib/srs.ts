@@ -25,8 +25,11 @@ const scheduler = fsrs(SRS_PARAMS);
  */
 export const LEARNED_DAYS = 7;
 
+/** Las primeras veces una posición se juega siempre a mano, hasta llevar estos aciertos. */
+export const MANUAL_FIRST_SUCCESSES = 3;
+
 /**
- * Una posición no aprendida se pide a mano como mucho una vez cada tantas horas:
+ * Después, una posición no aprendida se pide a mano como mucho una vez cada tantas horas:
  * si la acertaste hace poco, en las siguientes líneas se juega sola. Repetirla
  * muchas veces el mismo día apenas ayuda a recordarla más tiempo.
  */
