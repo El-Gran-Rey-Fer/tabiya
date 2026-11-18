@@ -20,6 +20,15 @@ export function Auth({ session }: { session: Session | null | undefined }) {
 
   if (sent) return <span className="muted">Te he enviado un enlace a {email}</span>;
 
+  async function google() {
+    setError(null);
+    const { error } = await supabase!.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) setError(error.message);
+  }
+
   return (
     <form
       className="auth"
@@ -35,6 +44,8 @@ export function Auth({ session }: { session: Session | null | undefined }) {
     >
       <input type="email" required placeholder="tu@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
       <button type="submit">Entrar</button>
+      <span className="muted">o</span>
+      <button type="button" className="google" onClick={google}>Entrar con Google</button>
       {error && <span className="error">{error}</span>}
     </form>
   );
