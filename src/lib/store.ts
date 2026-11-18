@@ -1,0 +1,116 @@
+// Guardado de repertorios en Supabase.
+// La seguridad la pone la base de datos (RLS): aquí no se filtra por usuario,
+// cada consulta devuelve solo lo que el usuario actual puede ver.
+
+import { supabase } from './supabase';
+import type { Color, RepMove, Repertoire } from './repertoire';
+
+export interface RepertoireSummary {
+  id: string;
+  name: string;
+  color: Color;
+  updatedAt: string;
+  moveCount: number;
+}
+
+interface MoveRow {
+  repertoire_id: string;
+  from_epd: string;
+  uci: string;
+  san: string;
+  to_epd: string;
+  ours: boolean;
+}
+
+/** Un EPD no lleva contadores de jugadas; para pintar el tablero bastan unos cualquiera. */
+export const epdToFen = (epd: string) => `${epd} 0 1`;
+
+export function toRows(repertoireId: string, rep: Repertoire): MoveRow[] {
+  const rows: MoveRow[] = [];
+  for (const list of rep.moves.values())
+    for (const m of list)
+      rows.push({ repertoire_id: repertoireId, from_epd: m.from, uci: m.uci, san: m.san, to_epd: m.to, ours: m.ours });
+  return rows;
+}
+
+export function fromRows(color: Color, root: string, rows: Omit<MoveRow, 'repertoire_id'>[]): Repertoire {
+  const positions = new Map<string, string>([[root, epdToFen(root)]]);
+  const moves = new Map<string, RepMove[]>();
+  for (const r of rows) {
+    if (!positions.has(r.from_epd)) positions.set(r.from_epd, epdToFen(r.from_epd));
+    if (!positions.has(r.to_epd)) positions.set(r.to_epd, epdToFen(r.to_epd));
+    const list = moves.get(r.from_epd) ?? [];
+    list.push({ from: r.from_epd, to: r.to_epd, san: r.san, uci: r.uci, ours: r.ours });
+    moves.set(r.from_epd, list);
+  }
+  return { color, root, positions, moves };
+}
+
+function db() {
+  if (!supabase) throw new Error('Supabase no está configurado');
+  return supabase;
+}
+
+const CHUNK = 500;
+
+export async function saveRepertoire(name: string, rep: Repertoire): Promise<string> {
+  const { data, error } = await db()
+    .from('repertoires')
+    .insert({ name, color: rep.color, root_epd: rep.root })
+    .select('id')
+    .single();
+  if (error) throw error;
+  const id = data.id as string;
+  const rows = toRows(id, rep);
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const { error: e } = await db().from('repertoire_moves').insert(rows.slice(i, i + CHUNK));
+    if (e) {
+      // Si falla a medias, no dejamos un repertorio incompleto.
+      await db().from('repertoires').delete().eq('id', id);
+      throw e;
+    }
+  }
+  return id;
+}
+
+export async function listRepertoires(): Promise<RepertoireSummary[]> {
+  const { data, error } = await db()
+    .from('repertoires')
+    .select('id, name, color, updated_at, repertoire_moves(count)')
+    .order('updated_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    color: r.color as Color,
+    updatedAt: r.updated_at,
+    moveCount: (r.repertoire_moves as unknown as { count: number }[])[0]?.count ?? 0,
+  }));
+}
+
+export async function loadRepertoire(id: string): Promise<{ name: string; repertoire: Repertoire }> {
+  const { data: rep, error } = await db().from('repertoires').select('name, color, root_epd').eq('id', id).single();
+  if (error) throw error;
+  const rows: Omit<MoveRow, 'repertoire_id'>[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error: e } = await db()
+      .from('repertoire_moves')
+      .select('from_epd, uci, san, to_epd, ours')
+      .eq('repertoire_id', id)
+      .range(from, from + 999);
+    if (e) throw e;
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return { name: rep.name, repertoire: fromRows(rep.color as Color, rep.root_epd, rows) };
+}
+
+export async function renameRepertoire(id: string, name: string) {
+  const { error } = await db().from('repertoires').update({ name }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteRepertoire(id: string) {
+  const { error } = await db().from('repertoires').delete().eq('id', id);
+  if (error) throw error;
+}

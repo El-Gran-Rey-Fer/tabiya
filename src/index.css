@@ -33,3 +33,15 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; }
 .nav { display: flex; gap: 8px; margin: 8px 0; }
 .moves { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .moves .ours { border-color: #e5c07b; }
+
+h2 { font-size: 1.15rem; margin: 0; }
+.library h2 { margin: 16px 0 10px; }
+.rep-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.rep-item { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; }
+.rep-name { flex: 1; font-weight: 600; }
+.badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; border: 1px solid #374151; }
+.badge.white { background: #e5e7eb; color: #111827; }
+.badge.black { background: #000; color: #e5e7eb; }
+.rep-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0; }
+.rep-header form { display: flex; gap: 6px; flex-wrap: wrap; }
+button.danger { border-color: #f87171; color: #f87171; }
