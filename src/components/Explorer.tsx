@@ -6,7 +6,7 @@ import { Modal } from './Modal';
 import { PositionStats } from './PositionStats';
 import type { CardRow } from '../lib/srs';
 import { loadCards } from '../lib/store';
-import { buildPlan } from '../lib/study';
+import { buildPlan, counts } from '../lib/study';
 import { boardMove, findDeviation, withMoves, type Deviation, type RepMove, type Repertoire } from '../lib/repertoire';
 import { buildTree, moveKey } from '../lib/tree';
 
@@ -139,7 +139,24 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // Resumen del repertorio guardado, sin límite de profundidad.
+  const summary = useMemo(() => {
+    if (!cards) return null;
+    const plan = buildPlan(buildTree(rep), cards, { maxDepth: 999, now: new Date() });
+    return { ...counts(plan), total: plan.order.length };
+  }, [rep, cards]);
+
   return (
+    <>
+    {repertoireId && summary && summary.total > 0 && (
+      <p className="rep-summary" title="Posiciones donde te toca mover, en todo el repertorio">
+        <span><strong>{summary.learned}</strong> {summary.learned === 1 ? 'aprendida' : 'aprendidas'}</span>
+        <span><strong>{summary.learning}</strong> aprendiendo</span>
+        <span><strong>{summary.unseen}</strong> sin ver</span>
+        <span className="muted">de {summary.total} {summary.total === 1 ? 'posición' : 'posiciones'}</span>
+        {summary.due > 0 && <span className="due-badge">{summary.due} por repasar hoy</span>}
+      </p>
+    )}
     <main>
       <div className="board-wrap">
         <Board reset={tick} fen={fen} orientation={rep.color} lastMove={lastMove} onMove={play} />
@@ -211,5 +228,6 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
         </Modal>
       )}
     </main>
+    </>
   );
 }
