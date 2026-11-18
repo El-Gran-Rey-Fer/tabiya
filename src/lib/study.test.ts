@@ -38,14 +38,15 @@ describe('plan de repaso', () => {
     expect(continueLine(tree, plan, tree.byId.get('e2e4')!)!.move!.san).toBe('c5');
   });
 
-  it('sin nada para hoy, adelanta la que antes toque; refuerza las de menos de 3 aciertos', () => {
+  it('sin nada para hoy, adelanta la que antes toque; refuerza las no aprendidas', () => {
     const { tree } = setup();
     const cards = new Map<string, CardRow>();
     const t0 = new Date('2026-11-01T08:00:00Z');
     const plan0 = buildPlan(tree, new Map(), { maxDepth: 2, now });
     for (const { node } of plan0.order) cards.set(node.epd, grade(undefined, node.epd, true, t0));
-    // La raíz con racha larga: ya no se refuerza.
-    cards.set(tree.root.epd, { ...cards.get(tree.root.epd)!, streak: 5 });
+    // La raíz aprendida (próximo repaso a 10 días): ya no se refuerza.
+    const r = cards.get(tree.root.epd)!;
+    cards.set(tree.root.epd, { ...r, fsrs: { ...r.fsrs!, state: 2, scheduled_days: 10 } });
     const plan = buildPlan(tree, cards, { maxDepth: 2, now: t0 });
     expect(nextTarget(plan)).toBeUndefined();
     expect(reviewAhead(plan)).toBeDefined();

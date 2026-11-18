@@ -3,7 +3,7 @@
 // Se recorre el árbol por líneas (profundidad primero) sin pasar de la
 // profundidad máxima: primero lo que toca repasar hoy, después lo nuevo.
 
-import { isDue, isNew, REINFORCE_STREAK, type CardRow } from './srs';
+import { isDue, isLearned, isNew, type CardRow } from './srs';
 import { moveNumber, type Tree, type TreeNode } from './tree';
 
 export type Status = 'due' | 'new' | 'later';
@@ -14,7 +14,7 @@ export interface Plan {
   statusOf: Map<string, Status>; // por id de nodo
   /** Ids de nodos cuyo subárbol tiene algo pendiente (due o new). */
   pendingBelow: Set<string>;
-  /** Posiciones ya vistas pero con menos de REINFORCE_STREAK aciertos seguidos: se juegan a mano. */
+  /** Posiciones ya vistas pero aún no aprendidas (ver isLearned): se juegan a mano. */
   weak: Set<string>;
 }
 
@@ -44,7 +44,7 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
       const due = c && !isNew(c) ? new Date(c.fsrs ? c.fsrs.due : c.due!).getTime() : undefined;
       order.push({ node: n, status, due });
       statusOf.set(n.id, status);
-      if (status === 'later' && (c?.streak ?? 0) < REINFORCE_STREAK) weak.add(n.id);
+      if (status === 'later' && !isLearned(c)) weak.add(n.id);
     }
     for (let i = n.children.length - 1; i >= 0; i--) stack.push(n.children[i]);
   }
