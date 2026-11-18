@@ -33,7 +33,17 @@ export function Study({ repertoireId, rep, onExit, branch }: {
   const tree = useMemo(() => buildTree(rep), [rep]);
   const [settings, setSettings] = useStudySettings();
   const [cards, setCards] = useState<Map<string, CardRow> | null>(null);
-  const [nodeId, setNodeId] = useState('');
+  const [nodeId, setNodeIdRaw] = useState('');
+  // Jugadas por las que se ha llegado, en orden (con transposiciones, no coincide con el camino del árbol).
+  const [lineIds, setLineIds] = useState<string[]>([]);
+  const setNodeId = useCallback((id: string) => {
+    setNodeIdRaw(id);
+    setLineIds((prev) => {
+      if (id === '') return [];
+      const i = prev.indexOf(id);
+      return i >= 0 ? prev.slice(0, i + 1) : [...prev, id];
+    });
+  }, []);
   const [phase, setPhase] = useState<Phase>('loading');
   const [preview, setPreview] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -86,7 +96,7 @@ export function Study({ repertoireId, rep, onExit, branch }: {
     }
     setPhase('auto');
     timers.current.push(window.setTimeout(() => { setNodeId(next.id); arriveAt(next.id, p); }, STEP_MS));
-  }, [tree]);
+  }, [tree, setNodeId]);
 
   const startNext = useCallback(() => {
     clearTimers();
@@ -100,11 +110,11 @@ export function Study({ repertoireId, rep, onExit, branch }: {
     setAhead(early ? new Date(early.due) : null);
     if (!target) { setNodeId(''); setPhase('done'); return; }
     targetRef.current = target.id;
-    pathRef.current = pathTo(tree, target.id).map((n) => n.id);
+    pathRef.current = p.routeOf.get(target.id) ?? pathTo(tree, target.id).map((n) => n.id);
     setNodeId('');
     setPhase('auto');
     timers.current.push(window.setTimeout(() => arrive('', p), STEP_MS));
-  }, [plan, tree, arrive]);
+  }, [plan, tree, arrive, setNodeId]);
   const startNextRef = useRef(startNext);
   startNextRef.current = startNext;
 
@@ -217,7 +227,8 @@ export function Study({ repertoireId, rep, onExit, branch }: {
           {phase === 'done' && <span>{branch ? 'Esta rama' : 'Este repertorio'} no tiene posiciones tuyas hasta esta profundidad.</span>}
           {error && <span className="error">{error}</span>}
         </div>
-        <GamePanel tree={tree} current={nodeId} base={here} notice={null} onSelect={() => {}} readOnly />
+        <GamePanel tree={tree} current={nodeId} base={here} notice={null} onSelect={() => {}} readOnly
+          line={lineIds.map((id) => tree.byId.get(id)!)} />
         <button className="study-exit" onClick={() => { clearTimers(); onExit(); }}>Salir del estudio</button>
       </div>
     </div>

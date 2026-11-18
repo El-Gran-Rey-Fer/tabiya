@@ -4,7 +4,7 @@
 // profundidad máxima: primero lo que toca repasar hoy, después lo nuevo.
 
 import { isDue, isLearned, isNew, type CardRow } from './srs';
-import { moveNumber, type Tree, type TreeNode } from './tree';
+import { moveNumber, pathTo, type Tree, type TreeNode } from './tree';
 
 export type Status = 'due' | 'new' | 'later';
 
@@ -16,6 +16,8 @@ export interface Plan {
   pendingBelow: Set<string>;
   /** Posiciones ya vistas pero aún no aprendidas (ver isLearned): se juegan a mano. */
   weak: Set<string>;
+  /** Camino (ids desde la raíz) por el que se llega a cada posición del plan; atraviesa transposiciones. */
+  routeOf: Map<string, string[]>;
 }
 
 export interface PlanOptions {
@@ -43,12 +45,20 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
   const order: Plan['order'] = [];
   const statusOf = new Map<string, Status>();
   const weak = new Set<string>();
-  const start = opts.branch ? canonical(tree, tree.byId.get(opts.branch) ?? tree.root) : tree.root;
+  const routeOf = new Map<string, string[]>();
+  const visited = new Set<string>();
+  const first = opts.branch ? tree.byId.get(opts.branch) ?? tree.root : tree.root;
   const maxDepth = branchMaxDepth(tree, opts.branch, opts.maxDepth);
-  const stack = [start];
+  // Cada entrada lleva el camino por el que se ha llegado (ids desde la raíz).
+  // En una transposición se sigue por la posición donde se despliega, pero
+  // conservando el camino propio: así una rama sigue a través de ella.
+  const stack: { n: TreeNode; route: string[] }[] = [{ n: first, route: pathTo(tree, first.id).map((x) => x.id) }];
   while (stack.length) {
-    const n = stack.pop()!;
-    if (n.transposedTo) continue;
+    const { n: at, route } = stack.pop()!;
+    const n = canonical(tree, at);
+    if (visited.has(n.id)) continue;
+    visited.add(n.id);
+    routeOf.set(n.id, route);
     if (isCard(n) && depthOf(tree, n) <= maxDepth) {
       const c = cards.get(n.epd);
       const status: Status = isNew(c) ? 'new' : isDue(c, opts.now) ? 'due' : 'later';
@@ -57,20 +67,21 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
       statusOf.set(n.id, status);
       if (status === 'later' && !isLearned(c)) weak.add(n.id);
     }
-    for (let i = n.children.length - 1; i >= 0; i--) stack.push(n.children[i]);
+    for (let i = n.children.length - 1; i >= 0; i--) stack.push({ n: n.children[i], route: [...route, n.children[i].id] });
   }
 
-  // Marca hacia arriba los nodos con algo pendiente debajo.
-  const pendingBelow = new Set<string>();
+  // Marca los nodos con algo pendiente debajo, por el camino por el que se llega.
+  const pendingBelow = new Set<string>(['']);
   for (const { node, status } of order) {
     if (status === 'later') continue;
-    for (let id = node.id; ; id = id.split(' ').slice(0, -1).join(' ')) {
-      if (pendingBelow.has(id)) break;
+    pendingBelow.add(node.id);
+    for (const id of routeOf.get(node.id) ?? []) {
       pendingBelow.add(id);
-      if (!id) break;
+      pendingBelow.add(canonical(tree, tree.byId.get(id)!).id);
     }
   }
-  return { order, statusOf, pendingBelow, weak };
+  if (!order.some((o) => o.status !== 'later')) pendingBelow.delete('');
+  return { order, statusOf, pendingBelow, weak, routeOf };
 }
 
 /** Siguiente posición a repasar: la primera que toca hoy; si no hay, la primera nueva. */
