@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DeleteModal, EditModal, NewRepertoireModal } from './RepertoireModals';
+import { DeleteModal, PropertiesModal, NewRepertoireModal } from './RepertoireModals';
 import type { Color } from '../lib/repertoire';
-import { deleteRepertoire, listRepertoires, type RepertoireSummary } from '../lib/store';
+import { downloadPgn } from '../lib/pgnExport';
+import { deleteRepertoire, listRepertoires, loadRepertoire, type RepertoireSummary } from '../lib/store';
 
 const COLOR_LABEL: Record<Color, string> = { white: 'Blancas', black: 'Negras' };
 
@@ -35,7 +36,9 @@ export function Library({ onOpen }: { onOpen: (id: string) => void }) {
                 <span className="rep-name">{r.name}</span>
                 <span className="muted">{r.moveCount} jugadas</span>
               </button>
-              <button className="icon" title="Editar" aria-label={`Editar ${r.name}`} onClick={() => setEditing(r)}>✎</button>
+              <button className="icon" title="Exportar a PGN" aria-label={`Exportar ${r.name} a PGN`} disabled={r.moveCount === 0}
+                onClick={() => loadRepertoire(r.id).then(({ name, repertoire }) => downloadPgn(repertoire, name)).catch((e) => setError(e.message))}>⬇</button>
+              <button className="icon" title="Propiedades" aria-label={`Propiedades de ${r.name}`} onClick={() => setEditing(r)}>⚙</button>
               <button className="icon danger" title="Eliminar" aria-label={`Eliminar ${r.name}`} onClick={() => setDeleting(r)}>🗑</button>
             </li>
           ))}
@@ -49,7 +52,7 @@ export function Library({ onOpen }: { onOpen: (id: string) => void }) {
         />
       )}
       {editing && (
-        <EditModal id={editing.id} name={editing.name} color={editing.color}
+        <PropertiesModal id={editing.id} name={editing.name} color={editing.color}
           onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />
       )}
       {deleting && (
