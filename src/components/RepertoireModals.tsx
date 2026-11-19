@@ -206,3 +206,118 @@ export function PropertiesModal({ id, name, color, onClose, onSaved }: {
     </Modal>
   );
 }
+
+interface BatchEntry {
+  key: string;
+  fileName: string;
+  text: string;
+  name: string;
+  color: Color | null;
+  detected?: Color;
+}
+
+/** Importa varios PGN de una vez: cada archivo es un repertorio nuevo. */
+export function ImportManyModal({ existingNames, onClose, onDone }: {
+  existingNames: string[]; onClose: () => void; onDone: () => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [entries, setEntries] = useState<BatchEntry[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ name: string; error: string }[]>([]);
+
+  const taken = new Set(existingNames.map((n) => n.trim().toLowerCase()));
+  const parsed = entries.map((e) => (e.color ? importPgn(e.text, e.color) : null));
+  const ready = entries.length > 0 && entries.every((e, i) => e.name.trim() && e.color && parsed[i]?.repertoire?.moves.size);
+
+  const update = (key: string, change: Partial<BatchEntry>) =>
+    setEntries((list) => list.map((e) => (e.key === key ? { ...e, ...change } : e)));
+
+  async function load(files: FileList) {
+    const loaded = await Promise.all([...files].map(async (f, i) => {
+      const text = await f.text();
+      const detected = detectColor(text);
+      return { key: `${Date.now()}-${i}-${f.name}`, fileName: f.name, text, name: f.name.replace(/\.pgn$/i, ''), color: detected ?? null, detected };
+    }));
+    setEntries((list) => [...list, ...loaded]);
+  }
+
+  async function create() {
+    const errors: { name: string; error: string }[] = [];
+    const left: BatchEntry[] = [];
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      setBusy(`Creando ${i + 1} de ${entries.length}…`);
+      try {
+        await saveRepertoire(e.name.trim(), parsed[i]!.repertoire!);
+      } catch (err) {
+        errors.push({ name: e.name, error: errMsg(err) });
+        left.push(e);
+      }
+    }
+    setBusy(null);
+    if (errors.length === 0) return onDone();
+    // Se quedan en la lista solo los que fallaron, para poder reintentar.
+    setEntries(left);
+    setFailed(errors);
+  }
+
+  return (
+    <Modal
+      title="Importar varios repertorios"
+      onClose={busy ? () => {} : onClose}
+      footer={<>
+        <button onClick={onClose} disabled={!!busy}>Cancelar</button>
+        <button className="primary" disabled={!ready || !!busy} onClick={create}>
+          {busy ?? `Crear ${entries.length || ''} ${entries.length === 1 ? 'repertorio' : 'repertorios'}`}
+        </button>
+      </>}
+    >
+      <p className="muted">Cada archivo PGN se convierte en un repertorio. Puedes cambiar el nombre y el color antes de crearlos.</p>
+      <input ref={input} type="file" accept=".pgn,text/plain" multiple hidden onChange={async (e) => {
+        if (e.target.files?.length) await load(e.target.files);
+        e.target.value = '';
+      }} />
+      <button className="primary" disabled={!!busy} onClick={() => input.current?.click()}>
+        ⬆ {entries.length ? 'Añadir más archivos' : 'Elegir archivos PGN'}
+      </button>
+
+      {entries.length > 0 && (
+        <ul className="batch-list">
+          {entries.map((e, i) => {
+            const p = parsed[i];
+            const ours = p?.repertoire ? ourCount(allMoves(p.repertoire)) : 0;
+            const dup = taken.has(e.name.trim().toLowerCase())
+              || entries.some((o) => o.key !== e.key && o.name.trim().toLowerCase() === e.name.trim().toLowerCase());
+            return (
+              <li key={e.key} className="batch-item">
+                <div className="batch-row">
+                  <input aria-label={`Nombre para ${e.fileName}`} value={e.name} disabled={!!busy}
+                    onChange={(ev) => update(e.key, { name: ev.target.value })} />
+                  <select aria-label={`Color de ${e.fileName}`} value={e.color ?? ''} disabled={!!busy}
+                    onChange={(ev) => update(e.key, { color: ev.target.value as Color })}>
+                    {!e.color && <option value="" disabled>Color…</option>}
+                    <option value="white">Blancas</option>
+                    <option value="black">Negras</option>
+                  </select>
+                  <button className="icon" title="Quitar de la lista" aria-label={`Quitar ${e.fileName}`} disabled={!!busy}
+                    onClick={() => setEntries((list) => list.filter((o) => o.key !== e.key))}>✕</button>
+                </div>
+                <div className="batch-info">
+                  {!e.color && <span className="error">No se ve claro el color: elígelo.</span>}
+                  {e.color && p?.repertoire && <span className="muted">{ours} jugadas tuyas</span>}
+                  {e.color && !p?.repertoire?.moves.size && <span className="error">No tiene jugadas que se puedan leer</span>}
+                  {e.detected && e.color && e.detected !== e.color && <span className="error">Por las variantes parece de {COLOR_NAME[e.detected]}</span>}
+                  {p && p.errors.length > 0 && <span className="error">{p.errors.length} jugadas ilegibles, se ignorarán</span>}
+                  {dup && <span className="muted">Ya hay otro con este nombre</span>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {failed.length > 0 && (
+        <p className="error">No se pudieron crear: {failed.map((f) => `${f.name} (${f.error})`).join(', ')}. El resto sí se ha creado.</p>
+      )}
+    </Modal>
+  );
+}

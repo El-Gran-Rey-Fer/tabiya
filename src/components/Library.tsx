@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NEEDS_ONLINE, useOnline } from '../lib/useOnline';
-import { DeleteModal, PropertiesModal, NewRepertoireModal } from './RepertoireModals';
+import { DeleteModal, ImportManyModal, PropertiesModal, NewRepertoireModal } from './RepertoireModals';
 import type { Color } from '../lib/repertoire';
 import { downloadPgn } from '../lib/pgnExport';
 import { type Progress, deleteRepertoire, listRepertoires, loadProgress, loadRepertoire, type RepertoireSummary } from '../lib/store';
@@ -12,6 +12,7 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
   const [items, setItems] = useState<RepertoireSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   const online = useOnline();
   const offlineTitle = online ? undefined : NEEDS_ONLINE;
   const [editing, setEditing] = useState<RepertoireSummary | null>(null);
@@ -28,7 +29,10 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
     <section className="library">
       <div className="library-head">
         <h2>Mis repertorios</h2>
-        <button className="primary" disabled={!online} title={offlineTitle} onClick={() => setAdding(true)}>+ Añadir repertorio</button>
+        <div className="library-actions">
+          <button disabled={!online} title={offlineTitle ?? 'Crear varios repertorios a la vez, uno por archivo PGN'} onClick={() => setImporting(true)}>⬆ Importar varios</button>
+          <button className="primary" disabled={!online} title={offlineTitle} onClick={() => setAdding(true)}>+ Añadir repertorio</button>
+        </div>
       </div>
       {items === null && !error && <p className="muted">Cargando…</p>}
       {items?.length === 0 && <p className="muted">Todavía no tienes repertorios. Pulsa "Añadir repertorio" para crear el primero.</p>}
@@ -61,6 +65,11 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
           onClose={() => setAdding(false)}
           onCreated={(id) => { setAdding(false); onOpen(id); }}
         />
+      )}
+      {importing && (
+        <ImportManyModal existingNames={items?.map((r) => r.name) ?? []}
+          onClose={() => { setImporting(false); refresh(); }}
+          onDone={() => { setImporting(false); refresh(); }} />
       )}
       {editing && (
         <PropertiesModal id={editing.id} name={editing.name} color={editing.color}

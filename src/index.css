@@ -202,3 +202,12 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 .modal-body fieldset legend { width: 100%; }
 .rep-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; }
 .rep-progress { font-size: 0.78rem; color: #9ca3af; }
+
+/* Importar varios repertorios */
+.batch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.batch-item { display: grid; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid #374151; }
+.batch-item:last-child { border-bottom: none; padding-bottom: 0; }
+.batch-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+.batch-row input { min-width: 0; }
+.batch-info { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.85rem; }
+.library-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
