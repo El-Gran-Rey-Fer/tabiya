@@ -11,7 +11,7 @@ import { dequeue, enqueue, getLocal, isNetworkError, localUser, putLocal, queued
  * Lee de Supabase y guarda una copia en el dispositivo; sin conexión, devuelve
  * la copia. Si no hay copia, avisa con un error claro.
  */
-async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toStore: (v: T) => S, fromStore: (v: S) => T): Promise<T> {
+export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toStore: (v: T) => S, fromStore: (v: S) => T): Promise<T> {
   // Si el dispositivo sabe que no hay conexión, se va directo a la copia
   // (Supabase reintenta varias veces antes de rendirse: unos 7 segundos).
   if (navigator.onLine === false) {

@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 import { bestRepertoire, fingerprint, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
 import type { Color, Repertoire } from './repertoire';
 import { grade, type CardRow } from './srs';
-import { loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
+import { cached, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
 
 function db() {
   if (!supabase) throw new Error('Supabase no está configurado');
@@ -16,6 +16,9 @@ function db() {
 export interface Account { kind: 'lichess' | 'name'; value: string; synced_at: string | null }
 
 export async function listAccounts(): Promise<Account[]> {
+  return cached('accounts', fetchAccounts, (v) => v, (v) => v);
+}
+async function fetchAccounts(): Promise<Account[]> {
   const { data, error } = await db().from('player_accounts').select('kind, value, synced_at').order('created_at');
   if (error) throw error;
   return (data ?? []) as Account[];
@@ -37,10 +40,24 @@ export async function removeAccount(kind: Account['kind'], value: string) {
  * Descarga partidas de un usuario de Lichess (públicas, sin entrar con su
  * cuenta). since = solo las posteriores a esa fecha. Solo ajedrez estándar.
  */
-export async function fetchLichessGames(username: string, opts: { since?: Date; max?: number; onProgress?: (n: number) => void } = {}): Promise<string> {
-  const params = new URLSearchParams({ perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence', clocks: 'false', evals: 'false', opening: 'false' });
+/** Qué descargar de Lichess (se recuerda por cuenta y vale también para "Actualizar"). */
+export interface LichessOptions {
+  amount: 'all' | 'last' | 'since';
+  last: number;
+  /** AAAA-MM-DD */
+  sinceDate: string;
+  speeds: Speed[];
+  ratedOnly: boolean;
+}
+export const DEFAULT_LICHESS: LichessOptions = { amount: 'last', last: 500, sinceDate: '', speeds: ['blitz', 'rapid', 'classical'], ratedOnly: false };
+const PERF: Record<Speed, string> = { bullet: 'ultraBullet,bullet', blitz: 'blitz', rapid: 'rapid', classical: 'classical', correspondence: 'correspondence' };
+
+export async function fetchLichessGames(username: string, opts: { since?: Date; max?: number; speeds?: Speed[]; ratedOnly?: boolean; onProgress?: (n: number) => void } = {}): Promise<string> {
+  const speeds = opts.speeds?.length ? opts.speeds : (Object.keys(PERF) as Speed[]);
+  const params = new URLSearchParams({ perfType: speeds.map((s) => PERF[s]).join(','), clocks: 'false', evals: 'false', opening: 'false' });
   if (opts.since) params.set('since', String(opts.since.getTime() + 1));
   if (opts.max) params.set('max', String(opts.max));
+  if (opts.ratedOnly) params.set('rated', 'true');
   let res: Response;
   try {
     res = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(username.trim())}?${params}`, { headers: { Accept: 'application/x-chess-pgn' } });
@@ -196,8 +213,11 @@ export interface StoredGame {
   deviation: (GameDeviation & { repertoire_id: string }) | null;
 }
 
-/** Tus partidas (no las de alumnos que te dejen verlas), más recientes primero. */
+/** Tus partidas (no las de alumnos que te dejen verlas), más recientes primero. Sin conexión, la copia del dispositivo. */
 export async function listGames(): Promise<StoredGame[]> {
+  return cached('games', fetchGames, (v) => v, (v) => v);
+}
+async function fetchGames(): Promise<StoredGame[]> {
   const { data: u } = await db().auth.getSession();
   const uid = u.session?.user.id;
   const out: StoredGame[] = [];
