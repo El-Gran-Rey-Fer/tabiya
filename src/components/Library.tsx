@@ -38,7 +38,7 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
             const list = items.filter((r) => r.color === color).sort((x, y) => x.name.localeCompare(y.name, 'es', { sensitivity: 'base' }));
             if (!list.length) return null;
             return (
-              <section key={color} className="rep-col">
+              <section key={color} className={`rep-col ${color}`}>
                 <h3>{color === 'white' ? 'Blancas' : 'Negras'} <span className="muted">· {list.length}</span></h3>
                 <ul className="rep-list">
                   {list.map((r) => (
