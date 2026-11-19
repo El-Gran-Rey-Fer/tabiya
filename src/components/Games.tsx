@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal } from './Modal';
 import { outcome, parseGames, playerNames, SPEED_LABEL, type ParsedGame, type Speed } from '../lib/games';
 import {
-  addAccount, fetchLichessGames, importGames, listAccounts, listGames, loadAllRepertoires, recomputeDeviations, removeAccount,
+  addAccount, DEFAULT_LICHESS, fetchLichessGames, type LichessOptions, importGames, listAccounts, listGames, loadAllRepertoires, recomputeDeviations, removeAccount,
   type Account, type ImportResult, type StoredGame,
 } from '../lib/gamesStore';
 import { listRepertoires, type RepertoireSummary } from '../lib/store';
@@ -12,7 +12,11 @@ import { NEEDS_ONLINE, useOnline } from '../lib/useOnline';
 const KIND_TEXT = { mine: 'Te saliste', gap: 'Se salió el rival', end: 'Fin de tu preparación', inside: 'Dentro del libro' } as const;
 const OUTCOME_LABEL = { win: 'Victoria', draw: 'Tablas', loss: 'Derrota' } as const;
 const TO_REVIEW_KEY = 'tabiya-desviaciones-al-repaso';
-const FIRST_SYNC_MAX = 1000; // primera descarga de una cuenta de Lichess: las últimas 1000
+const optsKey = (u: string) => `tabiya-lichess-${u.toLowerCase()}`;
+function readOpts(u: string): LichessOptions | null {
+  try { const v = localStorage.getItem(optsKey(u)); return v ? { ...DEFAULT_LICHESS, ...JSON.parse(v) } : null; } catch { return null; }
+}
+function saveOpts(u: string, o: LichessOptions) { try { localStorage.setItem(optsKey(u), JSON.stringify(o)); } catch { /* */ } }
 
 /** "7.Bg5" o "7...Bh4" a partir del número de medio movimiento. */
 export const moveLabel = (ply: number, san: string) => `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '...'}${san}`;
@@ -38,6 +42,7 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
   const [busy, setBusy] = useState<string | null>(null);
   const [last, setLast] = useState<(ImportResult & { from: string }) | null>(null);
   const [pick, setPick] = useState<{ parsed: ParsedGame[] } | null>(null);
+  const [dlFor, setDlFor] = useState<Account | null>(null);
   const [filters, setFilters] = useState<Filters>(ALL);
   const [shown, setShown] = useState(100);
   const [toReview, setToReview] = useState(() => { try { return localStorage.getItem(TO_REVIEW_KEY) !== '0'; } catch { return true; } });
@@ -76,18 +81,27 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
     });
   }
 
-  function syncLichess(a: Account) {
+  /**
+   * Descarga de Lichess. Con opciones nuevas (o la primera vez) se aplica lo
+   * elegido; "Actualizar" usa las opciones guardadas y solo trae lo posterior a
+   * la última descarga.
+   */
+  function syncLichess(a: Account, chosen?: LichessOptions) {
+    const o = chosen ?? readOpts(a.value);
+    if (!o) { setDlFor(a); return; }
+    if (chosen) saveOpts(a.value, chosen);
     run(`Descargando de Lichess (${a.value})…`, async () => {
-      const since = a.synced_at ? new Date(a.synced_at) : undefined;
+      const update = !chosen && a.synced_at;
+      const since = update ? new Date(a.synced_at!) : o.amount === 'since' && o.sinceDate ? new Date(`${o.sinceDate}T00:00:00Z`) : undefined;
       const text = await fetchLichessGames(a.value, {
-        since, max: since ? undefined : FIRST_SYNC_MAX,
+        since, max: !update && o.amount === 'last' ? o.last : undefined, speeds: o.speeds, ratedOnly: o.ratedOnly,
         onProgress: (n) => setBusy(`Descargando de Lichess (${a.value}): ${n} partidas…`),
       });
       const parsed = parseGames(text);
       setBusy('Importando…');
       await doImport(parsed, [a.value], 'lichess', `Lichess (${a.value})`);
       const newest = parsed.map((g) => g.playedAt).filter(Boolean).sort().pop();
-      if (newest) await supabase!.from('player_accounts').update({ synced_at: newest }).eq('kind', 'lichess').eq('value', a.value);
+      if (newest && (!a.synced_at || newest > a.synced_at)) await supabase!.from('player_accounts').update({ synced_at: newest }).eq('kind', 'lichess').eq('value', a.value);
     });
   }
 
@@ -127,11 +141,12 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
           {(accounts ?? []).map((a) => (
             <li key={a.kind + a.value} className="chip">
               <span className="muted">{a.kind === 'lichess' ? 'Lichess' : 'Nombre'}</span> {a.value}
-              {a.kind === 'lichess' && (
-                <button disabled={!online || !!busy} title={offline ?? (a.synced_at ? `Última descarga hasta ${new Date(a.synced_at).toLocaleString('es-ES')}` : `Primera descarga: las últimas ${FIRST_SYNC_MAX}`)} onClick={() => syncLichess(a)}>
+              {a.kind === 'lichess' && (<>
+                <button disabled={!online || !!busy} title={offline ?? (a.synced_at ? `Trae las posteriores a ${new Date(a.synced_at).toLocaleString('es-ES')}, con tus filtros` : 'Elegir qué partidas descargar')} onClick={() => (a.synced_at ? syncLichess(a) : setDlFor(a))}>
                   ⟳ {a.synced_at ? 'Actualizar' : 'Descargar partidas'}
                 </button>
-              )}
+                {a.synced_at && <button className="link" disabled={!online || !!busy} onClick={() => setDlFor(a)}>qué descargar</button>}
+              </>)}
               <button className="link" disabled={!online} title={offline ?? 'Quitar'} onClick={() => run('Quitando…', () => removeAccount(a.kind, a.value))}>quitar</button>
             </li>
           ))}
@@ -203,6 +218,10 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
       )}
       {games && games.length === 0 && !busy && <p className="muted">Aún no tienes partidas. Añade tu usuario de Lichess y pulsa "Descargar partidas", o sube un PGN.</p>}
 
+      {dlFor && (
+        <LichessModal account={dlFor.value} initial={readOpts(dlFor.value) ?? DEFAULT_LICHESS} onClose={() => setDlFor(null)}
+          onGo={(o) => { const a = dlFor; setDlFor(null); syncLichess(a, o); }} />
+      )}
       {pick && (
         <PickNames parsed={pick.parsed} onClose={() => setPick(null)} onPick={(names) => {
           const parsed = pick.parsed;
@@ -254,3 +273,35 @@ function PickNames({ parsed, onClose, onPick }: { parsed: ParsedGame[]; onClose:
 }
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e));
+
+const SPEEDS: Speed[] = ['bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
+
+function LichessModal({ account, initial, onClose, onGo }: { account: string; initial: LichessOptions; onClose: () => void; onGo: (o: LichessOptions) => void }) {
+  const [o, setO] = useState<LichessOptions>(initial);
+  const set = (p: Partial<LichessOptions>) => setO({ ...o, ...p });
+  const ok = o.speeds.length > 0 && (o.amount !== 'since' || !!o.sinceDate) && (o.amount !== 'last' || o.last > 0);
+  return (
+    <Modal title={`Descargar de Lichess (${account})`} onClose={onClose} footer={<>
+      <button onClick={onClose}>Cancelar</button>
+      <button className="primary" disabled={!ok} onClick={() => onGo(o)}>Descargar</button>
+    </>}>
+      <fieldset>
+        <legend>Cuántas</legend>
+        <label><input type="radio" checked={o.amount === 'last'} onChange={() => set({ amount: 'last' })} /> Las últimas{' '}
+          <input type="number" min={1} max={20000} value={o.last} style={{ width: '6em' }} onChange={(e) => set({ amount: 'last', last: Number(e.target.value) || 0 })} /></label>
+        <label><input type="radio" checked={o.amount === 'since'} onChange={() => set({ amount: 'since' })} /> Desde el{' '}
+          <input type="date" value={o.sinceDate} onChange={(e) => set({ amount: 'since', sinceDate: e.target.value })} /></label>
+        <label><input type="radio" checked={o.amount === 'all'} onChange={() => set({ amount: 'all' })} /> Todas</label>
+      </fieldset>
+      <fieldset>
+        <legend>Ritmos</legend>
+        {SPEEDS.map((sp) => (
+          <label key={sp}><input type="checkbox" checked={o.speeds.includes(sp)}
+            onChange={(e) => set({ speeds: e.target.checked ? [...o.speeds, sp] : o.speeds.filter((x) => x !== sp) })} /> {SPEED_LABEL[sp]}</label>
+        ))}
+      </fieldset>
+      <label><input type="checkbox" checked={o.ratedOnly} onChange={(e) => set({ ratedOnly: e.target.checked })} /> Solo partidas con Elo (rated)</label>
+      <p className="muted">Se recuerda para esta cuenta: "Actualizar" usará estos ritmos y solo traerá las partidas nuevas. Lichess envía unas 20 partidas por segundo; muchas tardan un rato.</p>
+    </Modal>
+  );
+}
