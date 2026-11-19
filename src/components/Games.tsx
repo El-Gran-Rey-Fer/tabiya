@@ -14,7 +14,13 @@ const OUTCOME_LABEL = { win: 'Victoria', draw: 'Tablas', loss: 'Derrota' } as co
 const TO_REVIEW_KEY = 'tabiya-desviaciones-al-repaso';
 const optsKey = (u: string) => `tabiya-lichess-${u.toLowerCase()}`;
 function readOpts(u: string): LichessOptions | null {
-  try { const v = localStorage.getItem(optsKey(u)); return v ? { ...DEFAULT_LICHESS, ...JSON.parse(v) } : null; } catch { return null; }
+  try {
+    const v = localStorage.getItem(optsKey(u));
+    if (!v) return null;
+    const o = JSON.parse(v);
+    if ('ratedOnly' in o) { o.rated = true; o.casual = !o.ratedOnly; delete o.ratedOnly; } // opciones guardadas con la versión anterior
+    return { ...DEFAULT_LICHESS, ...o };
+  } catch { return null; }
 }
 function saveOpts(u: string, o: LichessOptions) { try { localStorage.setItem(optsKey(u), JSON.stringify(o)); } catch { /* */ } }
 
@@ -94,7 +100,7 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
       const update = !chosen && a.synced_at;
       const since = update ? new Date(a.synced_at!) : o.amount === 'since' && o.sinceDate ? new Date(`${o.sinceDate}T00:00:00Z`) : undefined;
       const text = await fetchLichessGames(a.value, {
-        since, max: !update && o.amount === 'last' ? o.last : undefined, speeds: o.speeds, ratedOnly: o.ratedOnly,
+        since, max: !update && o.amount === 'last' ? o.last : undefined, speeds: o.speeds, rated: o.rated, casual: o.casual,
         onProgress: (n) => setBusy(`Descargando de Lichess (${a.value}): ${n} partidas…`),
       });
       const parsed = parseGames(text);
@@ -279,13 +285,13 @@ const SPEEDS: Speed[] = ['bullet', 'blitz', 'rapid', 'classical', 'correspondenc
 function LichessModal({ account, initial, onClose, onGo }: { account: string; initial: LichessOptions; onClose: () => void; onGo: (o: LichessOptions) => void }) {
   const [o, setO] = useState<LichessOptions>(initial);
   const set = (p: Partial<LichessOptions>) => setO({ ...o, ...p });
-  const ok = o.speeds.length > 0 && (o.amount !== 'since' || !!o.sinceDate) && (o.amount !== 'last' || o.last > 0);
+  const ok = o.speeds.length > 0 && (o.rated || o.casual) && (o.amount !== 'since' || !!o.sinceDate) && (o.amount !== 'last' || o.last > 0);
   return (
     <Modal title={`Descargar de Lichess (${account})`} onClose={onClose} footer={<>
       <button onClick={onClose}>Cancelar</button>
       <button className="primary" disabled={!ok} onClick={() => onGo(o)}>Descargar</button>
     </>}>
-      <fieldset>
+      <fieldset className="column">
         <legend>Cuántas</legend>
         <label><input type="radio" checked={o.amount === 'last'} onChange={() => set({ amount: 'last' })} /> Las últimas{' '}
           <input type="number" min={1} max={20000} value={o.last} style={{ width: '6em' }} onChange={(e) => set({ amount: 'last', last: Number(e.target.value) || 0 })} /></label>
@@ -300,8 +306,12 @@ function LichessModal({ account, initial, onClose, onGo }: { account: string; in
             onChange={(e) => set({ speeds: e.target.checked ? [...o.speeds, sp] : o.speeds.filter((x) => x !== sp) })} /> {SPEED_LABEL[sp]}</label>
         ))}
       </fieldset>
-      <label><input type="checkbox" checked={o.ratedOnly} onChange={(e) => set({ ratedOnly: e.target.checked })} /> Solo partidas con Elo (rated)</label>
-      <p className="muted">Se recuerda para esta cuenta: "Actualizar" usará estos ritmos y solo traerá las partidas nuevas. Lichess envía unas 20 partidas por segundo; muchas tardan un rato.</p>
+      <fieldset>
+        <legend>Tipo</legend>
+        <label><input type="checkbox" checked={o.rated} onChange={(e) => set({ rated: e.target.checked })} /> Con Elo (rated)</label>
+        <label><input type="checkbox" checked={o.casual} onChange={(e) => set({ casual: e.target.checked })} /> Amistosas (sin Elo)</label>
+      </fieldset>
+      <p className="muted">Se recuerda para esta cuenta: "Actualizar" usará estos ritmos y tipos y solo traerá las partidas nuevas. Lichess envía unas 20 partidas por segundo; muchas tardan un rato.</p>
     </Modal>
   );
 }
