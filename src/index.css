@@ -172,3 +172,5 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 .game-dev.inside, .game-dev.end { color: #86efac; }
 .pick-names { list-style: none; padding: 0; display: grid; gap: 4px; }
 .ok { color: #4ade80; }
+.modal-body fieldset.column { flex-direction: column; align-items: flex-start; gap: 8px; }
+.modal-body fieldset legend { width: 100%; }

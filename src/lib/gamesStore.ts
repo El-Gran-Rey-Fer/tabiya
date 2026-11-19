@@ -47,17 +47,21 @@ export interface LichessOptions {
   /** AAAA-MM-DD */
   sinceDate: string;
   speeds: Speed[];
-  ratedOnly: boolean;
+  /** Partidas con Elo (rated) */
+  rated: boolean;
+  /** Partidas amistosas (sin Elo) */
+  casual: boolean;
 }
-export const DEFAULT_LICHESS: LichessOptions = { amount: 'last', last: 500, sinceDate: '', speeds: ['blitz', 'rapid', 'classical'], ratedOnly: false };
+export const DEFAULT_LICHESS: LichessOptions = { amount: 'last', last: 500, sinceDate: '', speeds: ['blitz', 'rapid', 'classical'], rated: true, casual: true };
 const PERF: Record<Speed, string> = { bullet: 'ultraBullet,bullet', blitz: 'blitz', rapid: 'rapid', classical: 'classical', correspondence: 'correspondence' };
 
-export async function fetchLichessGames(username: string, opts: { since?: Date; max?: number; speeds?: Speed[]; ratedOnly?: boolean; onProgress?: (n: number) => void } = {}): Promise<string> {
+export async function fetchLichessGames(username: string, opts: { since?: Date; max?: number; speeds?: Speed[]; rated?: boolean; casual?: boolean; onProgress?: (n: number) => void } = {}): Promise<string> {
   const speeds = opts.speeds?.length ? opts.speeds : (Object.keys(PERF) as Speed[]);
   const params = new URLSearchParams({ perfType: speeds.map((s) => PERF[s]).join(','), clocks: 'false', evals: 'false', opening: 'false' });
   if (opts.since) params.set('since', String(opts.since.getTime() + 1));
   if (opts.max) params.set('max', String(opts.max));
-  if (opts.ratedOnly) params.set('rated', 'true');
+  // Las dos o ninguna marcada: sin filtro. Solo una: rated=true o rated=false.
+  if (opts.rated !== opts.casual) params.set('rated', opts.rated ? 'true' : 'false');
   let res: Response;
   try {
     res = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(username.trim())}?${params}`, { headers: { Accept: 'application/x-chess-pgn' } });
