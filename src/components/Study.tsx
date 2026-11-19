@@ -25,10 +25,14 @@ function arrowOf(m: RepMove) {
  * jugada. Acierto o fallo se puntúa solo; la línea sigue mientras haya algo
  * pendiente debajo. El árbol no se ve.
  */
-export function Study({ repertoireId, rep, onExit, branch }: {
+export function Study({ repertoireId, rep, onExit, branch, only, onFinished }: {
   repertoireId: string; rep: Repertoire; onExit: () => void;
   /** Entrenar solo esta rama (id del nodo donde empieza) */
   branch?: string;
+  /** Solo lo que toca hoy, o solo lo nuevo (para practicar varios repertorios seguidos). Sin esto: todo, y si no queda nada se adelanta. */
+  only?: 'due' | 'new';
+  /** Se llama cuando ya no queda nada de lo pedido en este repertorio. */
+  onFinished?: () => void;
 }) {
   const tree = useMemo(() => buildTree(rep), [rep]);
   const [settings, setSettings] = useStudySettings();
@@ -60,12 +64,14 @@ export function Study({ repertoireId, rep, onExit, branch }: {
   const targetRef = useRef<string | null>(null);
   const timers = useRef<number[]>([]);
   const startedAt = useRef(0);
+  const onFinishedRef = useRef(onFinished);
+  onFinishedRef.current = onFinished;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
   const plan = useCallback(
-    (c = cardsRef.current): Plan => buildPlan(tree, c, { maxDepth: settingsRef.current.maxDepth, now: new Date(), branch }),
-    [tree, branch],
+    (c = cardsRef.current): Plan => buildPlan(tree, c, { maxDepth: settingsRef.current.maxDepth, now: new Date(), branch, only }),
+    [tree, branch, only],
   );
   const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
   useEffect(() => clearTimers, []);
@@ -90,31 +96,38 @@ export function Study({ repertoireId, rep, onExit, branch }: {
     const nextId = pathRef.current.shift();
     const next = nextId !== undefined ? tree.byId.get(nextId) : continueLine(tree, p, n);
     if (!next) {
+      // Practicando varios repertorios: si en este ya no queda nada de lo pedido, al siguiente sin pausa.
+      if (onFinishedRef.current && only && !p.order.some((o) => o.status === only)) {
+        setPhase('auto');
+        timers.current.push(window.setTimeout(() => onFinishedRef.current?.(), 900));
+        return;
+      }
       if (settingsRef.current.pauseAtEnd) setPhase('end');
       else timers.current.push(window.setTimeout(() => startNextRef.current(), 600));
       return;
     }
     setPhase('auto');
     timers.current.push(window.setTimeout(() => { setNodeId(next.id); arriveAt(next.id, p); }, STEP_MS));
-  }, [tree, setNodeId]);
+  }, [tree, setNodeId, only]);
 
   const startNext = useCallback(() => {
     clearTimers();
     setFeedback(null);
     setClock(Date.now());
     const p = plan();
-    let target = nextTarget(p);
+    let target = only ? p.order.find((o) => o.status === only)?.node : nextTarget(p);
     // Si no toca nada, se adelanta la que antes vaya a tocar: siempre hay algo que repasar.
-    const early = target ? undefined : reviewAhead(p);
+    const early = target || only ? undefined : reviewAhead(p);
     if (early) target = early.node;
     setAhead(early ? new Date(early.due) : null);
+    if (!target && onFinishedRef.current) { clearTimers(); onFinishedRef.current(); return; }
     if (!target) { setNodeId(''); setPhase('done'); return; }
     targetRef.current = target.id;
     pathRef.current = p.routeOf.get(target.id) ?? pathTo(tree, target.id).map((n) => n.id);
     setNodeId('');
     setPhase('auto');
     timers.current.push(window.setTimeout(() => arrive('', p), STEP_MS));
-  }, [plan, tree, arrive, setNodeId]);
+  }, [plan, tree, arrive, setNodeId, only]);
   const startNextRef = useRef(startNext);
   startNextRef.current = startNext;
 

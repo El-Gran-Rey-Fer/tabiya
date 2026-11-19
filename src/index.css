@@ -354,3 +354,36 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 .batch-info { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.85rem; }
 .study-link { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .study-link input { min-width: 0; }
+
+/* Hoy */
+.today { display: grid; gap: 26px; max-width: 980px; }
+.today-date { margin: 0; color: var(--muted); }
+.hero { background: var(--hero); color: var(--on-hero); border-radius: 22px; padding: 22px 24px; display: grid; gap: 12px; }
+.hero p { margin: 0; }
+.hero-main { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.hero-num { font-family: var(--font-title); font-weight: 700; font-size: 3.6rem; line-height: 1; }
+.hero-text { font-size: 1.15rem; font-weight: 600; }
+.hero-text.big { font-family: var(--font-title); font-size: 1.7rem; }
+.hero-sub { opacity: 0.92; }
+.hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.hero-btn { height: 50px; padding: 0 22px; border-radius: 14px; border: none; background: var(--on-hero); color: var(--hero); font-weight: 700; font-size: 1rem;
+  display: inline-flex; align-items: center; gap: 9px; }
+:root[data-theme='dark'] .hero-btn { background: var(--accent); color: var(--on-accent); }
+.hero-btn.ghost, :root[data-theme='dark'] .hero-btn.ghost { background: transparent; color: var(--on-hero); border: 1.5px solid rgba(243, 236, 212, 0.55); }
+.hero-btn:hover:not(:disabled) { filter: brightness(1.05); }
+@media (max-width: 899px) { .hero-btn { flex: 1 1 auto; justify-content: center; } }
+.today-section { display: grid; gap: 12px; }
+.today-head { display: flex; align-items: baseline; justify-content: space-between; }
+.today-head .link { font-weight: 600; text-decoration: none; }
+.today-reps { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.today-rep { display: grid; gap: 8px; text-align: left; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.today-rep-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.today-due { font-size: 0.82rem; font-weight: 600; color: var(--link); white-space: nowrap; }
+.today-alert { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 16px; background: var(--bad-soft); line-height: 1.45; font-size: 0.95rem; }
+.today-alert > .ico { color: var(--bad); margin-top: 1px; }
+
+/* Fin de una sesión de práctica */
+.practice-done { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 48px 16px; }
+.practice-done > .ico { color: var(--good); }
+.practice-done p { margin: 0; }
+.practice-done-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }

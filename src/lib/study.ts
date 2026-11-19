@@ -26,6 +26,8 @@ export interface PlanOptions {
   now: Date;
   /** Entrenar solo una rama: id del nodo donde empieza (las posiciones de debajo, incluida esa). */
   branch?: string;
+  /** Solo lo que toca hoy, o solo lo nuevo: lo demás cuenta como "más adelante" (no se pide ni alarga la línea). */
+  only?: 'due' | 'new';
 }
 
 /** El nodo donde se despliega una posición (las transposiciones apuntan a él). */
@@ -61,13 +63,15 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
     routeOf.set(n.id, route);
     if (isCard(n) && depthOf(tree, n) <= maxDepth) {
       const c = cards.get(n.epd);
-      const status: Status = isNew(c) ? 'new' : isDue(c, opts.now) ? 'due' : 'later';
+      const real: Status = isNew(c) ? 'new' : isDue(c, opts.now) ? 'due' : 'later';
+      const status: Status = opts.only && real !== opts.only ? 'later' : real;
       const due = c && !isNew(c) ? new Date(c.fsrs ? c.fsrs.due : c.due!).getTime() : undefined;
       order.push({ node: n, status, due, learned: isLearned(c) });
       statusOf.set(n.id, status);
       // A mano: siempre hasta los primeros aciertos; luego, si no está aprendida y no la acertaste hace poco.
       const firstTimes = (c?.successes ?? 0) < MANUAL_FIRST_SUCCESSES;
-      if (status === 'later' && (firstTimes || (!isLearned(c) && !recentlyCorrect(c, opts.now)))) weak.add(n.id);
+      // Una nueva nunca se pide a mano sin haberla visto con la flecha.
+      if (status === 'later' && !isNew(c) && (firstTimes || (!isLearned(c) && !recentlyCorrect(c, opts.now)))) weak.add(n.id);
     }
     for (let i = n.children.length - 1; i >= 0; i--) stack.push({ n: n.children[i], route: [...route, n.children[i].id] });
   }
