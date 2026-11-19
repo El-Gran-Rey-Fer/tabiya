@@ -19,14 +19,14 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false, // se registra en main.tsx
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.png', 'apple-touch-icon.png', 'logo.png'],
       manifest: {
         name: 'Tabiya',
         short_name: 'Tabiya',
         description: 'Entrena tu repertorio de aperturas y aprende de tus partidas',
         lang: 'es',
-        theme_color: '#1f2937',
-        background_color: '#111827',
+        theme_color: '#f3ecd4',
+        background_color: '#f3ecd4',
         display: 'standalone',
         start_url: '/',
         icons: [

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Chess } from 'chessops/chess';
 import { Modal } from './Modal';
+import { Icon } from './Icon';
 import { chaptersColor, detectColor, emptyRepertoire, importPgn, lichessStudyId, newMoves, pgnChapters, type Color, type PgnChapter, type RepMove, type Repertoire } from '../lib/repertoire';
 import { fetchLichessStudy } from '../lib/gamesStore';
 import { loadOpenings, suggestName } from '../lib/openings';
@@ -28,7 +29,7 @@ function PgnPicker({ loaded, onLoad }: { loaded: LoadedPgn | null; onLoad: (p: L
         onLoad({ fileName: f.name, text, detected: detectColor(text) });
         e.target.value = '';
       }} />
-      <button className="primary" onClick={() => input.current?.click()}>⬆ Importar desde PGN</button>
+      <button className="primary with-ico" onClick={() => input.current?.click()}><Icon name="upload" />Importar desde PGN</button>
       {loaded && <span className="muted">{loaded.fileName}</span>}
     </div>
   );
@@ -283,8 +284,8 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
         if (e.target.files?.length) await loadFiles(e.target.files);
         e.target.value = '';
       }} />
-      <button className="primary" disabled={!!busy} onClick={() => input.current?.click()}>
-        ⬆ {empty ? 'Importar desde PGN' : 'Añadir más archivos'}
+      <button className="primary with-ico" style={{ justifyContent: 'center' }} disabled={!!busy} onClick={() => input.current?.click()}>
+        <Icon name="upload" />{empty ? 'Importar desde PGN' : 'Añadir más archivos'}
       </button>
       <div className="study-link">
         <input placeholder="o enlace de Lichess" title="Enlace de un estudio de Lichess (público o no listado)" value={url} disabled={!!busy || fetching}
@@ -325,7 +326,7 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
                     <option value="black">Negras</option>
                   </select>
                   <button className="icon" title="Quitar de la lista" aria-label={`Quitar ${e.name}`} disabled={!!busy}
-                    onClick={() => setEntries((list) => list.filter((o) => o.key !== e.key))}>✕</button>
+                    onClick={() => setEntries((list) => list.filter((o) => o.key !== e.key))}><Icon name="close" /></button>
                 </div>
                 {opening && opening.trim().toLowerCase() !== lower && (
                   <div className="batch-info">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Icon } from './Icon';
 import { loadOpenings, openingName } from '../lib/openings';
 import { moveClass, moveNumber, pathTo, type Tree, type TreeNode } from '../lib/tree';
 
@@ -38,8 +39,8 @@ export function GamePanel({ tree, current, base, notice, onSelect, pending, chil
       </div>
       {!readOnly && <div className="nav">
         <button title="Inicio" disabled={!current} onClick={() => onSelect('')}>⏮</button>
-        <button title="Atrás (←)" disabled={!current} onClick={() => onSelect(parent)}>◀</button>
-        <button title="Adelante (→)" disabled={!next} onClick={() => next && onSelect(next.id)}>▶</button>
+        <button title="Atrás (←)" disabled={!current} onClick={() => onSelect(parent)} aria-label="Atrás"><Icon name="prev" /></button>
+        <button title="Adelante (→)" disabled={!next} onClick={() => next && onSelect(next.id)} aria-label="Adelante"><Icon name="next" /></button>
         {base.children.length > 1 && <span className="muted">{base.children.length} continuaciones: elige en el tablero o en el árbol</span>}
         {notice && <span className="error">{notice}</span>}
       </div>}
