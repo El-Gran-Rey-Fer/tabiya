@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // Partidas en Supabase: cuentas, importación, desviaciones y fallos al repaso.
 
 import { supabase } from './supabase';
@@ -7,7 +8,7 @@ import { grade, type CardRow } from './srs';
 import { cached, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
 
 function db() {
-  if (!supabase) throw new Error('Supabase no está configurado');
+  if (!supabase) throw new Error(t('errores.sinSupabase'));
   return supabase;
 }
 
@@ -66,11 +67,11 @@ export async function fetchLichessGames(username: string, opts: { since?: Date; 
   try {
     res = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(username.trim())}?${params}`, { headers: { Accept: 'application/x-chess-pgn' } });
   } catch {
-    throw new Error('No se pudo conectar con Lichess. Si sigue fallando, descarga tus partidas desde Lichess en PGN y súbelas aquí.');
+    throw new Error(t('errores.lichessConexion'));
   }
-  if (res.status === 404) throw new Error(`Lichess no conoce al usuario "${username}".`);
-  if (res.status === 429) throw new Error('Lichess pide esperar un minuto antes de descargar más partidas.');
-  if (!res.ok || !res.body) throw new Error(`Lichess respondió con un error (${res.status}).`);
+  if (res.status === 404) throw new Error(t('errores.lichessUsuario', { username }));
+  if (res.status === 429) throw new Error(t('errores.lichessEspera'));
+  if (!res.ok || !res.body) throw new Error(t('errores.lichessError', { status: res.status }));
   // Se lee poco a poco: con muchas partidas la respuesta es larga.
   const reader = res.body.getReader();
   const dec = new TextDecoder();
@@ -271,10 +272,10 @@ export async function fetchLichessStudy(study: string, chapter?: string): Promis
   try {
     res = await fetch(`https://lichess.org/api/study/${path}.pgn?${params}`, { headers: { Accept: 'application/x-chess-pgn' } });
   } catch {
-    throw new Error('No se pudo conectar con Lichess. Si sigue fallando, descarga el estudio en PGN desde Lichess y súbelo aquí.');
+    throw new Error(t('errores.estudioConexion'));
   }
-  if (res.status === 403 || res.status === 404) throw new Error('No se encuentra el estudio. Si es privado, ponlo como público o no listado, o descárgalo en PGN y súbelo.');
-  if (res.status === 429) throw new Error('Lichess pide esperar un minuto antes de volver a intentarlo.');
-  if (!res.ok) throw new Error(`Lichess respondió con un error (${res.status}).`);
+  if (res.status === 403 || res.status === 404) throw new Error(t('errores.estudioNoEncontrado'));
+  if (res.status === 429) throw new Error(t('errores.lichessEsperaReintento'));
+  if (!res.ok) throw new Error(t('errores.lichessError', { status: res.status }));
   return res.text();
 }

@@ -1,3 +1,5 @@
+import { Trans, useTranslation } from 'react-i18next';
+import { fecha } from '../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './Board';
 import { GamePanel } from './GamePanel';
@@ -40,6 +42,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   /** Se llama cuando ya no queda nada de lo pedido en este repertorio. */
   onFinished?: () => void;
 }) {
+  const { t } = useTranslation();
   const tree = useMemo(() => buildTree(rep), [rep]);
   const [settings, setSettings] = useStudySettings();
   const [cards, setCards] = useState<Map<string, CardRow> | null>(null);
@@ -151,9 +154,9 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     const next = new Map(cardsRef.current).set(here.epd, row);
     cardsRef.current = next;
     setCards(next);
-    if (source === 'review') setSession((t) => (correct ? { ...t, ok: t.ok + 1 } : { ...t, fail: t.fail + 1 }));
+    if (source === 'review') setSession((s) => (correct ? { ...s, ok: s.ok + 1 } : { ...s, fail: s.fail + 1 }));
     saveReview(repertoireId, row, { correct, source, responseMs: performance.now() - startedAt.current, log: source === 'review' })
-      .catch((e) => setError(`No se pudo guardar el repaso: ${e instanceof Error ? e.message : e}`));
+      .catch((e) => setError(t('estudio.errorGuardar', { error: e instanceof Error ? e.message : String(e) })));
   }
 
   function goOn(childId: string) {
@@ -169,11 +172,11 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     const hit = made && ours.find((c) => c.move!.uci === made.move.uci);
     if (phase === 'answer' && preview) {
       if (!hit) { // en una posición nueva hay que jugar la de la flecha
-        setFeedback({ ok: false, text: 'Esa no: juega la de la flecha.' });
+        setFeedback({ ok: false, text: t('estudio.esaNo') });
         return setTick((t) => t + 1);
       }
       record(true, 'learn');
-      setFeedback({ ok: true, text: `Correcto: ${hit.move!.san}` });
+      setFeedback({ ok: true, text: t('estudio.correcto', { san: hit.move!.san }) });
       return goOn(hit.id);
     }
     if (phase === 'answer') {
@@ -195,10 +198,10 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
           timers.current.push(window.setTimeout(() => setDetourNote(null), 4200));
           return;
         }
-        setFeedback({ ok: true, text: `Correcto: ${hit.move!.san}` });
+        setFeedback({ ok: true, text: t('estudio.correcto', { san: hit.move!.san }) });
         return goOn(hit.id);
       }
-      setFeedback({ ok: false, text: `Era ${ours.map((c) => c.move!.san).join(' o ')}. Juégala para seguir.` });
+      setFeedback({ ok: false, text: t('estudio.era', { moves: ours.map((c) => c.move!.san).join(t('estudio.o')) }) });
       setPhase('fix');
       return setTick((t) => t + 1);
     }
@@ -244,40 +247,39 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   const done = session.ok + session.fail;
   const left = c?.due ?? 0;
   const pct = done + left > 0 ? (100 * done) / (done + left) : 0;
-  const colorName = rep.color === 'white' ? 'blancas' : 'negras';
 
-  let prompt = '', hint: string | null = null;
-  if (phase === 'loading') prompt = 'Cargando…';
-  else if (phase === 'auto') { prompt = 'Mira la línea'; hint = 'Se juega sola hasta la posición que toca.'; }
-  else if (phase === 'answer' && preview) { prompt = 'Posición nueva'; hint = 'Juega la jugada de la flecha.'; }
-  else if (phase === 'answer') { prompt = '¿Qué juegas aquí?'; hint = rivalLabel ? `El rival acaba de jugar ${rivalLabel}.` : null; }
-  else if (phase === 'fix') { prompt = 'Juega la buena para seguir'; hint = 'La tienes marcada con la flecha.'; }
-  else if (phase === 'end') { prompt = 'Línea terminada'; hint = 'Pasa a la siguiente cuando quieras.'; }
-  else if (phase === 'done') { prompt = 'Nada que estudiar aquí'; hint = `${branch ? 'Esta rama' : 'Este repertorio'} no tiene posiciones tuyas hasta esta profundidad.`; }
-  const aheadNote = phase === 'answer' && !preview && ahead && atTarget ? `Repaso adelantado: tocaba el ${ahead.toLocaleDateString('es-ES')}.` : null;
+  let prompt: string = '', hint: string | null = null;
+  if (phase === 'loading') prompt = t('comun.cargando');
+  else if (phase === 'auto') { prompt = t('estudio.miraLinea'); hint = t('estudio.miraLineaHint'); }
+  else if (phase === 'answer' && preview) { prompt = t('estudio.nueva'); hint = t('estudio.nuevaHint'); }
+  else if (phase === 'answer') { prompt = t('estudio.pregunta'); hint = rivalLabel ? t('estudio.rivalJugo', { move: rivalLabel }) : null; }
+  else if (phase === 'fix') { prompt = t('estudio.corrige'); hint = t('estudio.corrigeHint'); }
+  else if (phase === 'end') { prompt = t('estudio.fin'); hint = t('estudio.finHint'); }
+  else if (phase === 'done') { prompt = t('estudio.nada'); hint = branch ? t('estudio.nadaRama') : t('estudio.nadaRepertorio'); }
+  const aheadNote = phase === 'answer' && !preview && ahead && atTarget ? t('estudio.adelantado', { date: fecha(ahead) }) : null;
 
   return (
     <div className="study">
       <header className="study-top">
-        <button className="icon" aria-label="Terminar" title="Terminar" onClick={exit}><Icon name="close" /></button>
+        <button className="icon" aria-label={t('estudio.terminar')} title={t('estudio.terminar')} onClick={exit}><Icon name="close" /></button>
         <div className="study-progress">
           <div className="study-progress-row">
             <span>{title}</span>
-            {c && <span className="muted">{done > 0 ? `${done} ${done === 1 ? 'hecha' : 'hechas'} · ` : ''}{left} por repasar</span>}
+            {c && <span className="muted">{done > 0 ? t('estudio.hechas', { count: done }) : ''}{t('estudio.porRepasar', { count: left })}</span>}
           </div>
           <div className="study-track" aria-hidden="true"><div style={{ width: `${pct}%` }} /></div>
         </div>
-        <button className="icon" aria-label="Ajustes del estudio" aria-expanded={showSettings} title="Ajustes del estudio" onClick={() => setShowSettings((v) => !v)}><Icon name="gear" /></button>
+        <button className="icon" aria-label={t('estudio.ajustes')} aria-expanded={showSettings} title={t('estudio.ajustes')} onClick={() => setShowSettings((v) => !v)}><Icon name="gear" /></button>
       </header>
 
       {showSettings && (
         <div className="study-settings">
-          <label title={branch ? 'En una rama, cuenta desde su primera jugada' : undefined}>{branch ? 'Jugadas desde el inicio de la rama' : 'Profundidad máxima'}{' '}
+          <label title={branch ? t('estudio.ramaTitulo') : undefined}>{branch ? t('estudio.desdeRama') : t('estudio.profundidad')}{' '}
             <input type="number" min={1} max={60} value={settings.maxDepth}
               onChange={(e) => setSettings({ maxDepth: Math.max(1, Number(e.target.value) || 1) })} />
           </label>
-          <label><input type="checkbox" checked={settings.pauseAtEnd} onChange={(e) => setSettings({ pauseAtEnd: e.target.checked })} /> Pausa al final de cada línea</label>
-          {c && <span className="muted">Aprendidas: {c.learned} · Aprendiendo: {c.learning} · Sin ver: {c.unseen}</span>}
+          <label><input type="checkbox" checked={settings.pauseAtEnd} onChange={(e) => setSettings({ pauseAtEnd: e.target.checked })} /> {t('estudio.pausa')}</label>
+          {c && <span className="muted">{t('estudio.contadores', { learned: c.learned, learning: c.learning, unseen: c.unseen })}</span>}
         </div>
       )}
 
@@ -285,7 +287,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
         <div className="board-wrap">
           {detourNote && (
             <div className="detour" role="status">
-              <strong>{detourNote.played} también es tuya.</strong> Pero lo que toca repasar va por <strong>{detourNote.via}</strong>: seguimos por ahí.
+              <Trans i18nKey="estudio.desvio" values={{ played: detourNote.played, via: detourNote.via }} components={{ strong: <strong /> }} />
             </div>
           )}
           <Board reset={tick} fen={rep.positions.get(node.epd)!} orientation={rep.color} lastMove={lastMove}
@@ -293,7 +295,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
         </div>
 
         <div className="study-ask" aria-live="polite">
-          <span className="study-chip">{subtitle ? `${subtitle} · ` : ''}juegas con {colorName}</span>
+          <span className="study-chip">{subtitle ? t('estudio.chip', { subtitle, juegas: t(`color.juegasCon.${rep.color}`) }) : t(`color.juegasCon.${rep.color}`)}</span>
           <h2>{prompt}</h2>
           {hint && <p className="muted">{hint}</p>}
           {aheadNote && <p className="muted">{aheadNote}</p>}
@@ -310,19 +312,19 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
           {error && <p className="error">{error}</p>}
 
           <div className="study-actions">
-            {phase === 'end' && <button className="primary" autoFocus onClick={startNext}>Siguiente línea</button>}
-            {onShowTree && <button className="with-ico" onClick={() => { clearTimers(); onShowTree(); }}><Icon name="tree" />Ver árbol</button>}
+            {phase === 'end' && <button className="primary" autoFocus onClick={startNext}>{t('estudio.siguiente')}</button>}
+            {onShowTree && <button className="with-ico" onClick={() => { clearTimers(); onShowTree(); }}><Icon name="tree" />{t('estudio.verArbol')}</button>}
           </div>
 
           <GamePanel tree={tree} current={nodeId} base={here} notice={null} onSelect={() => {}} readOnly
             line={lineIds.map((id) => tree.byId.get(id)!)} />
 
           <dl className="study-stats">
-            <div><dt>Aciertos</dt><dd className="ok">{session.ok}</dd></div>
-            <div><dt>Fallos</dt><dd className="bad">{session.fail}</dd></div>
-            <div><dt>Por repasar</dt><dd>{left}</dd></div>
+            <div><dt>{t('estudio.aciertos')}</dt><dd className="ok">{session.ok}</dd></div>
+            <div><dt>{t('estudio.fallos')}</dt><dd className="bad">{session.fail}</dd></div>
+            <div><dt>{t('estudio.porRepasarCorto')}</dt><dd>{left}</dd></div>
           </dl>
-          <p className="study-keys muted">Atajos: <kbd>Espacio</kbd> siguiente línea{onShowTree && <> · <kbd>A</kbd> ver árbol</>}</p>
+          <p className="study-keys muted"><Trans i18nKey="estudio.atajos" components={{ kbd: <kbd /> }} />{onShowTree && <Trans i18nKey="estudio.atajosArbol" components={{ kbd: <kbd /> }} />}</p>
         </section>
       </div>
     </div>

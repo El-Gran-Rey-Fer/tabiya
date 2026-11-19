@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { moveClass, moveNumber, segment, type Tree, type TreeNode } from '../lib/tree';
 
@@ -15,6 +16,7 @@ interface Props {
  * bifurcación; las variantes cuelgan debajo, sangradas y plegables.
  */
 export function TreeView({ tree, current, onSelect, pending }: Props) {
+  const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
 
@@ -31,7 +33,7 @@ export function TreeView({ tree, current, onSelect, pending }: Props) {
     box.current?.querySelector('.tree-move.current')?.scrollIntoView({ block: 'nearest' });
   }, [current]);
 
-  if (tree.root.children.length === 0) return <p className="muted">El repertorio está vacío. Pulsa Introducir y mueve en el tablero para añadir líneas.</p>;
+  if (tree.root.children.length === 0) return <p className="muted">{t('arbol.vacio')}</p>;
 
   const renderBlock = (start: TreeNode): React.ReactNode => {
     const nodes = segment(start);
@@ -42,7 +44,7 @@ export function TreeView({ tree, current, onSelect, pending }: Props) {
       <div className="tree-block" key={start.id}>
         <div className="tree-line">
           {branches.length > 1 ? (
-            <button className="tree-toggle" aria-label={isCollapsed ? 'Desplegar' : 'Plegar'} onClick={() => toggle(last.id)}>
+            <button className="tree-toggle" aria-label={isCollapsed ? t('arbol.desplegar') : t('arbol.plegar')} onClick={() => toggle(last.id)}>
               {isCollapsed ? '+' : '−'}
             </button>
           ) : (
@@ -64,7 +66,7 @@ export function TreeView({ tree, current, onSelect, pending }: Props) {
                   {n.transposedTo !== undefined && (
                     <button
                       className="tree-transpose"
-                      title="Transposición: esta posición sigue en otra rama"
+                      title={t('arbol.transposicion')}
                       onClick={() => onSelect(n.transposedTo!)}
                     >
                       ⇄
@@ -73,7 +75,7 @@ export function TreeView({ tree, current, onSelect, pending }: Props) {
                 </Fragment>
               );
             })}
-            {isCollapsed && branches.length > 1 && <span className="muted"> ({branches.length} variantes)</span>}
+            {isCollapsed && branches.length > 1 && <span className="muted">{t('arbol.variantes', { count: branches.length })}</span>}
           </span>
         </div>
         {branches.length > 1 && !isCollapsed && <div className="tree-children">{branches.map(renderBlock)}</div>}

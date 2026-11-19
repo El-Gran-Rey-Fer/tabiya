@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // Exportar un repertorio a PGN con variantes.
 // Se recorre el mismo árbol que se pinta: cada posición se despliega una sola
 // vez y en las transposiciones se escribe la jugada sin repetir lo que sigue.
@@ -26,8 +27,8 @@ export function exportPgn(rep: Repertoire, name: string): string {
   const headers = new Map<string, string>([
     ['Event', name],
     ['Site', 'Tabiya'],
-    ['White', rep.color === 'white' ? 'Repertorio' : '?'],
-    ['Black', rep.color === 'black' ? 'Repertorio' : '?'],
+    ['White', rep.color === 'white' ? t('pgn.repertorio') : '?'],
+    ['Black', rep.color === 'black' ? t('pgn.repertorio') : '?'],
     ['Result', '*'],
   ]);
   if (rep.root !== START_EPD) {
@@ -43,7 +44,7 @@ export function downloadPgn(rep: Repertoire, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'repertorio'}.pgn`;
+  a.download = `${name.replace(/[\\/:*?"<>|]+/g, '_').trim() || t('pgn.archivo')}.pgn`;
   a.click();
   URL.revokeObjectURL(url);
 }

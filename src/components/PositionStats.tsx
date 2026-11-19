@@ -1,21 +1,23 @@
+import { useTranslation } from 'react-i18next';
 import { isLearned, isNew, type CardRow } from '../lib/srs';
 import { relative } from '../lib/format';
 
 /** Datos de repaso de una jugada tuya (de la posición desde la que la juegas). */
 export function PositionStats({ card, san }: { card: CardRow | undefined; san: string }) {
-  if (!card || isNew(card)) return <p className="muted pos-stats">Tu jugada {san}: sin estudiar todavía.</p>;
+  const { t } = useTranslation();
+  if (!card || isNew(card)) return <p className="muted pos-stats">{t('posicion.sinEstudiar', { san })}</p>;
   const total = card.successes + card.failures;
   const pct = total ? Math.round((card.successes / total) * 100) : 0;
   const last = card.fsrs?.last_review ? new Date(card.fsrs.last_review) : undefined;
   const next = new Date(card.fsrs ? card.fsrs.due : card.due!);
   return (
     <dl className="pos-stats">
-      <div className="pos-stats-title"><dt>Tu jugada</dt><dd><strong>{san}</strong></dd></div>
-      <div><dt>Aciertos</dt><dd>{total ? `${pct} % (${card.successes}/${total})` : 'vista, sin probar'}</dd></div>
-      <div><dt>Última vez</dt><dd>{last ? relative(last) : '—'}</dd></div>
-      <div><dt>Aciertos seguidos</dt><dd>{card.streak}</dd></div>
-      <div><dt>Próximo repaso</dt><dd>{relative(next)}</dd></div>
-      <div><dt>Estado</dt><dd>{isLearned(card) ? 'Aprendida' : 'Aprendiendo'}</dd></div>
+      <div className="pos-stats-title"><dt>{t('posicion.tuJugada')}</dt><dd><strong>{san}</strong></dd></div>
+      <div><dt>{t('posicion.aciertos')}</dt><dd>{total ? t('posicion.aciertosValor', { pct, ok: card.successes, total }) : t('posicion.vista')}</dd></div>
+      <div><dt>{t('posicion.ultimaVez')}</dt><dd>{last ? relative(last) : t('comun.sinDato')}</dd></div>
+      <div><dt>{t('posicion.seguidos')}</dt><dd>{card.streak}</dd></div>
+      <div><dt>{t('posicion.proximo')}</dt><dd>{relative(next)}</dd></div>
+      <div><dt>{t('posicion.estado')}</dt><dd>{isLearned(card) ? t('posicion.aprendida') : t('posicion.aprendiendo')}</dd></div>
     </dl>
   );
 }

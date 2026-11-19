@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { Study } from './Study';
@@ -14,6 +15,7 @@ export function Practice({ mode, queue, onExit, onLearnNew }: {
   /** Al acabar lo que toca, ofrecer aprender nuevas (si hay) */
   onLearnNew?: () => void;
 }) {
+  const { t } = useTranslation();
   const [i, setI] = useState(0);
   const [rep, setRep] = useState<{ id: string; repertoire: Repertoire } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,17 +29,17 @@ export function Practice({ mode, queue, onExit, onLearnNew }: {
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [item]);
 
-  const title = mode === 'due' ? 'Practicar todo' : 'Aprender nuevas';
+  const title = mode === 'due' ? t('practica.practicarTodo') : t('practica.aprenderNuevas');
 
   if (!item)
     return (
       <div className="practice-done">
         <Icon name="check" size={40} />
-        <h2>{mode === 'due' ? 'Lo tienes todo al día' : 'No quedan jugadas nuevas'}</h2>
-        <p className="muted">{mode === 'due' ? 'Has repasado todo lo que tocaba hoy en tus repertorios.' : 'Has visto todas las posiciones nuevas hasta la profundidad elegida.'}</p>
+        <h2>{mode === 'due' ? t('practica.alDia') : t('practica.sinNuevas')}</h2>
+        <p className="muted">{mode === 'due' ? t('practica.alDiaNota') : t('practica.sinNuevasNota')}</p>
         <div className="practice-done-actions">
-          {mode === 'due' && onLearnNew && <button onClick={onLearnNew}>Aprender nuevas</button>}
-          <button className="primary" onClick={onExit}>Volver a Hoy</button>
+          {mode === 'due' && onLearnNew && <button onClick={onLearnNew}>{t('practica.aprenderNuevas')}</button>}
+          <button className="primary" onClick={onExit}>{t('practica.volverHoy')}</button>
         </div>
       </div>
     );
@@ -45,10 +47,10 @@ export function Practice({ mode, queue, onExit, onLearnNew }: {
   return (
     <>
       {error && <p className="error">{error}</p>}
-      {!rep && !error && <p className="muted">Cargando…</p>}
+      {!rep && !error && <p className="muted">{t('comun.cargando')}</p>}
       {rep && rep.id === item.id && (
         <Study key={item.id} repertoireId={item.id} rep={rep.repertoire} only={mode}
-          title={queue.length > 1 ? `${title} · ${i + 1} de ${queue.length}` : title} subtitle={item.name}
+          title={queue.length > 1 ? t('practica.deN', { title, i: i + 1, n: queue.length }) : title} subtitle={item.name}
           onFinished={() => setI((n) => n + 1)} onExit={onExit} />
       )}
     </>

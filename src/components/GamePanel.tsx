@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { loadOpenings, openingName } from '../lib/openings';
@@ -12,6 +13,7 @@ export function GamePanel({ tree, current, base, notice, onSelect, pending, chil
   /** Jugadas a mostrar, si no son el camino del árbol hasta la actual (p. ej. tras una transposición) */
   line?: TreeNode[];
 }) {
+  const { t } = useTranslation();
   const [, setReady] = useState(false);
   useEffect(() => { loadOpenings().then(() => setReady(true)); }, []);
 
@@ -22,9 +24,9 @@ export function GamePanel({ tree, current, base, notice, onSelect, pending, chil
 
   return (
     <section className="game-panel">
-      <div className="opening">{name ?? (path.length ? 'Apertura sin nombre' : 'Posición inicial')}</div>
+      <div className="opening">{name ?? (path.length ? t('panel.sinNombre') : t('panel.inicial'))}</div>
       <div className="line">
-        {path.length === 0 && <span className="muted">{readOnly ? 'Posición inicial.' : 'Mueve en el tablero o elige una jugada del árbol.'}</span>}
+        {path.length === 0 && <span className="muted">{readOnly ? t('panel.inicialPunto') : t('panel.mueve')}</span>}
         {path.map((n, i) => {
           const { number, white } = moveNumber(n.ply, tree.blackStarts);
           return (
@@ -38,9 +40,9 @@ export function GamePanel({ tree, current, base, notice, onSelect, pending, chil
         })}
       </div>
       {!readOnly && <div className="nav">
-        <button title="Inicio" disabled={!current} onClick={() => onSelect('')}>⏮</button>
-        <button title="Atrás (←)" disabled={!current} onClick={() => onSelect(parent)} aria-label="Atrás"><Icon name="prev" /></button>
-        <button title="Adelante (→)" disabled={!next} onClick={() => next && onSelect(next.id)} aria-label="Adelante"><Icon name="next" /></button>
+        <button title={t('panel.inicio')} aria-label={t('panel.inicio')} disabled={!current} onClick={() => onSelect('')}>⏮</button>
+        <button title={t('panel.atrasTecla')} disabled={!current} onClick={() => onSelect(parent)} aria-label={t('panel.atras')}><Icon name="prev" /></button>
+        <button title={t('panel.adelanteTecla')} disabled={!next} onClick={() => next && onSelect(next.id)} aria-label={t('panel.adelante')}><Icon name="next" /></button>
         {base.children.length > 1 && <span className="muted">{base.children.length} continuaciones: elige en el tablero o en el árbol</span>}
         {notice && <span className="error">{notice}</span>}
       </div>}

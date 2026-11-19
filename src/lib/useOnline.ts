@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { onQueueChange, queued } from './local';
+import { t } from '../i18n';
 
 /** ¿Hay conexión? (según el navegador; si dice que sí pero falla, store.ts usa la copia igual) */
 export function useOnline() {
@@ -25,5 +26,5 @@ export function usePendingReviews() {
   return n;
 }
 
-/** Texto para los botones que necesitan conexión. */
-export const NEEDS_ONLINE = 'Necesita conexión: sin conexión solo se puede ver y estudiar';
+/** Texto para los botones que necesitan conexión (función: cambia con el idioma). */
+export const needsOnline = () => t('comun.necesitaConexion');

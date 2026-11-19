@@ -16,9 +16,11 @@
     "@lichess-org/chessground": "^10.1.1",
     "@supabase/supabase-js": "^2.119.0",
     "chessops": "^0.15.1",
+    "i18next": "^27.2.2",
     "idb": "^8.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.3",
     "ts-fsrs": "^5.4.2"
   },
   "devDependencies": {

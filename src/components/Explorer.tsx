@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useState } from 'react';
 import { Board } from './Board';
 import { GamePanel } from './GamePanel';
@@ -31,6 +32,7 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
   /** Empezar en esta posición (EPD), si está en el árbol */
   startAt?: string;
 }) {
+  const { t } = useTranslation();
   const [cards, setCards] = useState<Map<string, CardRow> | null>(null);
   useEffect(() => {
     if (!repertoireId) return;
@@ -84,7 +86,7 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
     const child = base.children.find((c) => c.move!.uci === made.move.uci);
     if (child) return select(child.id);
     if (!introducing) {
-      setNotice('Fuera de libro');
+      setNotice(t('explorador.fueraLibro'));
       return resetBoard();
     }
     // Lo normal es una sola jugada propia por posición: si ya hay otra, se pregunta.
@@ -148,22 +150,22 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
             <div className="introduce">
               <button className={introducing ? 'primary' : ''} aria-pressed={introducing}
                 disabled={(introducing && pending.length > 0) || (!canEdit && !introducing)}
-                title={introducing && pending.length > 0 ? 'Guarda o descarta las jugadas nuevas antes de salir' : !canEdit ? 'Necesita conexión: sin conexión solo se puede ver y estudiar' : undefined}
+                title={introducing && pending.length > 0 ? t('explorador.guardaAntes') : !canEdit ? t('comun.necesitaConexion') : undefined}
                 onClick={() => { setIntroducing(!introducing); setNotice(null); }}>
-                ✚ Introducir
+                {t('explorador.introducir')}
               </button>
-              {introducing && pending.length === 0 && <span className="muted">Mueve en el tablero para añadir jugadas.</span>}
+              {introducing && pending.length === 0 && <span className="muted">{t('explorador.mueve')}</span>}
               {pending.length > 0 && (
                 <>
                   <button className="primary" disabled={saving || openEnds.length > 0} onClick={save}>
-                    {saving ? 'Guardando…' : `Guardar ${pending.length} ${pending.length === 1 ? 'jugada' : 'jugadas'}`}
+                    {saving ? t('comun.guardando') : t('explorador.guardarN', { count: pending.length })}
                   </button>
-                  <button disabled={saving} onClick={discard}>Descartar</button>
+                  <button disabled={saving} onClick={discard}>{t('explorador.descartar')}</button>
                   {openEnds.length > 0 && (
                     <span className="error">
-                      {openEnds.length === 1 ? 'Una línea acaba' : `${openEnds.length} líneas acaban`} en una jugada del rival: añade tu respuesta.{' '}
+                      {t('explorador.lineasAcaban', { count: openEnds.length })}{' '}
                       {!openEnds.some((n) => n.id === current) && (
-                        <button className="link" onClick={() => select(openEnds[0].id)}>Ir</button>
+                        <button className="link" onClick={() => select(openEnds[0].id)}>{t('explorador.ir')}</button>
                       )}
                     </span>
                   )}
@@ -174,7 +176,7 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
           {/* Los datos son de tu jugada: de la posición desde la que la juegas. */}
           {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} card={cards.get(node.move.from)} />}
           {onTrainBranch && current && hasCardsBelow && pending.length === 0 && (
-            <button className="train-branch with-ico" onClick={() => onTrainBranch(base.id)}><Icon name="play" />Entrenar esta rama</button>
+            <button className="train-branch with-ico" onClick={() => onTrainBranch(base.id)}><Icon name="play" />{t('explorador.entrenarRama')}</button>
           )}
         </GamePanel>
       </div>
@@ -184,16 +186,15 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
       </aside>
       {confirm && (
         <Modal
-          title="¿Añadir una alternativa?"
+          title={t('explorador.alternativa')}
           onClose={() => { setConfirm(null); resetBoard(); }}
           footer={<>
-            <button onClick={() => { setConfirm(null); resetBoard(); }}>Cancelar</button>
-            <button className="primary" onClick={() => { add(confirm); setConfirm(null); }}>Añadir</button>
+            <button onClick={() => { setConfirm(null); resetBoard(); }}>{t('comun.cancelar')}</button>
+            <button className="primary" onClick={() => { add(confirm); setConfirm(null); }}>{t('comun.anadir')}</button>
           </>}
         >
           <p>
-            En esta posición ya juegas {base.children.filter((c) => c.move!.ours).map((c) => c.move!.san).join(', ')}.
-            ¿Quieres añadir también {confirm.move.san}?
+            {t('explorador.yaJuegas', { moves: base.children.filter((c) => c.move!.ours).map((c) => c.move!.san).join(', '), move: confirm.move.san })}
           </p>
         </Modal>
       )}

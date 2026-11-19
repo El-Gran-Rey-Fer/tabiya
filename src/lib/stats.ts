@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // Estadísticas de un repertorio a partir de tus partidas y tus repasos.
 
 import { parsePgn, startingPosition } from 'chessops/pgn';
@@ -34,9 +35,9 @@ function bump(map: Map<string, Spot>, key: string, g: StoredGame) {
 /** Nombre de la apertura de una partida: el último nombre conocido mientras sigue en el libro. */
 export function gameOpening(g: StoredGame): string {
   const [game] = parsePgn(g.pgn);
-  if (!game) return 'Sin nombre';
+  if (!game) return t('stats.sinNombre');
   const start = startingPosition(game.headers);
-  if (start.isErr) return 'Sin nombre';
+  if (start.isErr) return t('stats.sinNombre');
   const pos = start.unwrap();
   const epds = [epd(pos)];
   const limit = g.deviation ? g.deviation.ply : Infinity;
@@ -48,7 +49,7 @@ export function gameOpening(g: StoredGame): string {
     pos.play(m);
     epds.push(epd(pos));
   }
-  return openingName(epds) ?? 'Sin nombre';
+  return openingName(epds) ?? t('stats.sinNombre');
 }
 
 export interface RepStats {
@@ -108,14 +109,15 @@ export function hardest(cards: Map<string, CardRow>, n = 10) {
 // --- Progreso en el tiempo --------------------------------------------------
 
 export type Period = 'quarter' | 'season' | 'year';
-export const PERIOD_LABEL: Record<Period, string> = { quarter: 'Por trimestre', season: 'Por temporada', year: 'Por año' };
+export const PERIODS: Period[] = ['quarter', 'season', 'year'];
+export const periodLabel = (p: Period) => t(`periodo.${p}`);
 
 /** Periodo de una fecha AAAA-MM-DD: "2025 T1", "2024-25" (temporada de septiembre a agosto) o "2025". */
 export function periodOf(date: string, p: Period): { key: string; label: string } {
   const y = Number(date.slice(0, 4));
   const m = Number(date.slice(5, 7));
   if (p === 'year') return { key: `${y}`, label: `${y}` };
-  if (p === 'quarter') { const q = Math.ceil(m / 3); return { key: `${y}-${q}`, label: `${y} T${q}` }; }
+  if (p === 'quarter') { const q = Math.ceil(m / 3); return { key: `${y}-${q}`, label: t('stats.trimestre', { year: y, q }) }; }
   const start = m >= 9 ? y : y - 1;
   return { key: `${start}`, label: `${start}-${String((start + 1) % 100).padStart(2, '0')}` };
 }

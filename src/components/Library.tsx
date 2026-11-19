@@ -1,5 +1,7 @@
+import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 import { useCallback, useEffect, useState } from 'react';
-import { NEEDS_ONLINE, useOnline } from '../lib/useOnline';
+import { needsOnline, useOnline } from '../lib/useOnline';
 import { AddRepertoiresModal, DeleteModal, PropertiesModal } from './RepertoireModals';
 
 import { downloadPgn } from '../lib/pgnExport';
@@ -9,11 +11,12 @@ import { type Progress, deleteRepertoire, listRepertoires, loadProgress, loadRep
 
 /** Lista de "Mis repertorios" y botón para añadir uno nuevo. */
 export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'stats') => void }) {
+  const { t } = useTranslation();
   const [items, setItems] = useState<RepertoireSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const online = useOnline();
-  const offlineTitle = online ? undefined : NEEDS_ONLINE;
+  const offlineTitle = online ? undefined : needsOnline();
   const [editing, setEditing] = useState<RepertoireSummary | null>(null);
   const [deleting, setDeleting] = useState<RepertoireSummary | null>(null);
 
@@ -27,19 +30,19 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
   return (
     <section className="library">
       <div className="library-head">
-        <h2>Mis repertorios</h2>
-        <button className="primary with-ico" disabled={!online} title={offlineTitle} onClick={() => setAdding(true)}><Icon name="plus" /><span className="long">Añadir repertorio</span><span className="short">Añadir</span></button>
+        <h2>{t('biblioteca.titulo')}</h2>
+        <button className="primary with-ico" disabled={!online} title={offlineTitle} onClick={() => setAdding(true)}><Icon name="plus" /><span className="long">{t('biblioteca.anadir')}</span><span className="short">{t('biblioteca.anadirCorto')}</span></button>
       </div>
-      {items === null && !error && <p className="muted">Cargando…</p>}
-      {items?.length === 0 && <p className="muted">Todavía no tienes repertorios. Pulsa "Añadir repertorio" para crear el primero.</p>}
+      {items === null && !error && <p className="muted">{t('comun.cargando')}</p>}
+      {items?.length === 0 && <p className="muted">{t('biblioteca.vacia')}</p>}
       {items && items.length > 0 && (
         <div className="rep-columns">
           {(['white', 'black'] as const).map((color) => {
-            const list = items.filter((r) => r.color === color).sort((x, y) => x.name.localeCompare(y.name, 'es', { sensitivity: 'base' }));
+            const list = items.filter((r) => r.color === color).sort((x, y) => x.name.localeCompare(y.name, i18n.language, { sensitivity: 'base' }));
             if (!list.length) return null;
             return (
               <section key={color} className={`rep-col ${color}`}>
-                <h3>{color === 'white' ? 'Blancas' : 'Negras'} <span className="muted">· {list.length}</span></h3>
+                <h3>{t(`color.${color}`)} <span className="muted">· {list.length}</span></h3>
                 <ul className="rep-list">
                   {list.map((r) => (
                     <li key={r.id} className="rep-row">
@@ -47,18 +50,18 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
                         <span className="rep-main">
                           <span className="rep-title">
                             <span className="rep-name">{r.name}</span>
-                            {(progress.get(r.id)?.due ?? 0) > 0 && <span className="due-badge" title="Posiciones que tocan repasar ya">{progress.get(r.id)!.due} por repasar</span>}
+                            {(progress.get(r.id)?.due ?? 0) > 0 && <span className="due-badge" title={t('progreso.porRepasarTitulo')}>{t('progreso.porRepasar', { count: progress.get(r.id)!.due })}</span>}
                           </span>
                           <RepProgress p={progress.get(r.id)} total={r.moveCount} />
                         </span>
                       </button>
                       <div className="rep-actions">
-                        <button className="icon" title="Estudiar" aria-label={`Estudiar ${r.name}`} disabled={r.moveCount === 0} onClick={() => onOpen(r.id, 'study')}><Icon name="play" /></button>
-                        <button className="icon" title="Estadísticas" aria-label={`Estadísticas de ${r.name}`} onClick={() => onOpen(r.id, 'stats')}><Icon name="chart" /></button>
-                        <button className="icon" title="Exportar a PGN" aria-label={`Exportar ${r.name} a PGN`} disabled={r.moveCount === 0}
+                        <button className="icon" title={t('biblioteca.estudiar')} aria-label={t('biblioteca.estudiarDe', { name: r.name })} disabled={r.moveCount === 0} onClick={() => onOpen(r.id, 'study')}><Icon name="play" /></button>
+                        <button className="icon" title={t('biblioteca.estadisticas')} aria-label={t('biblioteca.estadisticasDe', { name: r.name })} onClick={() => onOpen(r.id, 'stats')}><Icon name="chart" /></button>
+                        <button className="icon" title={t('biblioteca.exportar')} aria-label={t('biblioteca.exportarDe', { name: r.name })} disabled={r.moveCount === 0}
                           onClick={() => loadRepertoire(r.id).then(({ name, repertoire }) => downloadPgn(repertoire, name)).catch((e) => setError(e.message))}><Icon name="download" /></button>
-                        <button className="icon" title={offlineTitle ?? 'Propiedades'} disabled={!online} aria-label={`Propiedades de ${r.name}`} onClick={() => setEditing(r)}><Icon name="gear" /></button>
-                        <button className="icon danger" title={offlineTitle ?? 'Eliminar'} disabled={!online} aria-label={`Eliminar ${r.name}`} onClick={() => setDeleting(r)}><Icon name="trash" /></button>
+                        <button className="icon" title={offlineTitle ?? t('biblioteca.propiedades')} disabled={!online} aria-label={t('biblioteca.propiedadesDe', { name: r.name })} onClick={() => setEditing(r)}><Icon name="gear" /></button>
+                        <button className="icon danger" title={offlineTitle ?? t('biblioteca.eliminar')} disabled={!online} aria-label={t('biblioteca.eliminarDe', { name: r.name })} onClick={() => setDeleting(r)}><Icon name="trash" /></button>
                       </div>
                     </li>
                   ))}
@@ -88,6 +91,7 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
 
 /** "180 aprendidas · 45 aprendiendo · 120 sin ver" (aproximado: ver loadProgress). */
 function RepProgress({ p, total }: { p: Progress | undefined; total: number }) {
+  const { t } = useTranslation();
   if (!total) return null;
   const learned = p?.learned ?? 0, learning = p?.learning ?? 0;
   const unseen = Math.max(0, total - learned - learning);
@@ -98,8 +102,8 @@ function RepProgress({ p, total }: { p: Progress | undefined; total: number }) {
         <span className="learned" style={{ width: pct(learned) }} />
         <span className="learning" style={{ width: pct(learning) }} />
       </span>
-      <span className="rep-progress" title="Posiciones donde te toca mover (aproximado)">
-        {learned} {learned === 1 ? 'aprendida' : 'aprendidas'} · {learning} aprendiendo · {unseen} sin ver
+      <span className="rep-progress" title={t('progreso.titulo')}>
+        {t('progreso.resumen', { aprendidas: t('progreso.aprendidas', { count: learned }), learning, unseen })}
       </span>
     </>
   );
