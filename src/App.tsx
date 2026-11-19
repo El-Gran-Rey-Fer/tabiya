@@ -8,6 +8,7 @@ import { Study } from './components/Study';
 import { buildTree, lineText } from './lib/tree';
 import { Library } from './components/Library';
 import { Games } from './components/Games';
+import { RepStats } from './components/RepStats';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
@@ -16,8 +17,8 @@ import { useSession } from './lib/useSession';
 
 interface Open {
   id: string;
-  /** true = abrir directamente en modo estudio */
-  study?: boolean;
+  /** Abrir directamente en modo estudio o en estadísticas */
+  mode?: 'study' | 'stats';
   /** Abrir el árbol en esta posición (EPD), p. ej. donde se salió una partida */
   startAt?: string;
   name: string;
@@ -31,11 +32,11 @@ export default function App() {
   const [local, setLocal] = useState(false);
   const [view, setView] = useState<'reps' | 'games'>('reps');
 
-  async function openRepertoire(id: string, study = false, startAt?: string) {
+  async function openRepertoire(id: string, mode?: 'study' | 'stats', startAt?: string) {
     setError(null);
     try {
       const { name, repertoire } = await loadRepertoire(id);
-      setOpen({ id, name, repertoire, study, startAt });
+      setOpen({ id, name, repertoire, mode, startAt });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -61,7 +62,7 @@ export default function App() {
       {error && <p className="error">{error}</p>}
 
       {session && !open && view === 'reps' && <Library onOpen={openRepertoire} />}
-      {session && !open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, false, epd)} />}
+      {session && !open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, undefined, epd)} />}
       {session && open && (
         <OpenRepertoire
           key={open.id + (open.startAt ?? '')}
@@ -81,7 +82,9 @@ function OpenRepertoire({ open, onBack, onReload }: {
 }) {
   const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
   // false = explorando; { branch } = estudiando (sin branch, todo el repertorio)
-  const [studying, setStudying] = useState<false | { branch?: string }>(open.study ? {} : false);
+  const [studying, setStudying] = useState<false | { branch?: string }>(open.mode === 'study' ? {} : false);
+  const [stats, setStats] = useState(open.mode === 'stats');
+  const [startAt, setStartAt] = useState(open.startAt);
   const online = useOnline();
   const cards = [...open.repertoire.moves.values()].some((l) => l.some((m) => m.ours));
 
@@ -98,18 +101,31 @@ function OpenRepertoire({ open, onBack, onReload }: {
       </>
     );
 
+  if (stats)
+    return (
+      <>
+        <div className="rep-header">
+          <button onClick={onBack}>← Mis repertorios</button>
+          <button onClick={() => setStats(false)} title="Volver al árbol del repertorio">Ver {open.name}</button>
+          <h2>Estadísticas</h2>
+        </div>
+        <RepStats repertoireId={open.id} rep={open.repertoire} onOpenAt={(epd) => { setStartAt(epd); setStats(false); }} />
+      </>
+    );
+
   return (
     <>
       <div className="rep-header">
         <button onClick={onBack}>← Mis repertorios</button>
         <h2>{open.name}</h2>
+        <button onClick={() => setStats(true)}>📊 Estadísticas</button>
         <button className="primary" disabled={!cards} onClick={() => setStudying({})}>▶ Estudiar</button>
         <button disabled={!online} title={online ? undefined : NEEDS_ONLINE} onClick={() => setModal('props')}>⚙ Propiedades</button>
         <button disabled={!online} title={online ? undefined : NEEDS_ONLINE} onClick={() => setModal('add')}>Añadir PGN</button>
         <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0}>⬇ Exportar PGN</button>
         <button className="danger" disabled={!online} title={online ? undefined : NEEDS_ONLINE} onClick={() => setModal('delete')}>🗑 Borrar</button>
       </div>
-      <Explorer rep={open.repertoire} repertoireId={open.id} startAt={open.startAt} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { await addMoves(open.id, moves); await onReload(); }} />
+      <Explorer key={startAt ?? ''} rep={open.repertoire} repertoireId={open.id} startAt={startAt} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { await addMoves(open.id, moves); await onReload(); }} />
       {modal === 'props' && (
         <PropertiesModal id={open.id} name={open.name} color={open.repertoire.color}
           onClose={() => setModal(null)} onSaved={() => { setModal(null); onReload(); }} />
