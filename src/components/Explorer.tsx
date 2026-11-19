@@ -146,6 +146,7 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
   });
 
   return (
+    <>
     <main>
       <div className="board-wrap">
         <Board reset={tick} fen={fen} orientation={rep.color} lastMove={lastMove} onMove={play} />
@@ -217,5 +218,6 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
         </Modal>
       )}
     </main>
+    </>
   );
 }
