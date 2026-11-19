@@ -4,11 +4,17 @@ import { supabase } from '../lib/supabase';
 import { NO_AUTO } from '../lib/useSession';
 
 /** Email de la sesión y botón Salir, en la cabecera. */
+/** Cerrar sesión (y no volver a entrar solo con la cuenta de prueba). */
+export function signOut() {
+  sessionStorage.setItem(NO_AUTO, '1');
+  supabase!.auth.signOut();
+}
+
 export function SessionBadge({ session }: { session: Session }) {
   return (
     <span className="muted">
       {session.user.email}{' '}
-      <button onClick={() => { sessionStorage.setItem(NO_AUTO, '1'); supabase!.auth.signOut(); }}>Salir</button>
+      <button onClick={signOut}>Salir</button>
     </span>
   );
 }
@@ -45,6 +51,7 @@ export function Login({ onTryLocal }: { onTryLocal: () => void }) {
   return (
     <div className="login">
       <div className="login-card">
+        <img className="login-logo" src="/logo.png" alt="Mate en Dos" />
         <h1 className="login-title">Tabiya</h1>
         <p className="login-tagline">Entrena tu repertorio de aperturas con repetición espaciada y descubre dónde te sales del libro en tus partidas.</p>
 

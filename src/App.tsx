@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { Login, SessionBadge } from './components/Auth';
+import { Login, signOut } from './components/Auth';
+import { Icon, type IconName } from './components/Icon';
+import { useThemePref, type ThemePref } from './lib/useTheme';
+import type { Session } from '@supabase/supabase-js';
 import { OfflineStatus } from './components/OfflineStatus';
 import { NEEDS_ONLINE, useOnline } from './lib/useOnline';
 import { supabase } from './lib/supabase';
@@ -30,7 +33,7 @@ export default function App() {
   const [open, setOpen] = useState<Open | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [local, setLocal] = useState(false);
-  const [view, setView] = useState<'reps' | 'games'>('reps');
+  const [view, setView] = useState<View>('reps');
 
   async function openRepertoire(id: string, mode?: 'study' | 'stats', startAt?: string) {
     setError(null);
@@ -42,37 +45,114 @@ export default function App() {
     }
   }
 
-  return (
-    <div className="app">
-      {session === null && supabase && !local ? null : (
+  if (session === null && supabase && !local) return <Login onTryLocal={() => setLocal(true)} />;
+  if (!session)
+    return (
+      <div className="app">
         <header>
-          <h1>Tabiya</h1>
-          {session && (
-            <nav className="tabs">
-              <button className={view === 'reps' && !open ? 'active' : ''} onClick={() => { setOpen(null); setView('reps'); }}>Repertorios</button>
-              <button className={view === 'games' && !open ? 'active' : ''} onClick={() => { setOpen(null); setView('games'); }}>Partidas</button>
-            </nav>
-          )}
-          <OfflineStatus />
-          {session && <SessionBadge session={session} />}
-          {session === null && supabase && <button onClick={() => setLocal(false)}>Entrar</button>}
+          <div className="brand"><img src="/logo.png" alt="" /><span>Tabiya</span></div>
+          {supabase && <button onClick={() => setLocal(false)}>Entrar</button>}
           {!supabase && <span className="muted">Sin servidor configurado: modo local</span>}
         </header>
-      )}
-      {error && <p className="error">{error}</p>}
+        <LocalMode />
+      </div>
+    );
 
-      {session && !open && view === 'reps' && <Library onOpen={openRepertoire} />}
-      {session && !open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, undefined, epd)} />}
-      {session && open && (
-        <OpenRepertoire
-          key={open.id + (open.startAt ?? '')}
-          open={open}
-          onBack={() => setOpen(null)}
-          onReload={() => openRepertoire(open.id)}
-        />
-      )}
-      {session === null && supabase && !local && <Login onTryLocal={() => setLocal(true)} />}
-      {session === null && (local || !supabase) && <LocalMode />}
+  const go = (v: View) => { setOpen(null); setView(v); };
+  const active = open ? 'reps' : view;
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand"><img src="/logo.png" alt="" /><span>Tabiya</span></div>
+        <nav className="side-nav" aria-label="Principal">
+          {SECTIONS.map((s) => (
+            <button key={s.view} className={active === s.view ? 'active' : ''} aria-current={active === s.view ? 'page' : undefined} onClick={() => go(s.view)}>
+              <Icon name={s.icon} size={20} />{s.label}
+            </button>
+          ))}
+        </nav>
+        <div className="side-foot">
+          <OfflineStatus />
+          <ThemePicker />
+          <div className="account">
+            <span title={session.user.email}>{session.user.email}</span>
+            {supabase && <button className="icon" title="Salir" aria-label="Salir" onClick={signOut}><Icon name="logout" /></button>}
+          </div>
+        </div>
+      </aside>
+      <div className="content">
+        <div className="topbar">
+          <div className="brand"><img src="/logo.png" alt="" /><span>Tabiya</span></div>
+          <span style={{ flex: 1 }} />
+          <OfflineStatus />
+        </div>
+        <div className="app">
+          {error && <p className="error">{error}</p>}
+          {!open && view === 'reps' && <Library onOpen={openRepertoire} />}
+          {!open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, undefined, epd)} />}
+          {!open && view === 'settings' && <Settings session={session} />}
+          {open && (
+            <OpenRepertoire
+              key={open.id + (open.startAt ?? '')}
+              open={open}
+              onBack={() => setOpen(null)}
+              onReload={() => openRepertoire(open.id)}
+            />
+          )}
+        </div>
+      </div>
+      <nav className="bottom-nav" aria-label="Principal">
+        {SECTIONS.map((s) => (
+          <button key={s.view} className={active === s.view ? 'active' : ''} aria-current={active === s.view ? 'page' : undefined} onClick={() => go(s.view)}>
+            <Icon name={s.icon} size={24} />{s.label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+type View = 'reps' | 'games' | 'settings';
+const SECTIONS: { view: View; label: string; icon: IconName }[] = [
+  { view: 'reps', label: 'Repertorios', icon: 'book' },
+  { view: 'games', label: 'Partidas', icon: 'clock' },
+  { view: 'settings', label: 'Ajustes', icon: 'gear' },
+];
+
+const THEMES: { value: ThemePref; label: string }[] = [
+  { value: 'light', label: 'Claro' },
+  { value: 'dark', label: 'Oscuro' },
+  { value: 'auto', label: 'Auto' },
+];
+
+/** Claro, oscuro o el del sistema. */
+function ThemePicker() {
+  const [pref, setPref] = useThemePref();
+  return (
+    <div className="theme">
+      <span className="theme-label" id="tema">Tema</span>
+      <div className="theme-pick" role="radiogroup" aria-labelledby="tema">
+        {THEMES.map((t) => (
+          <button key={t.value} role="radio" aria-checked={pref === t.value} onClick={() => setPref(t.value)}>{t.label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Settings({ session }: { session: Session }) {
+  return (
+    <div className="settings">
+      <h2>Ajustes</h2>
+      <section>
+        <ThemePicker />
+        <p className="muted" style={{ margin: 0 }}>En automático, sigue el tema del sistema de este dispositivo.</p>
+      </section>
+      <section>
+        <h3>Cuenta</h3>
+        <span>{session.user.email}</span>
+        {supabase && <button className="with-ico" style={{ justifySelf: 'start' }} onClick={signOut}><Icon name="logout" />Salir</button>}
+      </section>
     </div>
   );
 }
@@ -92,8 +172,8 @@ function OpenRepertoire({ open, onBack, onReload }: {
     return (
       <>
         <div className="rep-header">
-          <button onClick={onBack}>← Mis repertorios</button>
-          <button onClick={() => setStudying(false)} title={`Volver al árbol de ${open.name}`}>Ver el árbol</button>
+          <button className="with-ico" onClick={onBack}><Icon name="back" />Mis repertorios</button>
+          <button className="with-ico" onClick={() => setStudying(false)} title={`Volver al árbol de ${open.name}`}><Icon name="tree" />Ver el árbol</button>
           <h2>{studying.branch ? 'Entrenar rama' : 'Estudiar'}</h2>
           {studying.branch && <span className="muted">{lineText(buildTree(open.repertoire), studying.branch)}</span>}
         </div>
@@ -105,8 +185,8 @@ function OpenRepertoire({ open, onBack, onReload }: {
     return (
       <>
         <div className="rep-header">
-          <button onClick={onBack}>← Mis repertorios</button>
-          <button onClick={() => setStats(false)} title={`Volver al árbol de ${open.name}`}>Ver el árbol</button>
+          <button className="with-ico" onClick={onBack}><Icon name="back" />Mis repertorios</button>
+          <button className="with-ico" onClick={() => setStats(false)} title={`Volver al árbol de ${open.name}`}><Icon name="tree" />Ver el árbol</button>
           <h2>Estadísticas</h2>
         </div>
         <RepStats repertoireId={open.id} rep={open.repertoire} onOpenAt={(epd) => { setStartAt(epd); setStats(false); }} />
@@ -116,14 +196,14 @@ function OpenRepertoire({ open, onBack, onReload }: {
   return (
     <>
       <div className="rep-header">
-        <button onClick={onBack}>← Mis repertorios</button>
+        <button className="with-ico" onClick={onBack}><Icon name="back" />Mis repertorios</button>
         <h2>{open.name}</h2>
-        <button onClick={() => setStats(true)}>📊 Estadísticas</button>
-        <button className="primary" disabled={!cards} onClick={() => setStudying({})}>▶ Estudiar</button>
-        <button disabled={!online} title={online ? undefined : NEEDS_ONLINE} onClick={() => setModal('props')}>⚙ Propiedades</button>
-        <button disabled={!online} title={online ? undefined : NEEDS_ONLINE} onClick={() => setModal('add')}>Añadir PGN</button>
-        <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0}>⬇ Exportar PGN</button>
-        <button className="danger" disabled={!online} title={online ? undefined : NEEDS_ONLINE} onClick={() => setModal('delete')}>🗑 Borrar</button>
+        <button className="with-ico" onClick={() => setStats(true)}><Icon name="chart" />Estadísticas</button>
+        <button className="primary with-ico" disabled={!cards} onClick={() => setStudying({})}><Icon name="play" />Estudiar</button>
+        <button disabled={!online} title={online ? 'Propiedades' : NEEDS_ONLINE} onClick={() => setModal('props')} className="icon" aria-label="Propiedades"><Icon name="gear" /></button>
+        <button disabled={!online} title={online ? 'Añadir líneas desde PGN' : NEEDS_ONLINE} onClick={() => setModal('add')} className="icon" aria-label="Añadir líneas desde PGN"><Icon name="upload" /></button>
+        <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0} className="icon" title="Exportar a PGN" aria-label="Exportar a PGN"><Icon name="download" /></button>
+        <button className="danger icon" disabled={!online} title={online ? 'Borrar repertorio' : NEEDS_ONLINE} onClick={() => setModal('delete')} aria-label="Borrar repertorio"><Icon name="trash" /></button>
       </div>
       <Explorer key={startAt ?? ''} rep={open.repertoire} repertoireId={open.id} startAt={startAt} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { await addMoves(open.id, moves); await onReload(); }} />
       {modal === 'props' && (

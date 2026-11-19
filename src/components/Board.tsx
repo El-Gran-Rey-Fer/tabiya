@@ -8,6 +8,7 @@ import { chessgroundDests } from 'chessops/compat';
 import '@lichess-org/chessground/assets/chessground.base.css';
 import '@lichess-org/chessground/assets/chessground.brown.css';
 import '@lichess-org/chessground/assets/chessground.cburnett.css';
+import '../board.css';
 
 interface Props {
   fen: string;
@@ -32,7 +33,18 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
   useEffect(() => {
     const node = el.current;
     if (!node) return;
-    api.current = Chessground(node, {});
+    // Flechas en los colores de la marca: "green" (la jugada que toca) en azul y
+    // "blue" (el desvío hacia lo que toca repasar) en marrón.
+    api.current = Chessground(node, {
+      drawable: {
+        brushes: {
+          green: { key: 'g', color: '#3f7f89', opacity: 0.9, lineWidth: 10 },
+          blue: { key: 'b', color: '#6d4741', opacity: 0.85, lineWidth: 10 },
+          red: { key: 'r', color: '#9c3b32', opacity: 0.9, lineWidth: 10 },
+          yellow: { key: 'y', color: '#c9a227', opacity: 0.9, lineWidth: 10 },
+        },
+      },
+    });
     // El tablero guarda dónde está en la pantalla. Si algo de encima cambia de
     // altura y lo empuja, esa medida queda vieja y un toque en e2 cae en e1.
     // Se vuelve a medir justo al tocar, y se redibuja si cambia de tamaño.

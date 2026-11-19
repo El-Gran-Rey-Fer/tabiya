@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { Icon } from './Icon';
 
 interface Props {
   title: string;
@@ -19,7 +20,7 @@ export function Modal({ title, onClose, children, footer }: Props) {
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
-          <button className="modal-close" aria-label="Cerrar" onClick={onClose}>✕</button>
+          <button className="modal-close" aria-label="Cerrar" onClick={onClose}><Icon name="close" /></button>
           <h2>{title}</h2>
         </div>
         <div className="modal-body">{children}</div>
