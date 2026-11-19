@@ -7,6 +7,8 @@ import { loadCards, saveReview } from '../lib/store';
 import { buildPlan, canonical, continueLine, counts, nextTarget, reviewAhead, type Plan } from '../lib/study';
 import { buildTree, pathTo } from '../lib/tree';
 import { useStudySettings } from '../lib/useStudySettings';
+import { moveNumber } from '../lib/tree';
+import { Icon } from './Icon';
 
 type Phase = 'loading' | 'auto' | 'answer' | 'fix' | 'end' | 'done';
 
@@ -25,8 +27,12 @@ function arrowOf(m: RepMove) {
  * jugada. Acierto o fallo se puntúa solo; la línea sigue mientras haya algo
  * pendiente debajo. El árbol no se ve.
  */
-export function Study({ repertoireId, rep, onExit, branch, only, onFinished }: {
+export function Study({ repertoireId, rep, onExit, branch, only, onFinished, title, subtitle, onShowTree }: {
   repertoireId: string; rep: Repertoire; onExit: () => void;
+  /** Encabezado de la sesión ("Estudiar", "Practicar todo"…) y debajo, el repertorio o la rama */
+  title: string; subtitle?: string;
+  /** Botón "Ver árbol" (no está practicando varios repertorios) */
+  onShowTree?: () => void;
   /** Entrenar solo esta rama (id del nodo donde empieza) */
   branch?: string;
   /** Solo lo que toca hoy, o solo lo nuevo (para practicar varios repertorios seguidos). Sin esto: todo, y si no queda nada se adelanta. */
@@ -54,6 +60,8 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished }: {
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0); // recoloca el tablero tras una jugada no válida
   const [clock, setClock] = useState(() => Date.now()); // hora con la que se calculan los contadores
+  const [session, setSession] = useState({ ok: 0, fail: 0 }); // aciertos y fallos de esta sesión
+  const [showSettings, setShowSettings] = useState(false);
 
   const [ahead, setAhead] = useState<Date | null>(null); // repaso adelantado: cuándo tocaba
   const [atTarget, setAtTarget] = useState(false);
@@ -143,6 +151,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished }: {
     const next = new Map(cardsRef.current).set(here.epd, row);
     cardsRef.current = next;
     setCards(next);
+    if (source === 'review') setSession((t) => (correct ? { ...t, ok: t.ok + 1 } : { ...t, fail: t.fail + 1 }));
     saveReview(repertoireId, row, { correct, source, responseMs: performance.now() - startedAt.current, log: source === 'review' })
       .catch((e) => setError(`No se pudo guardar el repaso: ${e instanceof Error ? e.message : e}`));
   }
@@ -164,7 +173,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished }: {
         return setTick((t) => t + 1);
       }
       record(true, 'learn');
-      setFeedback({ ok: true, text: '✓ Correcto' });
+      setFeedback({ ok: true, text: `Correcto: ${hit.move!.san}` });
       return goOn(hit.id);
     }
     if (phase === 'answer') {
@@ -186,10 +195,10 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished }: {
           timers.current.push(window.setTimeout(() => setDetourNote(null), 4200));
           return;
         }
-        setFeedback({ ok: true, text: '✓ Correcto' });
+        setFeedback({ ok: true, text: `Correcto: ${hit.move!.san}` });
         return goOn(hit.id);
       }
-      setFeedback({ ok: false, text: `✗ Era ${ours.map((c) => c.move!.san).join(' o ')}. Juégala para seguir.` });
+      setFeedback({ ok: false, text: `Era ${ours.map((c) => c.move!.san).join(' o ')}. Juégala para seguir.` });
       setPhase('fix');
       return setTick((t) => t + 1);
     }
@@ -208,41 +217,113 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished }: {
   );
   const lastMove = node.move ? ([node.move.uci.slice(0, 2), node.move.uci.slice(2, 4)] as [string, string]) : undefined;
 
+  // Atajos: Espacio o Intro, siguiente línea; A, ver el árbol.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      if ((e.key === ' ' || e.key === 'Enter') && phase === 'end') { e.preventDefault(); startNext(); }
+      if ((e.key === 'a' || e.key === 'A') && onShowTree && !e.metaKey && !e.ctrlKey) { clearTimers(); onShowTree(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, startNext, onShowTree]);
+
+  // En el móvil, el estudio ocupa la pantalla: sin cabecera ni barra de abajo.
+  useEffect(() => {
+    document.body.classList.add('focus');
+    return () => document.body.classList.remove('focus');
+  }, []);
+
+  const exit = () => { clearTimers(); onExit(); };
+  const rivalMove = node.move && !node.move.ours ? node.move : undefined;
+  const rivalLabel = rivalMove && (() => {
+    const m = moveNumber(node.ply, tree.blackStarts);
+    return `${m.number}${m.white ? '.' : '...'}${rivalMove.san}`;
+  })();
+  const done = session.ok + session.fail;
+  const left = c?.due ?? 0;
+  const pct = done + left > 0 ? (100 * done) / (done + left) : 0;
+  const colorName = rep.color === 'white' ? 'blancas' : 'negras';
+
+  let prompt = '', hint: string | null = null;
+  if (phase === 'loading') prompt = 'Cargando…';
+  else if (phase === 'auto') { prompt = 'Mira la línea'; hint = 'Se juega sola hasta la posición que toca.'; }
+  else if (phase === 'answer' && preview) { prompt = 'Posición nueva'; hint = 'Juega la jugada de la flecha.'; }
+  else if (phase === 'answer') { prompt = '¿Qué juegas aquí?'; hint = rivalLabel ? `El rival acaba de jugar ${rivalLabel}.` : null; }
+  else if (phase === 'fix') { prompt = 'Juega la buena para seguir'; hint = 'La tienes marcada con la flecha.'; }
+  else if (phase === 'end') { prompt = 'Línea terminada'; hint = 'Pasa a la siguiente cuando quieras.'; }
+  else if (phase === 'done') { prompt = 'Nada que estudiar aquí'; hint = `${branch ? 'Esta rama' : 'Este repertorio'} no tiene posiciones tuyas hasta esta profundidad.`; }
+  const aheadNote = phase === 'answer' && !preview && ahead && atTarget ? `Repaso adelantado: tocaba el ${ahead.toLocaleDateString('es-ES')}.` : null;
+
   return (
     <div className="study">
-      <div className="study-bar">
-        {c && (
-          <span className="muted">
-            Por repasar: <strong>{c.due}</strong> · Aprendidas: {c.learned} · Aprendiendo: {c.learning} · Sin ver: {c.unseen}
-          </span>
-        )}
-        <label className="muted" title={branch ? 'En una rama, cuenta desde su primera jugada' : undefined}>{branch ? 'Jugadas desde el inicio de la rama' : 'Profundidad máx.'}{' '}
-          <input type="number" min={1} max={60} value={settings.maxDepth}
-            onChange={(e) => setSettings({ maxDepth: Math.max(1, Number(e.target.value) || 1) })} />
-        </label>
-        <label className="muted"><input type="checkbox" checked={settings.pauseAtEnd} onChange={(e) => setSettings({ pauseAtEnd: e.target.checked })} /> Pausa al final de línea</label>
-      </div>
-      <div className="board-wrap">
-        {detourNote && (
-          <div className="detour" role="status">
-            <strong>✓ {detourNote.played} también es tuya.</strong> Pero lo que toca repasar va por <strong>{detourNote.via}</strong>: seguimos por ahí.
+      <header className="study-top">
+        <button className="icon" aria-label="Terminar" title="Terminar" onClick={exit}><Icon name="close" /></button>
+        <div className="study-progress">
+          <div className="study-progress-row">
+            <span>{title}</span>
+            {c && <span className="muted">{done > 0 ? `${done} ${done === 1 ? 'hecha' : 'hechas'} · ` : ''}{left} por repasar</span>}
           </div>
-        )}
-        <Board reset={tick} fen={rep.positions.get(node.epd)!} orientation={rep.color} lastMove={lastMove}
-          interactive={phase === 'answer' || phase === 'fix'} arrows={arrows} onMove={onMove} />
-        <div className="study-status">
-          {phase === 'loading' && !error && <span className="muted">Cargando…</span>}
-          {phase === 'answer' && preview && <span>{feedback && !feedback.ok ? <span className="error">{feedback.text}</span> : 'Posición nueva: juega la jugada de la flecha.'}</span>}
-          {phase === 'answer' && feedback?.ok && <span className="ok">{feedback.text}</span>}
-          {phase === 'answer' && !preview && <span>Tu jugada.{ahead && atTarget && <span className="muted"> Repaso adelantado: tocaba el {ahead.toLocaleDateString('es-ES')}.</span>}</span>}
-          {feedback && phase !== 'answer' && <span className={feedback.ok ? 'ok' : 'error'}>{feedback.text}</span>}
-          {phase === 'end' && <><span>Línea terminada.</span> <button className="primary" autoFocus onClick={startNext}>Siguiente</button></>}
-          {phase === 'done' && <span>{branch ? 'Esta rama' : 'Este repertorio'} no tiene posiciones tuyas hasta esta profundidad.</span>}
-          {error && <span className="error">{error}</span>}
+          <div className="study-track" aria-hidden="true"><div style={{ width: `${pct}%` }} /></div>
         </div>
-        <GamePanel tree={tree} current={nodeId} base={here} notice={null} onSelect={() => {}} readOnly
-          line={lineIds.map((id) => tree.byId.get(id)!)} />
-        <button className="study-exit" onClick={() => { clearTimers(); onExit(); }}>Salir al repertorio</button>
+        <button className="icon" aria-label="Ajustes del estudio" aria-expanded={showSettings} title="Ajustes del estudio" onClick={() => setShowSettings((v) => !v)}><Icon name="gear" /></button>
+      </header>
+
+      {showSettings && (
+        <div className="study-settings">
+          <label title={branch ? 'En una rama, cuenta desde su primera jugada' : undefined}>{branch ? 'Jugadas desde el inicio de la rama' : 'Profundidad máxima'}{' '}
+            <input type="number" min={1} max={60} value={settings.maxDepth}
+              onChange={(e) => setSettings({ maxDepth: Math.max(1, Number(e.target.value) || 1) })} />
+          </label>
+          <label><input type="checkbox" checked={settings.pauseAtEnd} onChange={(e) => setSettings({ pauseAtEnd: e.target.checked })} /> Pausa al final de cada línea</label>
+          {c && <span className="muted">Aprendidas: {c.learned} · Aprendiendo: {c.learning} · Sin ver: {c.unseen}</span>}
+        </div>
+      )}
+
+      <div className="study-body">
+        <div className="board-wrap">
+          {detourNote && (
+            <div className="detour" role="status">
+              <strong>{detourNote.played} también es tuya.</strong> Pero lo que toca repasar va por <strong>{detourNote.via}</strong>: seguimos por ahí.
+            </div>
+          )}
+          <Board reset={tick} fen={rep.positions.get(node.epd)!} orientation={rep.color} lastMove={lastMove}
+            interactive={phase === 'answer' || phase === 'fix'} arrows={arrows} onMove={onMove} />
+        </div>
+
+        <div className="study-ask" aria-live="polite">
+          <span className="study-chip">{subtitle ? `${subtitle} · ` : ''}juegas con {colorName}</span>
+          <h2>{prompt}</h2>
+          {hint && <p className="muted">{hint}</p>}
+          {aheadNote && <p className="muted">{aheadNote}</p>}
+        </div>
+
+        <section className="study-panel">
+
+          {feedback && (
+            <div className={`study-feedback ${feedback.ok ? 'ok' : 'bad'}`} role="status">
+              <Icon name={feedback.ok ? 'check' : 'alert'} size={24} />
+              <strong>{feedback.text}</strong>
+            </div>
+          )}
+          {error && <p className="error">{error}</p>}
+
+          <div className="study-actions">
+            {phase === 'end' && <button className="primary" autoFocus onClick={startNext}>Siguiente línea</button>}
+            {onShowTree && <button className="with-ico" onClick={() => { clearTimers(); onShowTree(); }}><Icon name="tree" />Ver árbol</button>}
+          </div>
+
+          <GamePanel tree={tree} current={nodeId} base={here} notice={null} onSelect={() => {}} readOnly
+            line={lineIds.map((id) => tree.byId.get(id)!)} />
+
+          <dl className="study-stats">
+            <div><dt>Aciertos</dt><dd className="ok">{session.ok}</dd></div>
+            <div><dt>Fallos</dt><dd className="bad">{session.fail}</dd></div>
+            <div><dt>Por repasar</dt><dd>{left}</dd></div>
+          </dl>
+          <p className="study-keys muted">Atajos: <kbd>Espacio</kbd> siguiente línea{onShowTree && <> · <kbd>A</kbd> ver árbol</>}</p>
+        </section>
       </div>
     </div>
   );

@@ -184,15 +184,10 @@ function OpenRepertoire({ open, onBack, onReload }: {
 
   if (studying)
     return (
-      <>
-        <div className="rep-header">
-          <button className="with-ico" onClick={onBack}><Icon name="back" />Mis repertorios</button>
-          <button className="with-ico" onClick={() => setStudying(false)} title={`Volver al árbol de ${open.name}`}><Icon name="tree" />Ver el árbol</button>
-          <h2>{studying.branch ? 'Entrenar rama' : 'Estudiar'}</h2>
-          {studying.branch && <span className="muted">{lineText(buildTree(open.repertoire), studying.branch)}</span>}
-        </div>
-        <Study key={studying.branch ?? ''} repertoireId={open.id} rep={open.repertoire} branch={studying.branch} onExit={() => setStudying(false)} />
-      </>
+      <Study key={studying.branch ?? ''} repertoireId={open.id} rep={open.repertoire} branch={studying.branch}
+        title={studying.branch ? 'Entrenar rama' : 'Estudiar'}
+        subtitle={studying.branch ? `${open.name}: ${lineText(buildTree(open.repertoire), studying.branch)}` : open.name}
+        onExit={() => setStudying(false)} onShowTree={() => setStudying(false)} />
     );
 
   if (stats)

@@ -44,15 +44,11 @@ export function Practice({ mode, queue, onExit, onLearnNew }: {
 
   return (
     <>
-      <div className="rep-header">
-        <button className="with-ico" onClick={onExit}><Icon name="back" />Hoy</button>
-        <h2>{title}</h2>
-        <span className="muted">{item.name}{queue.length > 1 && ` · repertorio ${i + 1} de ${queue.length}`}</span>
-      </div>
       {error && <p className="error">{error}</p>}
       {!rep && !error && <p className="muted">Cargando…</p>}
       {rep && rep.id === item.id && (
         <Study key={item.id} repertoireId={item.id} rep={rep.repertoire} only={mode}
+          title={queue.length > 1 ? `${title} · ${i + 1} de ${queue.length}` : title} subtitle={item.name}
           onFinished={() => setI((n) => n + 1)} onExit={onExit} />
       )}
     </>
