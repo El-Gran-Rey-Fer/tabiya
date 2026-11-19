@@ -40,10 +40,10 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #1c1412;
-  --surface: #2a1f1c;
-  --surface-2: #3a2b27;
-  --line: #3a2b27;
-  --line-strong: #4a3631;
+  --surface: #3a2b24;
+  --surface-2: #4a3830;
+  --line: #5c453d;
+  --line-strong: #6e554b;
   --ink: #f3ecd4;
   --title: #e9dcb9;
   --muted: #b09c8c;
