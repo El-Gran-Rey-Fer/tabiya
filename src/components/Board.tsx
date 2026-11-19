@@ -38,8 +38,8 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
     api.current = Chessground(node, {
       drawable: {
         brushes: {
-          green: { key: 'g', color: '#3f7f89', opacity: 0.9, lineWidth: 10 },
-          blue: { key: 'b', color: '#6d4741', opacity: 0.85, lineWidth: 10 },
+          green: { key: 'g', color: '#1d6f7c', opacity: 1, lineWidth: 11 },
+          blue: { key: 'b', color: '#5a3530', opacity: 1, lineWidth: 11 },
           red: { key: 'r', color: '#9c3b32', opacity: 0.9, lineWidth: 10 },
           yellow: { key: 'y', color: '#c9a227', opacity: 0.9, lineWidth: 10 },
         },

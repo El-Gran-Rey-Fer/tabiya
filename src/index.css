@@ -171,12 +171,23 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px)
 .badge.black { background: var(--badge-black-bg); color: var(--badge-black-ink); border: 1px solid var(--badge-black-line); }
 .rep-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 18px; }
 .rep-header h2 { font-size: 1.5rem; margin-right: auto; }
+/* Mis repertorios: blancas y negras en columnas, filas compactas */
+.rep-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 12px 24px; align-items: start; }
+.rep-col h3 { margin: 0 0 8px; font-size: 1rem; color: var(--title); }
+.rep-col .rep-list { gap: 8px; }
+.rep-row { display: flex; align-items: stretch; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
+.rep-row .rep-item { border: none; border-radius: 0; background: transparent; padding: 10px 12px; }
+.rep-row .rep-item:hover { background: var(--surface-2); }
+.rep-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rep-actions { display: flex; align-items: center; gap: 2px; padding: 0 6px; }
+.rep-actions button.icon { width: 36px; min-height: 36px; border: none; background: transparent; border-radius: 10px; }
+.rep-actions button.icon:hover:not(:disabled) { background: var(--surface-2); }
+.rep-actions button.icon.danger { color: var(--bad); }
 @media (max-width: 899px) {
   .rep-header h2 { flex-basis: 100%; order: -1; }
-  .rep-row { flex-wrap: wrap; gap: 6px; }
-  .rep-item { flex-basis: 100%; }
-  .rep-item > .muted { display: none; }
-  .rep-row > button.icon { flex: 1; min-height: 40px; }
+  .rep-row { flex-direction: column; }
+  .rep-actions { border-top: 1px solid var(--line); justify-content: space-around; padding: 2px 6px; }
+  .rep-actions button.icon { flex: 1; min-height: 40px; }
   .library-head h2 { font-size: 1.3rem; }
 }
 .rep-header form { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -209,8 +220,6 @@ button .ico + span, button span + .ico { margin-left: 0; }
 .tree-move:hover { background: var(--surface-2); }
 .tree-move.current { background: var(--accent); color: var(--on-accent); }
 .tree-transpose { background: none; border: none; padding: 0 4px; color: var(--link); cursor: pointer; }
-.check-game { margin-top: 16px; }
-.check-game summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 .board-wrap .nav { margin-top: 10px; align-items: center; }
 
 /* Ventanas emergentes */
@@ -230,6 +239,8 @@ button.primary:disabled { opacity: 0.5; }
 .pgn-picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .library-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 14px; }
 .library-head h2 { margin: 0; font-size: 1.5rem; }
+.library-head .short { display: none; }
+@media (max-width: 899px) { .library-head .long { display: none; } .library-head .short { display: inline; } }
 
 /* Panel de partida */
 .game-panel { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); display: grid; gap: 8px; }
