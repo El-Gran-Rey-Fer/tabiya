@@ -123,6 +123,7 @@ export async function importGames(parsed: ParsedGame[], identities: string[], re
   }
 
   const cardsByRep = new Map<string, Map<string, CardRow>>();
+  const latestMine = new Map<string, { repId: string; epd: string; at: Date; gameId: string }>();
   for (let i = 0; i < mine.length; i += 200) {
     const chunk = mine.slice(i, i + 200);
     const rows = chunk.map(({ g, color, account, sourceId }) => ({
@@ -150,25 +151,32 @@ export async function importGames(parsed: ParsedGame[], identities: string[], re
       devRows.push(devRow(id, best.item.id, best.dev));
       const at = gameTime(m.g);
       if (opts.toReview && best.dev.kind === 'mine' && at) {
-        if (!cardsByRep.has(best.item.id)) cardsByRep.set(best.item.id, await loadCards(best.item.id));
-        const cards = cardsByRep.get(best.item.id)!;
-        const prev = cards.get(best.dev.epd);
-        const last = prev?.fsrs?.last_review ? new Date(prev.fsrs.last_review) : undefined;
-        if (!last || last < at) {
-          const row = grade(prev, best.dev.epd, false, at);
-          // Que vuelva ya al repaso, aunque la partida sea antigua.
-          const due = new Date(Math.min(new Date(row.due!).getTime(), Date.now()));
-          const card = { ...row, due: due.toISOString(), fsrs: row.fsrs ? { ...row.fsrs, due } : null };
-          cards.set(best.dev.epd, card);
-          await saveReview(best.item.id, card, { correct: false, source: 'game', responseMs: 0, at, id: await stableUuid(`${id}:${best.item.id}`) });
-          result.toReview++;
-        }
+        // Por posición, solo la desviación más reciente (se aplica al final).
+        const k = `${best.item.id} ${best.dev.epd}`;
+        const prev = latestMine.get(k);
+        if (!prev || prev.at < at) latestMine.set(k, { repId: best.item.id, epd: best.dev.epd, at, gameId: id });
       }
     }
     if (devRows.length) {
       const { error: e } = await db().from('game_deviations').upsert(devRows, { onConflict: 'game_id,repertoire_id' });
       if (e) throw e;
     }
+  }
+  // Que tus desviaciones vuelvan al repaso: una vez por posición, con la partida
+  // más reciente, y solo si es posterior a tu último repaso de esa posición.
+  for (const d of latestMine.values()) {
+    if (!cardsByRep.has(d.repId)) cardsByRep.set(d.repId, await loadCards(d.repId));
+    const cards = cardsByRep.get(d.repId)!;
+    const prev = cards.get(d.epd);
+    const last = prev?.fsrs?.last_review ? new Date(prev.fsrs.last_review) : undefined;
+    if (last && last >= d.at) continue;
+    const row = grade(prev, d.epd, false, d.at);
+    // Que vuelva ya al repaso, aunque la partida sea antigua.
+    const due = new Date(Math.min(new Date(row.due!).getTime(), Date.now()));
+    const card = { ...row, due: due.toISOString(), fsrs: row.fsrs ? { ...row.fsrs, due } : null };
+    cards.set(d.epd, card);
+    await saveReview(d.repId, card, { correct: false, source: 'game', responseMs: 0, at: d.at, id: await stableUuid(`${d.gameId}:${d.repId}`) });
+    result.toReview++;
   }
   return result;
 }
