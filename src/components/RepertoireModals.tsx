@@ -281,7 +281,7 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
         e.target.value = '';
       }} />
       <button className="primary" disabled={!!busy} onClick={() => input.current?.click()}>
-        ⬆ {empty ? 'Importar desde PGN (uno o varios)' : 'Añadir más archivos'}
+        ⬆ {empty ? 'Importar desde PGN' : 'Añadir más archivos'}
       </button>
       <div className="study-link">
         <input placeholder="o enlace de estudio de Lichess" value={url} disabled={!!busy || fetching}
