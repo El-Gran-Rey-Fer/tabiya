@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NEEDS_ONLINE, useOnline } from '../lib/useOnline';
-import { DeleteModal, PropertiesModal, NewRepertoireModal } from './RepertoireModals';
+import { AddRepertoiresModal, DeleteModal, PropertiesModal } from './RepertoireModals';
 import type { Color } from '../lib/repertoire';
 import { downloadPgn } from '../lib/pgnExport';
 import { type Progress, deleteRepertoire, listRepertoires, loadProgress, loadRepertoire, type RepertoireSummary } from '../lib/store';
@@ -57,10 +57,9 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
       )}
       {error && <p className="error">{error}</p>}
       {adding && (
-        <NewRepertoireModal
+        <AddRepertoiresModal existingNames={items?.map((r) => r.name) ?? []}
           onClose={() => setAdding(false)}
-          onCreated={(id) => { setAdding(false); onOpen(id); }}
-        />
+          onCreated={(ids) => { setAdding(false); if (ids.length === 1) onOpen(ids[0]); else refresh(); }} />
       )}
       {editing && (
         <PropertiesModal id={editing.id} name={editing.name} color={editing.color}

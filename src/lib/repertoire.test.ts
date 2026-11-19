@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardPositions, findDeviation, importPgn, boardMove } from './repertoire';
+import { cardPositions, chaptersColor, findDeviation, importPgn, boardMove, lichessStudyId, pgnChapters } from './repertoire';
 
 // Repertorio de negras contra 1.e4 con una variante y una transposición:
 // 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5  y  1.Nf3 Nc6 2.e4 e5 (misma posición tras 2...e5)
@@ -97,5 +97,34 @@ describe('boardMove', () => {
   it('corona a dama', () => {
     const r = boardMove('8/P6k/8/8/8/8/8/K7 w - - 0 1', 'a7', 'a8', 'white')!;
     expect(r.move.san).toBe('a8=Q');
+  });
+});
+
+describe('estudios de Lichess', () => {
+  const study = [
+    '[Event "Mi Najdorf: Inglés 6.Be3"]\n[StudyName "Mi Najdorf"]\n[ChapterName "Inglés 6.Be3"]\n[Orientation "black"]\n\n1. e4 c5 2. Nf3 d6 *\n',
+    '[Event "Mi Najdorf: 6.Bg5"]\n[Orientation "black"]\n\n1. e4 c5 2. Nf3 d6 3. d4 *\n',
+  ].join('\n');
+
+  it('parte el PGN en capítulos con nombre y orientación', () => {
+    const { study: name, chapters } = pgnChapters(study);
+    expect(name).toBe('Mi Najdorf');
+    expect(chapters.map((c) => c.name)).toEqual(['Inglés 6.Be3', '6.Bg5']);
+    expect(chaptersColor(chapters)).toBe('black');
+    const rep = importPgn(chapters[1].text, 'black').repertoire!;
+    expect(rep.moves.size).toBe(5);
+  });
+
+  it('sin cabeceras numera los capítulos y no inventa color', () => {
+    const { study: name, chapters } = pgnChapters('1. e4 e5 *\n\n1. d4 d5 *\n');
+    expect(name).toBeUndefined();
+    expect(chapters.map((c) => c.name)).toEqual(['Capítulo 1', 'Capítulo 2']);
+    expect(chaptersColor(chapters)).toBeUndefined();
+  });
+
+  it('reconoce enlaces de estudio y de capítulo', () => {
+    expect(lichessStudyId('https://lichess.org/study/AbCd1234')).toEqual({ study: 'AbCd1234', chapter: undefined });
+    expect(lichessStudyId('lichess.org/study/AbCd1234/XyZ98765#3')).toEqual({ study: 'AbCd1234', chapter: 'XyZ98765' });
+    expect(lichessStudyId('https://lichess.org/AbCd1234')).toBeUndefined();
   });
 });
