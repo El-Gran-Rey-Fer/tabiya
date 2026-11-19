@@ -146,3 +146,29 @@ p.pos-stats { display: block; }
 .offline-status { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; background: #374151; color: #e5e7eb; white-space: nowrap; }
 .offline-status.off { background: #7c2d12; color: #ffedd5; }
 .pos-stats-title dd { font-size: 1rem; }
+
+/* Pestañas */
+.tabs { display: flex; gap: 4px; }
+.tabs button { background: none; border-color: transparent; color: #9ca3af; }
+.tabs button.active { color: #f9fafb; border-bottom: 2px solid #e5c07b; border-radius: 0; }
+
+/* Partidas */
+.games h3 { margin: 18px 0 6px; font-size: 1rem; }
+.chips { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; gap: 8px; align-items: center; padding: 6px 10px; border: 1px solid #374151; border-radius: 999px; background: #1f2937; }
+.add-account { display: flex; flex-wrap: wrap; gap: 6px; }
+.games-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 16px 0 8px; }
+label.button { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 6px; border: 1px solid #374151; cursor: pointer; }
+label.button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+label.button.disabled { opacity: .5; cursor: not-allowed; }
+.games-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 14px 0 8px; }
+.games-summary { margin: 6px 0 10px; }
+.games-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.game-row { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 6px 10px; border-radius: 6px; background: #1f2937; font-size: 0.9rem; }
+.game-opp { font-weight: 600; min-width: 9em; }
+.game-dev { flex: 1 1 260px; }
+.game-dev.mine { color: #fca5a5; }
+.game-dev.gap { color: #fcd34d; }
+.game-dev.inside, .game-dev.end { color: #86efac; }
+.pick-names { list-style: none; padding: 0; display: grid; gap: 4px; }
+.ok { color: #4ade80; }

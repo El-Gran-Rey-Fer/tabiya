@@ -211,14 +211,18 @@ async function fetchCards(repertoireId: string): Promise<Map<string, CardRow>> {
  * las tarjetas) y después se sube; sin conexión, se sube cuando vuelva.
  */
 export async function saveReview(repertoireId: string, card: CardRow, review: {
-  correct: boolean; source: 'learn' | 'review'; responseMs: number;
+  correct: boolean; source: 'learn' | 'review' | 'game'; responseMs: number;
   /** false = solo se programó (vista con la flecha), sin entrada en el historial */
   log?: boolean;
+  /** Cuándo fue (una partida: su fecha); por defecto, ahora */
+  at?: Date;
+  /** Id fijo del repaso (p. ej. derivado de la partida), para no repetirlo al reimportar */
+  id?: string;
 }) {
   await enqueue({
-    repertoireId, card, reviewedAt: new Date().toISOString(),
+    repertoireId, card, reviewedAt: (review.at ?? new Date()).toISOString(),
     log: review.log === false ? null : {
-      id: crypto.randomUUID(), grade: review.correct ? 'good' : 'again',
+      id: review.id ?? crypto.randomUUID(), grade: review.correct ? 'good' : 'again',
       source: review.source, responseMs: Math.round(review.responseMs),
     },
   });
