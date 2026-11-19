@@ -1,8 +1,10 @@
 # Aplica en Supabase las migraciones de supabase/migrations.
-# Se ejecuta al subir cambios en esa carpeta (en cualquier rama, para que
-# las versiones de prueba tengan la base de datos al día) y a mano desde
-# la pestaña Actions. Las migraciones deben ser aditivas: la base de datos
-# es la misma para las versiones de prueba y la app publicada.
+# - En cualquier rama que no sea main: en staging (la base de datos de las
+#   vistas previas), para probar la migración antes de que toque datos reales.
+# - Al llegar a main: en producción.
+# - A mano desde la pestaña Actions, eligiendo dónde.
+# Siguen siendo aditivas: la app publicada convive un rato con la migración
+# nueva mientras Vercel publica la versión que la usa.
 name: Migraciones de Supabase
 
 on:
@@ -10,6 +12,12 @@ on:
     paths:
       - 'supabase/migrations/**'
   workflow_dispatch:
+    inputs:
+      destino:
+        description: 'Dónde aplicarlas'
+        type: choice
+        options: [staging, produccion]
+        default: staging
 
 # Nunca dos migraciones a la vez.
 concurrency:
@@ -23,10 +31,27 @@ jobs:
   migrar:
     runs-on: ubuntu-latest
     env:
+      PROD: ${{ (github.event_name == 'workflow_dispatch' && inputs.destino == 'produccion') || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_PROJECT_REF: bkmlixsqltzpbtghsvmo
     steps:
+      - name: Elegir proyecto
+        env:
+          PROD_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          STAGING_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+          STAGING_REF: ${{ vars.STAGING_PROJECT_REF }}
+        run: |
+          if [ "$PROD" = "true" ]; then
+            echo "Destino: producción"
+            echo "SUPABASE_PROJECT_REF=bkmlixsqltzpbtghsvmo" >> "$GITHUB_ENV"
+            echo "SUPABASE_DB_PASSWORD=$PROD_PASSWORD" >> "$GITHUB_ENV"
+          else
+            if [ -z "$STAGING_REF" ] || [ -z "$STAGING_PASSWORD" ]; then
+              echo "::error::Falta configurar staging (variable STAGING_PROJECT_REF y secreto STAGING_DB_PASSWORD)"; exit 1
+            fi
+            echo "Destino: staging"
+            echo "SUPABASE_PROJECT_REF=$STAGING_REF" >> "$GITHUB_ENV"
+            echo "SUPABASE_DB_PASSWORD=$STAGING_PASSWORD" >> "$GITHUB_ENV"
+          fi
       - uses: actions/checkout@v4
 
       - uses: supabase/setup-cli@v1
@@ -40,6 +65,7 @@ jobs:
       # Action: se marcan como aplicadas para que no se repitan. Repetirlo no
       # cambia nada. La CLI lee la contraseña de SUPABASE_DB_PASSWORD.
       - name: Registrar las migraciones aplicadas a mano
+        if: env.PROD == 'true'
         run: supabase migration repair --status applied 20261117000000 20261118000000 --remote --yes
 
       - name: Ver qué falta por aplicar
