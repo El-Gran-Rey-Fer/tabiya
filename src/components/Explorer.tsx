@@ -25,7 +25,7 @@ const parentId = (id: string) => id.split(' ').slice(0, -1).join(' ');
  * Con onSave se puede activar el modo introducir: las jugadas que no están en el
  * libro se añaden como provisionales hasta que se guardan o se descartan.
  */
-export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = true }: {
+export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = true, startAt }: {
   rep: Repertoire; onSave?: (moves: RepMove[]) => Promise<void>;
   /** Con repertorio guardado: se cargan tus datos de repaso de cada posición */
   repertoireId?: string;
@@ -33,6 +33,8 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
   onTrainBranch?: (id: string) => void;
   /** false = sin conexión: no se pueden introducir jugadas */
   canEdit?: boolean;
+  /** Empezar en esta posición (EPD), si está en el árbol */
+  startAt?: string;
 }) {
   const [cards, setCards] = useState<Map<string, CardRow> | null>(null);
   useEffect(() => {
@@ -46,7 +48,11 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
   const shown = useMemo(() => withMoves(rep, pending), [rep, pending]);
   const pendingKeys = useMemo(() => new Set(pending.map((p) => moveKey(p.move))), [pending]);
   const tree = useMemo(() => buildTree(shown), [shown]);
-  const [current, setCurrent] = useState('');
+  const [current, setCurrent] = useState(() => {
+    if (!startAt) return '';
+    for (const n of tree.byId.values()) if (n.epd === startAt && n.transposedTo === undefined) return n.id;
+    return '';
+  });
   const [notice, setNotice] = useState<string | null>(null);
   const [tick, setTick] = useState(0); // recoloca el tablero tras una jugada fuera de libro
   const [gamePgn, setGamePgn] = useState('');

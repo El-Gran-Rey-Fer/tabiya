@@ -7,6 +7,7 @@ import { Explorer } from './components/Explorer';
 import { Study } from './components/Study';
 import { buildTree, lineText } from './lib/tree';
 import { Library } from './components/Library';
+import { Games } from './components/Games';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
@@ -17,6 +18,8 @@ interface Open {
   id: string;
   /** true = abrir directamente en modo estudio */
   study?: boolean;
+  /** Abrir el árbol en esta posición (EPD), p. ej. donde se salió una partida */
+  startAt?: string;
   name: string;
   repertoire: Repertoire;
 }
@@ -26,12 +29,13 @@ export default function App() {
   const [open, setOpen] = useState<Open | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [local, setLocal] = useState(false);
+  const [view, setView] = useState<'reps' | 'games'>('reps');
 
-  async function openRepertoire(id: string, study = false) {
+  async function openRepertoire(id: string, study = false, startAt?: string) {
     setError(null);
     try {
       const { name, repertoire } = await loadRepertoire(id);
-      setOpen({ id, name, repertoire, study });
+      setOpen({ id, name, repertoire, study, startAt });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -42,6 +46,12 @@ export default function App() {
       {session === null && supabase && !local ? null : (
         <header>
           <h1>Tabiya</h1>
+          {session && (
+            <nav className="tabs">
+              <button className={view === 'reps' && !open ? 'active' : ''} onClick={() => { setOpen(null); setView('reps'); }}>Repertorios</button>
+              <button className={view === 'games' && !open ? 'active' : ''} onClick={() => { setOpen(null); setView('games'); }}>Partidas</button>
+            </nav>
+          )}
           <OfflineStatus />
           {session && <SessionBadge session={session} />}
           {session === null && supabase && <button onClick={() => setLocal(false)}>Entrar</button>}
@@ -50,10 +60,11 @@ export default function App() {
       )}
       {error && <p className="error">{error}</p>}
 
-      {session && !open && <Library onOpen={openRepertoire} />}
+      {session && !open && view === 'reps' && <Library onOpen={openRepertoire} />}
+      {session && !open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, false, epd)} />}
       {session && open && (
         <OpenRepertoire
-          key={open.id}
+          key={open.id + (open.startAt ?? '')}
           open={open}
           onBack={() => setOpen(null)}
           onReload={() => openRepertoire(open.id)}
@@ -79,7 +90,7 @@ function OpenRepertoire({ open, onBack, onReload }: {
       <>
         <div className="rep-header">
           <button onClick={onBack}>← Mis repertorios</button>
-          <button onClick={() => setStudying(false)} title="Volver al árbol del repertorio">Ver {open.name}</button>
+          <button onClick={() => setStudying(false)} title={`Volver al árbol de ${open.name}`}>Ver el árbol</button>
           <h2>{studying.branch ? 'Entrenar rama' : 'Estudiar'}</h2>
           {studying.branch && <span className="muted">{lineText(buildTree(open.repertoire), studying.branch)}</span>}
         </div>
@@ -98,7 +109,7 @@ function OpenRepertoire({ open, onBack, onReload }: {
         <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0}>⬇ Exportar PGN</button>
         <button className="danger" disabled={!online} title={online ? undefined : NEEDS_ONLINE} onClick={() => setModal('delete')}>🗑 Borrar</button>
       </div>
-      <Explorer rep={open.repertoire} repertoireId={open.id} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { await addMoves(open.id, moves); await onReload(); }} />
+      <Explorer rep={open.repertoire} repertoireId={open.id} startAt={open.startAt} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { await addMoves(open.id, moves); await onReload(); }} />
       {modal === 'props' && (
         <PropertiesModal id={open.id} name={open.name} color={open.repertoire.color}
           onClose={() => setModal(null)} onSaved={() => { setModal(null); onReload(); }} />

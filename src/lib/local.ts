@@ -14,7 +14,7 @@ export interface QueuedReview {
   card: CardRow;
   reviewedAt: string;
   /** null = solo programar (vista con la flecha), sin entrada en el historial */
-  log: { id: string; grade: 'good' | 'again'; source: 'learn' | 'review'; responseMs: number } | null;
+  log: { id: string; grade: 'good' | 'again'; source: 'learn' | 'review' | 'game'; responseMs: number } | null;
 }
 
 let dbp: Promise<IDBPDatabase> | null = null;

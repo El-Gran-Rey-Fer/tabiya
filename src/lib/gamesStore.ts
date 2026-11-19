@@ -1,0 +1,264 @@
+// Partidas en Supabase: cuentas, importación, desviaciones y fallos al repaso.
+
+import { supabase } from './supabase';
+import { bestRepertoire, fingerprint, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
+import type { Color, Repertoire } from './repertoire';
+import { grade, type CardRow } from './srs';
+import { cached, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
+
+function db() {
+  if (!supabase) throw new Error('Supabase no está configurado');
+  return supabase;
+}
+
+// --- Cuentas y nombres ------------------------------------------------------
+
+export interface Account { kind: 'lichess' | 'name'; value: string; synced_at: string | null }
+
+export async function listAccounts(): Promise<Account[]> {
+  return cached('accounts', fetchAccounts, (v) => v, (v) => v);
+}
+async function fetchAccounts(): Promise<Account[]> {
+  const { data, error } = await db().from('player_accounts').select('kind, value, synced_at').order('created_at');
+  if (error) throw error;
+  return (data ?? []) as Account[];
+}
+
+export async function addAccount(kind: Account['kind'], value: string) {
+  const { error } = await db().from('player_accounts').upsert({ kind, value: value.trim() }, { onConflict: 'user_id,kind,value', ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+export async function removeAccount(kind: Account['kind'], value: string) {
+  const { error } = await db().from('player_accounts').delete().eq('kind', kind).eq('value', value);
+  if (error) throw error;
+}
+
+// --- Lichess ----------------------------------------------------------------
+
+/**
+ * Descarga partidas de un usuario de Lichess (públicas, sin entrar con su
+ * cuenta). since = solo las posteriores a esa fecha. Solo ajedrez estándar.
+ */
+/** Qué descargar de Lichess (se recuerda por cuenta y vale también para "Actualizar"). */
+export interface LichessOptions {
+  amount: 'all' | 'last' | 'since';
+  last: number;
+  /** AAAA-MM-DD */
+  sinceDate: string;
+  speeds: Speed[];
+  /** Partidas por puntos (rated en Lichess) */
+  rated: boolean;
+  /** Partidas amistosas (sin Elo) */
+  casual: boolean;
+}
+export const DEFAULT_LICHESS: LichessOptions = { amount: 'last', last: 500, sinceDate: '', speeds: ['blitz', 'rapid', 'classical'], rated: true, casual: true };
+const PERF: Record<Speed, string> = { bullet: 'ultraBullet,bullet', blitz: 'blitz', rapid: 'rapid', classical: 'classical', correspondence: 'correspondence' };
+
+export async function fetchLichessGames(username: string, opts: { since?: Date; max?: number; speeds?: Speed[]; rated?: boolean; casual?: boolean; onProgress?: (n: number) => void } = {}): Promise<string> {
+  const speeds = opts.speeds?.length ? opts.speeds : (Object.keys(PERF) as Speed[]);
+  const params = new URLSearchParams({ perfType: speeds.map((s) => PERF[s]).join(','), clocks: 'false', evals: 'false', opening: 'false' });
+  if (opts.since) params.set('since', String(opts.since.getTime() + 1));
+  if (opts.max) params.set('max', String(opts.max));
+  // Las dos o ninguna marcada: sin filtro. Solo una: rated=true o rated=false.
+  if (opts.rated !== opts.casual) params.set('rated', opts.rated ? 'true' : 'false');
+  let res: Response;
+  try {
+    res = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(username.trim())}?${params}`, { headers: { Accept: 'application/x-chess-pgn' } });
+  } catch {
+    throw new Error('No se pudo conectar con Lichess. Si sigue fallando, descarga tus partidas desde Lichess en PGN y súbelas aquí.');
+  }
+  if (res.status === 404) throw new Error(`Lichess no conoce al usuario "${username}".`);
+  if (res.status === 429) throw new Error('Lichess pide esperar un minuto antes de descargar más partidas.');
+  if (!res.ok || !res.body) throw new Error(`Lichess respondió con un error (${res.status}).`);
+  // Se lee poco a poco: con muchas partidas la respuesta es larga.
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += dec.decode(value, { stream: true });
+    opts.onProgress?.((text.match(/^\[Event /gm) ?? []).length);
+  }
+  return text;
+}
+
+// --- Importar ---------------------------------------------------------------
+
+export interface ImportResult { added: number; duplicates: number; notMine: number; withRepertoire: number; toReview: number }
+
+interface LoadedRep { id: string; name: string; rep: Repertoire }
+
+export async function loadAllRepertoires(list: RepertoireSummary[]): Promise<LoadedRep[]> {
+  const out: LoadedRep[] = [];
+  for (const r of list) {
+    const { repertoire } = await loadRepertoire(r.id);
+    out.push({ id: r.id, name: r.name, rep: repertoire });
+  }
+  return out;
+}
+
+/** Id fijo (formato uuid) derivado de un texto: reimportar no repite el repaso. */
+async function stableUuid(text: string) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))).slice(0, 16);
+  h[6] = (h[6] & 0x0f) | 0x40;
+  h[8] = (h[8] & 0x3f) | 0x80;
+  const x = [...h].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+
+const gameTime = (g: ParsedGame) => (g.playedAt ? new Date(g.playedAt) : g.date ? new Date(`${g.date}T12:00:00Z`) : undefined);
+
+/**
+ * Guarda las partidas tuyas (según tus cuentas y nombres), con el repertorio
+ * que mejor encaja y dónde se salieron del libro. Las repetidas se ignoran.
+ * Con toReview, cada vez que te saliste tú del libro esa posición cuenta como
+ * fallo y vuelve antes al repaso (si la partida es posterior a tu último repaso).
+ */
+export async function importGames(parsed: ParsedGame[], identities: string[], reps: LoadedRep[], opts: { source: 'pgn' | 'lichess'; toReview: boolean }): Promise<ImportResult> {
+  const result: ImportResult = { added: 0, duplicates: 0, notMine: 0, withRepertoire: 0, toReview: 0 };
+  const mine: { g: ParsedGame; color: Color; account: string; sourceId: string }[] = [];
+  for (const g of parsed) {
+    const color = userColor(g, identities);
+    if (!color) { result.notMine++; continue; }
+    const sourceId = opts.source === 'lichess' && g.lichessId ? g.lichessId : await fingerprint(g);
+    mine.push({ g, color, account: color === 'white' ? g.white : g.black, sourceId });
+  }
+
+  const cardsByRep = new Map<string, Map<string, CardRow>>();
+  const latestMine = new Map<string, { repId: string; epd: string; at: Date; gameId: string }>();
+  for (let i = 0; i < mine.length; i += 200) {
+    const chunk = mine.slice(i, i + 200);
+    const rows = chunk.map(({ g, color, account, sourceId }) => ({
+      pgn: g.pgn, played_at: g.date ?? null, played_ts: g.playedAt ?? null, time_control: g.timeControl ?? null,
+      speed: g.speed ?? null, user_color: color, account,
+      opponent: color === 'white' ? g.black : g.white,
+      opponent_elo: (color === 'white' ? g.blackElo : g.whiteElo) ?? null,
+      result: g.result ?? null, source: opts.source, source_id: sourceId,
+    }));
+    const { data, error } = await db().from('games')
+      .upsert(rows, { onConflict: 'user_id,source,source_id', ignoreDuplicates: true })
+      .select('id, source_id');
+    if (error) throw error;
+    const inserted = new Map((data ?? []).map((r) => [r.source_id as string, r.id as string]));
+    result.added += inserted.size;
+    result.duplicates += chunk.length - inserted.size;
+
+    const devRows: Record<string, unknown>[] = [];
+    for (const m of chunk) {
+      const id = inserted.get(m.sourceId);
+      if (!id) continue;
+      const best = bestRepertoire(reps, m.color, m.g.pgn);
+      if (!best) continue;
+      result.withRepertoire++;
+      devRows.push(devRow(id, best.item.id, best.dev));
+      const at = gameTime(m.g);
+      if (opts.toReview && best.dev.kind === 'mine' && at) {
+        // Por posición, solo la desviación más reciente (se aplica al final).
+        const k = `${best.item.id} ${best.dev.epd}`;
+        const prev = latestMine.get(k);
+        if (!prev || prev.at < at) latestMine.set(k, { repId: best.item.id, epd: best.dev.epd, at, gameId: id });
+      }
+    }
+    if (devRows.length) {
+      const { error: e } = await db().from('game_deviations').upsert(devRows, { onConflict: 'game_id,repertoire_id' });
+      if (e) throw e;
+    }
+  }
+  // Que tus desviaciones vuelvan al repaso: una vez por posición, con la partida
+  // más reciente, y solo si es posterior a tu último repaso de esa posición.
+  for (const d of latestMine.values()) {
+    if (!cardsByRep.has(d.repId)) cardsByRep.set(d.repId, await loadCards(d.repId));
+    const cards = cardsByRep.get(d.repId)!;
+    const prev = cards.get(d.epd);
+    const last = prev?.fsrs?.last_review ? new Date(prev.fsrs.last_review) : undefined;
+    if (last && last >= d.at) continue;
+    const row = grade(prev, d.epd, false, d.at);
+    // Que vuelva ya al repaso, aunque la partida sea antigua.
+    const due = new Date(Math.min(new Date(row.due!).getTime(), Date.now()));
+    const card = { ...row, due: due.toISOString(), fsrs: row.fsrs ? { ...row.fsrs, due } : null };
+    cards.set(d.epd, card);
+    await saveReview(d.repId, card, { correct: false, source: 'game', responseMs: 0, at: d.at, id: await stableUuid(`${d.gameId}:${d.repId}`) });
+    result.toReview++;
+  }
+  return result;
+}
+
+const devRow = (gameId: string, repId: string, d: GameDeviation) => ({
+  game_id: gameId, repertoire_id: repId, kind: d.kind, ply: d.ply, epd: d.epd,
+  expected: d.expected, played: d.played, book_plies: d.bookPlies,
+});
+
+/** Vuelve a calcular a qué repertorio pertenece cada partida (tras cambiar tus repertorios). */
+export async function recomputeDeviations(reps: LoadedRep[], onProgress?: (done: number, total: number) => void) {
+  const games = await listGames();
+  const { error } = await db().from('game_deviations').delete().not('game_id', 'is', null);
+  if (error) throw error;
+  const rows: Record<string, unknown>[] = [];
+  games.forEach((g, i) => {
+    const best = g.user_color ? bestRepertoire(reps, g.user_color, g.pgn) : undefined;
+    if (best) rows.push(devRow(g.id, best.item.id, best.dev));
+    if (i % 50 === 0) onProgress?.(i, games.length);
+  });
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error: e } = await db().from('game_deviations').insert(rows.slice(i, i + 500));
+    if (e) throw e;
+  }
+}
+
+// --- Leer -------------------------------------------------------------------
+
+export interface StoredGame {
+  id: string;
+  pgn: string;
+  played_at: string | null;
+  played_ts: string | null;
+  speed: Speed | null;
+  user_color: Color | null;
+  account: string | null;
+  opponent: string | null;
+  opponent_elo: number | null;
+  result: string | null;
+  source: 'pgn' | 'lichess';
+  source_id: string | null;
+  deviation: (GameDeviation & { repertoire_id: string }) | null;
+}
+
+/** Tus partidas (no las de alumnos que te dejen verlas), más recientes primero. Sin conexión, la copia del dispositivo. */
+export async function listGames(): Promise<StoredGame[]> {
+  return cached('games', fetchGames, (v) => v, (v) => v);
+}
+async function fetchGames(): Promise<StoredGame[]> {
+  const { data: u } = await db().auth.getSession();
+  const uid = u.session?.user.id;
+  const out: StoredGame[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = db().from('games')
+      .select('id, pgn, played_at, played_ts, speed, user_color, account, opponent, opponent_elo, result, source, source_id, game_deviations(repertoire_id, kind, ply, epd, expected, played, book_plies)')
+      .order('played_at', { ascending: false, nullsFirst: false })
+      .range(from, from + 999);
+    if (uid) q = q.eq('user_id', uid);
+    const { data, error } = await q;
+    if (error) throw error;
+    for (const r of data ?? []) {
+      const d = (r.game_deviations as unknown as Record<string, unknown>[])[0];
+      out.push({
+        ...(r as unknown as StoredGame),
+        deviation: d ? {
+          repertoire_id: d.repertoire_id as string, kind: d.kind as GameDeviation['kind'], ply: d.ply as number,
+          epd: d.epd as string, expected: (d.expected as string[]) ?? [], played: (d.played as string) ?? null, bookPlies: (d.book_plies as number) ?? 0,
+        } : null,
+      });
+    }
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+
+export async function deleteAllGames() {
+  const { error } = await db().from('games').delete().not('id', 'is', null);
+  if (error) throw error;
+}
+
+export { parseGames };
