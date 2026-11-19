@@ -172,6 +172,32 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 .game-dev.inside, .game-dev.end { color: #86efac; }
 .pick-names { list-style: none; padding: 0; display: grid; gap: 4px; }
 .ok { color: #4ade80; }
+
+/* Estadísticas */
+.stats h3 { margin: 22px 0 6px; font-size: 1rem; }
+.stats-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; }
+.stats-cards > div { padding: 10px 12px; border-radius: 8px; background: #1f2937; }
+.stats-cards dt { color: #9ca3af; font-size: 0.8rem; }
+.stats-cards dd { margin: 2px 0 0; font-size: 1.05rem; font-weight: 600; }
+.stats-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.stats-table th { text-align: left; color: #9ca3af; font-weight: 500; padding: 4px 8px; border-bottom: 1px solid #374151; }
+.stats-table td { padding: 6px 8px; border-bottom: 1px solid #1f2937; vertical-align: top; }
+
+/* Gráficos de progreso (una serie, azul de la paleta validada para fondo oscuro) */
+.pcharts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.pchart { margin: 0; padding: 10px 12px; border-radius: 8px; background: #1f2937; }
+.pchart figcaption { font-size: 0.88rem; margin-bottom: 4px; }
+.pchart-wrap { position: relative; }
+.pchart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pchart-grid { stroke: #374151; stroke-width: 1; }
+.pchart-axis { fill: #9ca3af; font-size: 10px; }
+.pchart-line { fill: none; stroke: #3987e5; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pchart-dot { fill: #3987e5; stroke: #1f2937; stroke-width: 2; }
+.pchart-dot.few { fill: #1f2937; stroke: #3987e5; }
+.pchart-cross { stroke: #6b7280; stroke-width: 1; stroke-dasharray: 3 3; }
+.pchart-label { fill: #f3f4f6; font-size: 11px; font-weight: 600; }
+.pchart-tip { position: absolute; top: 2px; transform: translate(-50%, 0); pointer-events: none; padding: 4px 8px; border-radius: 6px;
+  background: rgba(17,24,39,.92); border: 1px solid #374151; color: #f3f4f6; font-size: 0.8rem; white-space: nowrap; }
 .modal-body fieldset.column { flex-direction: column; align-items: flex-start; gap: 8px; }
 .modal-body fieldset legend { width: 100%; }
 .rep-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; }
