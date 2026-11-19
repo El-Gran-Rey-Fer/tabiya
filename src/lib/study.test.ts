@@ -121,4 +121,25 @@ describe('plan de repaso', () => {
     // Tras fallar vuelve en minutos, no en días.
     expect(new Date(b.due!).getTime() - now.getTime()).toBeLessThan(60 * 60e3);
   });
+
+  it('practicar solo lo que toca: lo nuevo no se pide ni alarga la línea', () => {
+    const { tree } = setup();
+    const afterC5 = tree.byId.get('e2e4 c7c5')!;
+    const cards = new Map<string, CardRow>([[afterC5.epd, previewed(afterC5.epd, new Date('2026-11-17T08:00:00Z'))]]);
+    const plan = buildPlan(tree, cards, { maxDepth: 8, now, only: 'due' });
+    expect(nextTarget(plan)!.id).toBe('e2e4 c7c5');
+    expect(plan.order.filter((o) => o.status !== 'later').map((o) => o.node.id)).toEqual(['e2e4 c7c5']);
+    // Las nuevas no se piden a mano por el camino.
+    expect(plan.weak.has('')).toBe(false);
+    // Tras la que toca no queda nada pendiente: la línea acaba ahí.
+    expect(continueLine(tree, plan, tree.byId.get('e2e4 c7c5 d2d4')!)).toBeUndefined();
+  });
+
+  it('aprender nuevas: lo que toca hoy no cuenta como objetivo', () => {
+    const { tree } = setup();
+    const cards = new Map<string, CardRow>([[tree.root.epd, previewed(tree.root.epd, new Date('2026-11-17T08:00:00Z'))]]);
+    const plan = buildPlan(tree, cards, { maxDepth: 8, now, only: 'new' });
+    expect(plan.statusOf.get('')).toBe('later');
+    expect(nextTarget(plan)!.id).toBe('e2e4 c7c5');
+  });
 });

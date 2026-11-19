@@ -10,6 +10,8 @@ import { Explorer } from './components/Explorer';
 import { Study } from './components/Study';
 import { buildTree, lineText } from './lib/tree';
 import { Library } from './components/Library';
+import { Today, type PracticeItem, type PracticeMode } from './components/Today';
+import { Practice } from './components/Practice';
 import { Games } from './components/Games';
 import { RepStats } from './components/RepStats';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
@@ -33,7 +35,8 @@ export default function App() {
   const [open, setOpen] = useState<Open | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [local, setLocal] = useState(false);
-  const [view, setView] = useState<View>('reps');
+  const [view, setView] = useState<View>('today');
+  const [practice, setPractice] = useState<{ mode: PracticeMode; queue: PracticeItem[]; newQueue?: PracticeItem[] } | null>(null);
 
   async function openRepertoire(id: string, mode?: 'study' | 'stats', startAt?: string) {
     setError(null);
@@ -58,8 +61,8 @@ export default function App() {
       </div>
     );
 
-  const go = (v: View) => { setOpen(null); setView(v); };
-  const active = open ? 'reps' : view;
+  const go = (v: View) => { setOpen(null); setPractice(null); setView(v); };
+  const active = practice ? 'today' : open ? 'reps' : view;
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -88,10 +91,20 @@ export default function App() {
         </div>
         <div className="app">
           {error && <p className="error">{error}</p>}
-          {!open && view === 'reps' && <Library onOpen={openRepertoire} />}
-          {!open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, undefined, epd)} />}
-          {!open && view === 'settings' && <Settings session={session} />}
-          {open && (
+          {practice && (
+            <Practice key={practice.mode + practice.queue.map((q) => q.id).join()} mode={practice.mode} queue={practice.queue}
+              onExit={() => go('today')}
+              onLearnNew={practice.newQueue?.length ? () => setPractice({ mode: 'new', queue: practice.newQueue! }) : undefined} />
+          )}
+          {!practice && !open && view === 'today' && (
+            <Today onOpen={(id) => { setView('reps'); openRepertoire(id); }} onSeeAll={() => go('reps')}
+              onPractice={(mode, queue, newQueue) => setPractice({ mode, queue, newQueue })}
+              onOpenAt={(id, epd) => { setView('reps'); openRepertoire(id, undefined, epd); }} />
+          )}
+          {!practice && !open && view === 'reps' && <Library onOpen={openRepertoire} />}
+          {!practice && !open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, undefined, epd)} />}
+          {!practice && !open && view === 'settings' && <Settings session={session} />}
+          {!practice && open && (
             <OpenRepertoire
               key={open.id + (open.startAt ?? '')}
               open={open}
@@ -112,8 +125,9 @@ export default function App() {
   );
 }
 
-type View = 'reps' | 'games' | 'settings';
+type View = 'today' | 'reps' | 'games' | 'settings';
 const SECTIONS: { view: View; label: string; icon: IconName }[] = [
+  { view: 'today', label: 'Hoy', icon: 'home' },
   { view: 'reps', label: 'Repertorios', icon: 'book' },
   { view: 'games', label: 'Partidas', icon: 'clock' },
   { view: 'settings', label: 'Ajustes', icon: 'gear' },
