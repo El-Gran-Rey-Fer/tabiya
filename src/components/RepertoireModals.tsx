@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { Chess } from 'chessops/chess';
 import { Modal } from './Modal';
-import { detectColor, emptyRepertoire, importPgn, newMoves, type Color, type RepMove, type Repertoire } from '../lib/repertoire';
+import { chaptersColor, detectColor, emptyRepertoire, importPgn, lichessStudyId, newMoves, pgnChapters, type Color, type PgnChapter, type RepMove, type Repertoire } from '../lib/repertoire';
+import { fetchLichessStudy } from '../lib/gamesStore';
 import { addMoves, saveRepertoire, updateRepertoire } from '../lib/store';
 
 const COLOR_NAME: Record<Color, string> = { white: 'blancas', black: 'negras' };
@@ -29,67 +30,6 @@ function PgnPicker({ loaded, onLoad }: { loaded: LoadedPgn | null; onLoad: (p: L
       <button className="primary" onClick={() => input.current?.click()}>⬆ Importar desde PGN</button>
       {loaded && <span className="muted">{loaded.fileName}</span>}
     </div>
-  );
-}
-
-/** Nuevo repertorio: nombre, color y, si se quiere, un PGN. Sin PGN se crea vacío. */
-export function NewRepertoireModal({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
-  const [name, setName] = useState('');
-  const [color, setColor] = useState<Color | null>(null);
-  const [pgn, setPgn] = useState<LoadedPgn | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const parsed = pgn && color ? importPgn(pgn.text, color) : null;
-  const mismatch = pgn?.detected && color && pgn.detected !== color;
-
-  async function create() {
-    if (!color) return;
-    setBusy(true);
-    setError(null);
-    try {
-      let rep: Repertoire;
-      if (parsed) {
-        if (!parsed.repertoire || parsed.repertoire.moves.size === 0) throw new Error('El PGN no tiene jugadas que se puedan leer');
-        rep = parsed.repertoire;
-      } else rep = emptyRepertoire(color, Chess.default());
-      onCreated(await saveRepertoire(name.trim(), rep));
-    } catch (e) {
-      setError(errMsg(e));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal
-      title="Añadir nuevo repertorio"
-      onClose={onClose}
-      footer={<>
-        <button onClick={onClose}>Cancelar</button>
-        <button className="primary" disabled={!name.trim() || !color || busy} onClick={create}>{busy ? 'Creando…' : 'Crear'}</button>
-      </>}
-    >
-      <input autoFocus placeholder="Nombre del repertorio" value={name} onChange={(e) => setName(e.target.value)} />
-
-      <fieldset>
-        <legend>Color del repertorio</legend>
-        {(['white', 'black'] as Color[]).map((c) => (
-          <label key={c}><input type="radio" name="color" checked={color === c} onChange={() => setColor(c)} /> {c === 'white' ? 'Blancas' : 'Negras'}</label>
-        ))}
-      </fieldset>
-
-      <PgnPicker loaded={pgn} onLoad={(p) => {
-        setPgn(p);
-        if (!name.trim()) setName(p.fileName.replace(/\.pgn$/i, ''));
-        if (!color && p.detected) setColor(p.detected);
-      }} />
-      {pgn?.detected && color === pgn.detected && <p className="muted">Por las variantes, parece un repertorio de {COLOR_NAME[pgn.detected]}.</p>}
-      {mismatch && <p className="error">Ojo: por las variantes, parece un repertorio de {COLOR_NAME[pgn!.detected!]}, no de {COLOR_NAME[color!]}.</p>}
-      {parsed?.repertoire && <p className="muted">{ourCount(allMoves(parsed.repertoire))} jugadas tuyas en {parsed.games} {parsed.games === 1 ? 'partida' : 'partidas'}.</p>}
-      {parsed && parsed.errors.length > 0 && <p className="error">{parsed.errors.length} jugadas no se pudieron leer y se ignorarán.</p>}
-      {!pgn && <p className="muted">Sin PGN se crea vacío, para añadir líneas más adelante.</p>}
-      {error && <p className="error">{error}</p>}
-    </Modal>
   );
 }
 
@@ -207,117 +147,200 @@ export function PropertiesModal({ id, name, color, onClose, onSaved }: {
   );
 }
 
-interface BatchEntry {
+interface Entry {
   key: string;
-  fileName: string;
+  /** De dónde viene: nombre del archivo o "Lichess" */
+  source: string;
   text: string;
   name: string;
   color: Color | null;
   detected?: Color;
+  chapters: PgnChapter[];
 }
 
-/** Importa varios PGN de una vez: cada archivo es un repertorio nuevo. */
-export function ImportManyModal({ existingNames, onClose, onDone }: {
-  existingNames: string[]; onClose: () => void; onDone: () => void;
+let seq = 0;
+const newKey = () => `e${++seq}`;
+
+function entryFrom(source: string, text: string, fallbackName: string): Entry {
+  const { study, chapters } = pgnChapters(text);
+  const detected = chaptersColor(chapters) ?? detectColor(text);
+  return { key: newKey(), source, text, name: study ?? fallbackName, color: detected ?? null, detected, chapters };
+}
+
+/**
+ * Añadir repertorios: uno vacío (nombre y color), o uno por cada PGN elegido
+ * o estudio de Lichess traído. Un PGN con varios capítulos puede quedarse
+ * como un solo repertorio o separarse en uno por capítulo.
+ */
+export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
+  existingNames: string[]; onClose: () => void; onCreated: (ids: string[]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const [entries, setEntries] = useState<BatchEntry[]>([]);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [emptyName, setEmptyName] = useState('');
+  const [emptyColor, setEmptyColor] = useState<Color | null>(null);
+  const [url, setUrl] = useState('');
+  const [fetching, setFetching] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState<{ name: string; error: string }[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const created = useRef<string[]>([]);
+
+  // Leer un PGN grande cuesta: se guarda por archivo y color, no en cada tecla.
+  const cache = useRef(new Map<string, ReturnType<typeof importPgn>>());
+  const parse = (e: Entry) => {
+    if (!e.color) return null;
+    const k = `${e.key}:${e.color}`;
+    if (!cache.current.has(k)) cache.current.set(k, importPgn(e.text, e.color));
+    return cache.current.get(k)!;
+  };
 
   const taken = new Set(existingNames.map((n) => n.trim().toLowerCase()));
-  const parsed = entries.map((e) => (e.color ? importPgn(e.text, e.color) : null));
-  const ready = entries.length > 0 && entries.every((e, i) => e.name.trim() && e.color && parsed[i]?.repertoire?.moves.size);
+  const parsed = entries.map(parse);
+  const empty = entries.length === 0;
+  const ready = empty
+    ? !!emptyName.trim() && !!emptyColor
+    : entries.every((e, i) => e.name.trim() && e.color && parsed[i]?.repertoire?.moves.size);
 
-  const update = (key: string, change: Partial<BatchEntry>) =>
+  const update = (key: string, change: Partial<Entry>) =>
     setEntries((list) => list.map((e) => (e.key === key ? { ...e, ...change } : e)));
 
-  async function load(files: FileList) {
-    const loaded = await Promise.all([...files].map(async (f, i) => {
-      const text = await f.text();
-      const detected = detectColor(text);
-      return { key: `${Date.now()}-${i}-${f.name}`, fileName: f.name, text, name: f.name.replace(/\.pgn$/i, ''), color: detected ?? null, detected };
-    }));
+  async function loadFiles(files: FileList) {
+    const loaded = await Promise.all([...files].map(async (f) => entryFrom(f.name, await f.text(), f.name.replace(/\.pgn$/i, ''))));
     setEntries((list) => [...list, ...loaded]);
   }
 
+  async function loadStudy() {
+    const id = lichessStudyId(url);
+    if (!id) return setError('Ese enlace no parece de un estudio de Lichess (lichess.org/study/...).');
+    setFetching(true);
+    setError(null);
+    try {
+      const text = await fetchLichessStudy(id.study, id.chapter);
+      setEntries((list) => [...list, entryFrom('Lichess', text, 'Estudio de Lichess')]);
+      setUrl('');
+    } catch (e) {
+      setError(errMsg(e));
+    }
+    setFetching(false);
+  }
+
+  function split(e: Entry) {
+    const parts = e.chapters.map((c) => {
+      const detected = c.orientation ?? detectColor(c.text);
+      return { key: newKey(), source: e.source, text: c.text, name: c.name, color: detected ?? e.color, detected, chapters: [c] };
+    });
+    setEntries((list) => list.flatMap((o) => (o.key === e.key ? parts : [o])));
+  }
+
   async function create() {
-    const errors: { name: string; error: string }[] = [];
-    const left: BatchEntry[] = [];
+    setError(null);
+    if (empty) {
+      setBusy('Creando…');
+      try {
+        onCreated([await saveRepertoire(emptyName.trim(), emptyRepertoire(emptyColor!, Chess.default()))]);
+      } catch (e) {
+        setError(errMsg(e));
+        setBusy(null);
+      }
+      return;
+    }
+    const failed: string[] = [];
+    const left: Entry[] = [];
     for (let i = 0; i < entries.length; i++) {
-      const e = entries[i];
       setBusy(`Creando ${i + 1} de ${entries.length}…`);
       try {
-        await saveRepertoire(e.name.trim(), parsed[i]!.repertoire!);
-      } catch (err) {
-        errors.push({ name: e.name, error: errMsg(err) });
-        left.push(e);
+        created.current.push(await saveRepertoire(entries[i].name.trim(), parsed[i]!.repertoire!));
+      } catch (e) {
+        failed.push(`${entries[i].name} (${errMsg(e)})`);
+        left.push(entries[i]);
       }
     }
     setBusy(null);
-    if (errors.length === 0) return onDone();
-    // Se quedan en la lista solo los que fallaron, para poder reintentar.
+    if (failed.length === 0) return onCreated(created.current);
+    // Se quedan solo los que fallaron, para poder reintentar.
     setEntries(left);
-    setFailed(errors);
+    setError(`No se pudieron crear: ${failed.join(', ')}.${created.current.length ? ' El resto sí se ha creado.' : ''}`);
   }
+
+  const close = () => (created.current.length ? onCreated(created.current) : onClose());
+  const n = entries.length;
 
   return (
     <Modal
-      title="Importar varios repertorios"
-      onClose={busy ? () => {} : onClose}
+      title="Añadir repertorio"
+      onClose={busy ? () => {} : close}
       footer={<>
-        <button onClick={onClose} disabled={!!busy}>Cancelar</button>
+        <button onClick={close} disabled={!!busy}>Cancelar</button>
         <button className="primary" disabled={!ready || !!busy} onClick={create}>
-          {busy ?? `Crear ${entries.length || ''} ${entries.length === 1 ? 'repertorio' : 'repertorios'}`}
+          {busy ?? (n > 1 ? `Crear ${n} repertorios` : 'Crear')}
         </button>
       </>}
     >
-      <p className="muted">Cada archivo PGN se convierte en un repertorio. Puedes cambiar el nombre y el color antes de crearlos.</p>
       <input ref={input} type="file" accept=".pgn,text/plain" multiple hidden onChange={async (e) => {
-        if (e.target.files?.length) await load(e.target.files);
+        if (e.target.files?.length) await loadFiles(e.target.files);
         e.target.value = '';
       }} />
       <button className="primary" disabled={!!busy} onClick={() => input.current?.click()}>
-        ⬆ {entries.length ? 'Añadir más archivos' : 'Elegir archivos PGN'}
+        ⬆ {empty ? 'Importar desde PGN (uno o varios)' : 'Añadir más archivos'}
       </button>
+      <div className="study-link">
+        <input placeholder="o enlace de estudio de Lichess" value={url} disabled={!!busy || fetching}
+          onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) loadStudy(); }} />
+        <button disabled={!url.trim() || !!busy || fetching} onClick={loadStudy}>{fetching ? 'Trayendo…' : 'Traer'}</button>
+      </div>
 
-      {entries.length > 0 && (
+      {empty ? (
+        <>
+          <p className="muted">O créalo vacío, para añadir líneas más adelante:</p>
+          <input placeholder="Nombre del repertorio" value={emptyName} onChange={(e) => setEmptyName(e.target.value)} />
+          <fieldset>
+            <legend>Color del repertorio</legend>
+            {(['white', 'black'] as Color[]).map((c) => (
+              <label key={c}><input type="radio" name="color" checked={emptyColor === c} onChange={() => setEmptyColor(c)} /> {c === 'white' ? 'Blancas' : 'Negras'}</label>
+            ))}
+          </fieldset>
+        </>
+      ) : (
         <ul className="batch-list">
           {entries.map((e, i) => {
             const p = parsed[i];
             const ours = p?.repertoire ? ourCount(allMoves(p.repertoire)) : 0;
-            const dup = taken.has(e.name.trim().toLowerCase())
-              || entries.some((o) => o.key !== e.key && o.name.trim().toLowerCase() === e.name.trim().toLowerCase());
+            const lower = e.name.trim().toLowerCase();
+            const dup = taken.has(lower) || entries.some((o) => o.key !== e.key && o.name.trim().toLowerCase() === lower);
+            const colors = new Set(e.chapters.map((c) => c.orientation).filter(Boolean));
             return (
               <li key={e.key} className="batch-item">
                 <div className="batch-row">
-                  <input aria-label={`Nombre para ${e.fileName}`} value={e.name} disabled={!!busy}
+                  <input aria-label={`Nombre (${e.source})`} value={e.name} disabled={!!busy}
                     onChange={(ev) => update(e.key, { name: ev.target.value })} />
-                  <select aria-label={`Color de ${e.fileName}`} value={e.color ?? ''} disabled={!!busy}
+                  <select aria-label={`Color de ${e.name}`} value={e.color ?? ''} disabled={!!busy}
                     onChange={(ev) => update(e.key, { color: ev.target.value as Color })}>
                     {!e.color && <option value="" disabled>Color…</option>}
                     <option value="white">Blancas</option>
                     <option value="black">Negras</option>
                   </select>
-                  <button className="icon" title="Quitar de la lista" aria-label={`Quitar ${e.fileName}`} disabled={!!busy}
+                  <button className="icon" title="Quitar de la lista" aria-label={`Quitar ${e.name}`} disabled={!!busy}
                     onClick={() => setEntries((list) => list.filter((o) => o.key !== e.key))}>✕</button>
                 </div>
                 <div className="batch-info">
+                  <span className="muted">{e.source}</span>
                   {!e.color && <span className="error">No se ve claro el color: elígelo.</span>}
-                  {e.color && p?.repertoire && <span className="muted">{ours} jugadas tuyas</span>}
+                  {e.color && p?.repertoire && <span className="muted">{ours} jugadas tuyas{e.chapters.length > 1 && ` en ${e.chapters.length} capítulos`}</span>}
                   {e.color && !p?.repertoire?.moves.size && <span className="error">No tiene jugadas que se puedan leer</span>}
-                  {e.detected && e.color && e.detected !== e.color && <span className="error">Por las variantes parece de {COLOR_NAME[e.detected]}</span>}
+                  {e.detected && e.color && e.detected !== e.color && <span className="error">Parece de {COLOR_NAME[e.detected]}</span>}
+                  {colors.size > 1 && <span className="error">Mezcla capítulos de blancas y negras</span>}
                   {p && p.errors.length > 0 && <span className="error">{p.errors.length} jugadas ilegibles, se ignorarán</span>}
                   {dup && <span className="muted">Ya hay otro con este nombre</span>}
+                  {e.chapters.length > 1 && (
+                    <button className="link" disabled={!!busy} onClick={() => split(e)}>Separar en {e.chapters.length} repertorios, uno por capítulo</button>
+                  )}
                 </div>
               </li>
             );
           })}
         </ul>
       )}
-      {failed.length > 0 && (
-        <p className="error">No se pudieron crear: {failed.map((f) => `${f.name} (${f.error})`).join(', ')}. El resto sí se ha creado.</p>
-      )}
+      {error && <p className="error">{error}</p>}
     </Modal>
   );
 }

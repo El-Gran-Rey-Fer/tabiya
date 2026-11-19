@@ -262,3 +262,19 @@ export async function deleteAllGames() {
 }
 
 export { parseGames };
+
+/** PGN de un estudio público o no listado de Lichess (o de uno de sus capítulos). */
+export async function fetchLichessStudy(study: string, chapter?: string): Promise<string> {
+  const path = chapter ? `${study}/${chapter}` : study;
+  const params = new URLSearchParams({ clocks: 'false', comments: 'false', orientation: 'true' });
+  let res: Response;
+  try {
+    res = await fetch(`https://lichess.org/api/study/${path}.pgn?${params}`, { headers: { Accept: 'application/x-chess-pgn' } });
+  } catch {
+    throw new Error('No se pudo conectar con Lichess. Si sigue fallando, descarga el estudio en PGN desde Lichess y súbelo aquí.');
+  }
+  if (res.status === 403 || res.status === 404) throw new Error('No se encuentra el estudio. Si es privado, ponlo como público o no listado, o descárgalo en PGN y súbelo.');
+  if (res.status === 429) throw new Error('Lichess pide esperar un minuto antes de volver a intentarlo.');
+  if (!res.ok) throw new Error(`Lichess respondió con un error (${res.status}).`);
+  return res.text();
+}

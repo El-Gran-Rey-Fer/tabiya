@@ -2,7 +2,7 @@
 // Cada posición se identifica por su EPD (FEN sin contadores de jugadas),
 // así dos órdenes de jugadas que transponen comparten nodo.
 
-import { parsePgn, startingPosition, type Node, type PgnNodeData } from 'chessops/pgn';
+import { makePgn, parsePgn, startingPosition, type Node, type PgnNodeData } from 'chessops/pgn';
 import { parseSan, makeSan } from 'chessops/san';
 import { makeFen, parseFen } from 'chessops/fen';
 import { makeUci, parseUci } from 'chessops/util';
@@ -206,4 +206,47 @@ export function withMoves(rep: Repertoire, extra: { move: RepMove; fen: string }
     moves.set(move.from, list);
   }
   return { ...rep, positions, moves };
+}
+
+export interface PgnChapter {
+  name: string;
+  /** Color del capítulo si el PGN lo dice (cabecera Orientation de Lichess) */
+  orientation?: Color;
+  text: string;
+}
+
+/**
+ * Parte un PGN en sus capítulos (cada "partida" del archivo). En los estudios
+ * de Lichess el nombre viene en ChapterName o en Event ("Estudio: Capítulo").
+ */
+export function pgnChapters(pgn: string): { study?: string; chapters: PgnChapter[] } {
+  const games = parsePgn(pgn);
+  let study: string | undefined;
+  const chapters = games.map((g, i) => {
+    const h = g.headers;
+    const event = h.get('Event') ?? '';
+    const studyName = h.get('StudyName') ?? (event.includes(': ') ? event.slice(0, event.indexOf(': ')) : undefined);
+    if (studyName && !study) study = studyName;
+    const chapter = h.get('ChapterName') ?? (event.includes(': ') ? event.slice(event.indexOf(': ') + 2) : undefined);
+    const o = h.get('Orientation')?.toLowerCase();
+    return {
+      name: chapter?.trim() || `Capítulo ${i + 1}`,
+      orientation: o === 'white' || o === 'black' ? (o as Color) : undefined,
+      text: makePgn(g),
+    };
+  });
+  return { study, chapters };
+}
+
+/** Color común de los capítulos si todos lo dicen y coinciden. */
+export function chaptersColor(chapters: PgnChapter[]): Color | undefined {
+  const set = new Set(chapters.map((c) => c.orientation));
+  if (set.size !== 1) return undefined;
+  return [...set][0];
+}
+
+/** Id del estudio (y capítulo, si lo hay) en un enlace de Lichess. */
+export function lichessStudyId(url: string): { study: string; chapter?: string } | undefined {
+  const m = url.trim().match(/lichess\.org\/study\/([A-Za-z0-9]{8})(?:\/([A-Za-z0-9]{8}))?/);
+  return m ? { study: m[1], chapter: m[2] } : undefined;
 }
