@@ -4,7 +4,7 @@
 
 import { supabase } from './supabase';
 import type { Color, RepMove, Repertoire } from './repertoire';
-import type { CardRow } from './srs';
+import { isDue, isLearned, isNew, type CardRow } from './srs';
 import { dequeue, enqueue, getLocal, isNetworkError, localUser, putLocal, queued, withQueued } from './local';
 
 /**
@@ -273,36 +273,52 @@ export function flushReviews(): Promise<void> {
   return flushing;
 }
 
+/** Progreso de cada repertorio, para la lista: por repasar ya, aprendidas y aprendiendo. */
+export interface Progress { due: number; learned: number; learning: number }
+
+function tallyCards(cards: Iterable<CardRow>, now: Date): Progress {
+  const p = { due: 0, learned: 0, learning: 0 };
+  for (const c of cards) {
+    if (isNew(c)) continue;
+    if (isDue(c, now)) p.due++;
+    if (isLearned(c)) p.learned++;
+    else p.learning++;
+  }
+  return p;
+}
+
 /**
- * Posiciones que tocan ya, por repertorio (para la lista). Es aproximado: no
- * aplica la profundidad máxima ni mira si la posición sigue en el libro.
+ * Es aproximado: cuenta las tarjetas que tienes, sin aplicar la profundidad
+ * máxima ni mirar si la posición sigue en el libro.
  */
-export async function loadDueCounts(): Promise<Map<string, number>> {
+export async function loadProgress(): Promise<Map<string, Progress>> {
+  const now = new Date();
   try {
     if (navigator.onLine === false) throw new Error('Failed to fetch');
-    return await fetchDueCounts();
+    const byRep = new Map<string, CardRow[]>();
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db().from('cards').select('repertoire_id, epd, fsrs, due, successes, failures, streak').range(from, from + 999);
+      if (error) throw error;
+      for (const r of data ?? []) {
+        const fsrs = r.fsrs && Object.keys(r.fsrs).length ? (r.fsrs as CardRow['fsrs']) : null;
+        const list = byRep.get(r.repertoire_id) ?? [];
+        list.push({ ...r, fsrs } as CardRow);
+        byRep.set(r.repertoire_id, list);
+      }
+      if (!data || data.length < 1000) break;
+    }
+    // Los repasos aún sin subir cuentan ya.
+    const out = new Map<string, Progress>();
+    for (const [id, list] of byRep) out.set(id, tallyCards((await withQueued(id, new Map(list.map((c) => [c.epd, c])))).values(), now));
+    return out;
   } catch (e) {
     if (!isNetworkError(e)) throw e;
-    // Sin conexión: se cuentan con las copias del dispositivo.
-    const out = new Map<string, number>();
-    const now = Date.now();
+    // Sin conexión: con las copias del dispositivo.
+    const out = new Map<string, Progress>();
     for (const r of (await getLocal<RepertoireSummary[]>('list')) ?? []) {
       const cards = await loadCards(r.id).catch(() => new Map<string, CardRow>());
-      const n = [...cards.values()].filter((c) => c.due && new Date(c.due).getTime() <= now).length;
-      if (n) out.set(r.id, n);
+      out.set(r.id, tallyCards(cards.values(), now));
     }
     return out;
   }
-}
-
-async function fetchDueCounts(): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await db().from('cards').select('repertoire_id')
-      .lte('due', new Date().toISOString()).range(from, from + 999);
-    if (error) throw error;
-    for (const r of data ?? []) out.set(r.repertoire_id, (out.get(r.repertoire_id) ?? 0) + 1);
-    if (!data || data.length < 1000) break;
-  }
-  return out;
 }

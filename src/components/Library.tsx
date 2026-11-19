@@ -3,7 +3,7 @@ import { NEEDS_ONLINE, useOnline } from '../lib/useOnline';
 import { DeleteModal, PropertiesModal, NewRepertoireModal } from './RepertoireModals';
 import type { Color } from '../lib/repertoire';
 import { downloadPgn } from '../lib/pgnExport';
-import { deleteRepertoire, listRepertoires, loadDueCounts, loadRepertoire, type RepertoireSummary } from '../lib/store';
+import { type Progress, deleteRepertoire, listRepertoires, loadProgress, loadRepertoire, type RepertoireSummary } from '../lib/store';
 
 const COLOR_LABEL: Record<Color, string> = { white: 'Blancas', black: 'Negras' };
 
@@ -17,10 +17,10 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
   const [editing, setEditing] = useState<RepertoireSummary | null>(null);
   const [deleting, setDeleting] = useState<RepertoireSummary | null>(null);
 
-  const [due, setDue] = useState<Map<string, number>>(new Map());
+  const [progress, setProgress] = useState<Map<string, Progress>>(new Map());
   const refresh = useCallback(() => {
     listRepertoires().then(setItems).catch((e) => setError(e.message));
-    loadDueCounts().then(setDue).catch(() => {}); // si falla, la lista se ve igual sin el aviso
+    loadProgress().then(setProgress).catch(() => {}); // si falla, la lista se ve igual sin el progreso
   }, []);
   useEffect(refresh, [refresh]);
 
@@ -38,8 +38,11 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
             <li key={r.id} className="rep-row">
               <button className="rep-item" onClick={() => onOpen(r.id)}>
                 <span className={`badge ${r.color}`}>{COLOR_LABEL[r.color]}</span>
-                <span className="rep-name">{r.name}</span>
-                {(due.get(r.id) ?? 0) > 0 && <span className="due-badge" title="Posiciones que tocan repasar ya">{due.get(r.id)} por repasar</span>}
+                <span className="rep-main">
+                  <span className="rep-name">{r.name}</span>
+                  <RepProgress p={progress.get(r.id)} total={r.moveCount} />
+                </span>
+                {(progress.get(r.id)?.due ?? 0) > 0 && <span className="due-badge" title="Posiciones que tocan repasar ya">{progress.get(r.id)!.due} por repasar</span>}
                 <span className="muted">{r.moveCount} jugadas</span>
               </button>
               <button className="icon" title="Estudiar" aria-label={`Estudiar ${r.name}`} disabled={r.moveCount === 0} onClick={() => onOpen(r.id, 'study')}>▶</button>
@@ -68,5 +71,17 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
           onConfirm={async () => { await deleteRepertoire(deleting.id); setDeleting(null); refresh(); }} />
       )}
     </section>
+  );
+}
+
+/** "180 aprendidas · 45 aprendiendo · 120 sin ver" (aproximado: ver loadProgress). */
+function RepProgress({ p, total }: { p: Progress | undefined; total: number }) {
+  if (!total) return null;
+  const learned = p?.learned ?? 0, learning = p?.learning ?? 0;
+  const unseen = Math.max(0, total - learned - learning);
+  return (
+    <span className="rep-progress" title="Posiciones donde te toca mover (aproximado)">
+      {learned} {learned === 1 ? 'aprendida' : 'aprendidas'} · {learning} aprendiendo · {unseen} sin ver
+    </span>
   );
 }

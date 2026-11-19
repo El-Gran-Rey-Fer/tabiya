@@ -308,8 +308,8 @@ function LichessModal({ account, initial, onClose, onGo }: { account: string; in
       </fieldset>
       <fieldset>
         <legend>Tipo</legend>
-        <label><input type="checkbox" checked={o.rated} onChange={(e) => set({ rated: e.target.checked })} /> Con Elo (rated)</label>
-        <label><input type="checkbox" checked={o.casual} onChange={(e) => set({ casual: e.target.checked })} /> Amistosas (sin Elo)</label>
+        <label><input type="checkbox" checked={o.rated} onChange={(e) => set({ rated: e.target.checked })} /> Por puntos</label>
+        <label><input type="checkbox" checked={o.casual} onChange={(e) => set({ casual: e.target.checked })} /> Amistosas</label>
       </fieldset>
       <p className="muted">Se recuerda para esta cuenta: "Actualizar" usará estos ritmos y tipos y solo traerá las partidas nuevas. Lichess envía unas 20 partidas por segundo; muchas tardan un rato.</p>
     </Modal>

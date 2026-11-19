@@ -47,7 +47,7 @@ export interface LichessOptions {
   /** AAAA-MM-DD */
   sinceDate: string;
   speeds: Speed[];
-  /** Partidas con Elo (rated) */
+  /** Partidas por puntos (rated en Lichess) */
   rated: boolean;
   /** Partidas amistosas (sin Elo) */
   casual: boolean;
