@@ -17,3 +17,5 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(156,
 /* Coordenadas: tinta oscura con halo crema, se leen sobre las dos casillas */
 .cg-wrap coords { font-family: var(--font); font-weight: 700; font-size: 11px; }
 .cg-wrap coords coord { color: #2b1d1a !important; opacity: 0.85; text-shadow: 0 0 2px #f3ecd4, 0 0 2px #f3ecd4; }
+/* Flechas: halo crema para que se lean igual sobre casilla clara y oscura */
+.cg-wrap .cg-shapes { filter: drop-shadow(0 0 1.5px #f3ecd4) drop-shadow(0 0 1px #f3ecd4); opacity: 0.92; }

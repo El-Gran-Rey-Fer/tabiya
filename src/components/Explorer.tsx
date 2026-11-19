@@ -7,16 +7,11 @@ import { PositionStats } from './PositionStats';
 import type { CardRow } from '../lib/srs';
 import { loadCards } from '../lib/store';
 import { buildPlan } from '../lib/study';
-import { boardMove, findDeviation, withMoves, type Deviation, type RepMove, type Repertoire } from '../lib/repertoire';
+import { boardMove, withMoves, type RepMove, type Repertoire } from '../lib/repertoire';
+import { Icon } from './Icon';
 import { buildTree, moveKey } from '../lib/tree';
 
 type Added = NonNullable<ReturnType<typeof boardMove>>;
-
-const KIND_LABEL: Record<Deviation['kind'], string> = {
-  mine: 'Me desvié yo',
-  gap: 'Hueco en el libro: el rival jugó algo que no tengo',
-  end: 'Fin de la línea preparada',
-};
 
 const parentId = (id: string) => id.split(' ').slice(0, -1).join(' ');
 
@@ -55,8 +50,6 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
   });
   const [notice, setNotice] = useState<string | null>(null);
   const [tick, setTick] = useState(0); // recoloca el tablero tras una jugada fuera de libro
-  const [gamePgn, setGamePgn] = useState('');
-  const [deviation, setDeviation] = useState<Deviation | null | undefined>(undefined);
 
   const node = tree.byId.get(current) ?? tree.root;
   // En una transposición, la continuación está en el nodo donde se despliega la posición.
@@ -181,26 +174,13 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
           {/* Los datos son de tu jugada: de la posición desde la que la juegas. */}
           {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} card={cards.get(node.move.from)} />}
           {onTrainBranch && current && hasCardsBelow && pending.length === 0 && (
-            <button className="train-branch" onClick={() => onTrainBranch(base.id)}>🎯 Entrenar esta rama</button>
+            <button className="train-branch with-ico" onClick={() => onTrainBranch(base.id)}><Icon name="play" />Entrenar esta rama</button>
           )}
         </GamePanel>
       </div>
       <aside>
         <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} />
 
-        <details className="check-game">
-          <summary>Comprobar una partida</summary>
-          <textarea rows={4} placeholder="Pega aquí el PGN de una partida" value={gamePgn} onChange={(e) => setGamePgn(e.target.value)} />
-          <button onClick={() => setDeviation(findDeviation(rep, gamePgn) ?? null)}>Analizar</button>
-          {deviation === null && <p className="muted">La partida no sale del libro.</p>}
-          {deviation && (
-            <p>
-              <strong>{KIND_LABEL[deviation.kind]}</strong> en la jugada {Math.ceil(deviation.ply / 2)}
-              {deviation.ply % 2 ? '.' : '...'} {deviation.played}
-              {deviation.expected.length > 0 && <> (libro: {deviation.expected.join(', ')})</>}
-            </p>
-          )}
-        </details>
       </aside>
       {confirm && (
         <Modal

@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NEEDS_ONLINE, useOnline } from '../lib/useOnline';
 import { AddRepertoiresModal, DeleteModal, PropertiesModal } from './RepertoireModals';
-import type { Color } from '../lib/repertoire';
+
 import { downloadPgn } from '../lib/pgnExport';
 import { Icon } from './Icon';
 import { type Progress, deleteRepertoire, listRepertoires, loadProgress, loadRepertoire, type RepertoireSummary } from '../lib/store';
 
-const COLOR_LABEL: Record<Color, string> = { white: 'Blancas', black: 'Negras' };
 
 /** Lista de "Mis repertorios" y botón para añadir uno nuevo. */
 export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'stats') => void }) {
@@ -29,32 +28,45 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
     <section className="library">
       <div className="library-head">
         <h2>Mis repertorios</h2>
-        <button className="primary with-ico" disabled={!online} title={offlineTitle} onClick={() => setAdding(true)}><Icon name="plus" />Añadir repertorio</button>
+        <button className="primary with-ico" disabled={!online} title={offlineTitle} onClick={() => setAdding(true)}><Icon name="plus" /><span className="long">Añadir repertorio</span><span className="short">Añadir</span></button>
       </div>
       {items === null && !error && <p className="muted">Cargando…</p>}
       {items?.length === 0 && <p className="muted">Todavía no tienes repertorios. Pulsa "Añadir repertorio" para crear el primero.</p>}
       {items && items.length > 0 && (
-        <ul className="rep-list">
-          {items.map((r) => (
-            <li key={r.id} className="rep-row">
-              <button className="rep-item" onClick={() => onOpen(r.id)}>
-                <span className={`badge ${r.color}`}>{COLOR_LABEL[r.color]}</span>
-                <span className="rep-main">
-                  <span className="rep-name">{r.name}</span>
-                  <RepProgress p={progress.get(r.id)} total={r.moveCount} />
-                </span>
-                {(progress.get(r.id)?.due ?? 0) > 0 && <span className="due-badge" title="Posiciones que tocan repasar ya">{progress.get(r.id)!.due} por repasar</span>}
-                <span className="muted">{r.moveCount} jugadas</span>
-              </button>
-              <button className="icon" title="Estudiar" aria-label={`Estudiar ${r.name}`} disabled={r.moveCount === 0} onClick={() => onOpen(r.id, 'study')}><Icon name="play" /></button>
-              <button className="icon" title="Estadísticas" aria-label={`Estadísticas de ${r.name}`} onClick={() => onOpen(r.id, 'stats')}><Icon name="chart" /></button>
-              <button className="icon" title="Exportar a PGN" aria-label={`Exportar ${r.name} a PGN`} disabled={r.moveCount === 0}
-                onClick={() => loadRepertoire(r.id).then(({ name, repertoire }) => downloadPgn(repertoire, name)).catch((e) => setError(e.message))}><Icon name="download" /></button>
-              <button className="icon" title={offlineTitle ?? 'Propiedades'} disabled={!online} aria-label={`Propiedades de ${r.name}`} onClick={() => setEditing(r)}><Icon name="gear" /></button>
-              <button className="icon danger" title={offlineTitle ?? 'Eliminar'} disabled={!online} aria-label={`Eliminar ${r.name}`} onClick={() => setDeleting(r)}><Icon name="trash" /></button>
-            </li>
-          ))}
-        </ul>
+        <div className="rep-columns">
+          {(['white', 'black'] as const).map((color) => {
+            const list = items.filter((r) => r.color === color).sort((x, y) => x.name.localeCompare(y.name, 'es', { sensitivity: 'base' }));
+            if (!list.length) return null;
+            return (
+              <section key={color} className={`rep-col ${color}`}>
+                <h3>{color === 'white' ? 'Blancas' : 'Negras'} <span className="muted">· {list.length}</span></h3>
+                <ul className="rep-list">
+                  {list.map((r) => (
+                    <li key={r.id} className="rep-row">
+                      <button className="rep-item" onClick={() => onOpen(r.id)}>
+                        <span className="rep-main">
+                          <span className="rep-title">
+                            <span className="rep-name">{r.name}</span>
+                            {(progress.get(r.id)?.due ?? 0) > 0 && <span className="due-badge" title="Posiciones que tocan repasar ya">{progress.get(r.id)!.due} por repasar</span>}
+                          </span>
+                          <RepProgress p={progress.get(r.id)} total={r.moveCount} />
+                        </span>
+                      </button>
+                      <div className="rep-actions">
+                        <button className="icon" title="Estudiar" aria-label={`Estudiar ${r.name}`} disabled={r.moveCount === 0} onClick={() => onOpen(r.id, 'study')}><Icon name="play" /></button>
+                        <button className="icon" title="Estadísticas" aria-label={`Estadísticas de ${r.name}`} onClick={() => onOpen(r.id, 'stats')}><Icon name="chart" /></button>
+                        <button className="icon" title="Exportar a PGN" aria-label={`Exportar ${r.name} a PGN`} disabled={r.moveCount === 0}
+                          onClick={() => loadRepertoire(r.id).then(({ name, repertoire }) => downloadPgn(repertoire, name)).catch((e) => setError(e.message))}><Icon name="download" /></button>
+                        <button className="icon" title={offlineTitle ?? 'Propiedades'} disabled={!online} aria-label={`Propiedades de ${r.name}`} onClick={() => setEditing(r)}><Icon name="gear" /></button>
+                        <button className="icon danger" title={offlineTitle ?? 'Eliminar'} disabled={!online} aria-label={`Eliminar ${r.name}`} onClick={() => setDeleting(r)}><Icon name="trash" /></button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       )}
       {error && <p className="error">{error}</p>}
       {adding && (
