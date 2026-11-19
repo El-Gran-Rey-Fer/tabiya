@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Chess } from 'chessops/chess';
 import { Modal } from './Modal';
 import { chaptersColor, detectColor, emptyRepertoire, importPgn, lichessStudyId, newMoves, pgnChapters, type Color, type PgnChapter, type RepMove, type Repertoire } from '../lib/repertoire';
 import { fetchLichessStudy } from '../lib/gamesStore';
+import { loadOpenings, suggestName } from '../lib/openings';
 import { addMoves, saveRepertoire, updateRepertoire } from '../lib/store';
 
 const COLOR_NAME: Record<Color, string> = { white: 'blancas', black: 'negras' };
@@ -184,6 +185,8 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const created = useRef<string[]>([]);
+  const [namesReady, setNamesReady] = useState(false);
+  useEffect(() => { loadOpenings().then(() => setNamesReady(true)); }, []);
 
   // Leer un PGN grande cuesta: se guarda por archivo y color, no en cada tecla.
   const cache = useRef(new Map<string, ReturnType<typeof importPgn>>());
@@ -284,7 +287,7 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
         ⬆ {empty ? 'Importar desde PGN' : 'Añadir más archivos'}
       </button>
       <div className="study-link">
-        <input placeholder="o enlace de estudio de Lichess" value={url} disabled={!!busy || fetching}
+        <input placeholder="o enlace de Lichess" title="Enlace de un estudio de Lichess (público o no listado)" value={url} disabled={!!busy || fetching}
           onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) loadStudy(); }} />
         <button disabled={!url.trim() || !!busy || fetching} onClick={loadStudy}>{fetching ? 'Trayendo…' : 'Traer'}</button>
       </div>
@@ -308,6 +311,8 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
             const lower = e.name.trim().toLowerCase();
             const dup = taken.has(lower) || entries.some((o) => o.key !== e.key && o.name.trim().toLowerCase() === lower);
             const colors = new Set(e.chapters.map((c) => c.orientation).filter(Boolean));
+            // El nombre de la apertura no depende del color: vale cualquier lectura del PGN.
+            const opening = namesReady ? suggestName((p ?? parse({ ...e, color: 'white' })!).repertoire ?? emptyRepertoire('white', Chess.default())) : undefined;
             return (
               <li key={e.key} className="batch-item">
                 <div className="batch-row">
@@ -322,6 +327,12 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
                   <button className="icon" title="Quitar de la lista" aria-label={`Quitar ${e.name}`} disabled={!!busy}
                     onClick={() => setEntries((list) => list.filter((o) => o.key !== e.key))}>✕</button>
                 </div>
+                {opening && opening.trim().toLowerCase() !== lower && (
+                  <div className="batch-info">
+                    <button className="link" disabled={!!busy} title="Cambiar el nombre por el de la apertura"
+                      onClick={() => update(e.key, { name: opening })}>Usar «{opening}»</button>
+                  </div>
+                )}
                 <div className="batch-info">
                   <span className="muted">{e.source}</span>
                   {!e.color && <span className="error">No se ve claro el color: elígelo.</span>}
