@@ -5,7 +5,8 @@ import { listGames, type StoredGame } from '../lib/gamesStore';
 import { loadOpenings } from '../lib/openings';
 import type { Repertoire } from '../lib/repertoire';
 import type { CardRow } from '../lib/srs';
-import { avgElo, hardest, repertoireStats, score, type Spot, type Tally } from '../lib/stats';
+import { avgElo, hardest, PERIOD_LABEL, progress, repertoireStats, score, type Period, type Spot, type Tally } from '../lib/stats';
+import { ProgressChart } from './ProgressChart';
 import { loadCards } from '../lib/store';
 import { buildTree, lineText } from '../lib/tree';
 
@@ -25,6 +26,7 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
   const [speed, setSpeed] = useState('');
   const [year, setYear] = useState('');
   const [namesReady, setNames] = useState(false);
+  const [period, setPeriod] = useState<Period>('season');
 
   useEffect(() => {
     loadOpenings().then(() => setNames(true));
@@ -45,6 +47,8 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
   const speeds = useMemo(() => [...new Set((games ?? []).map((g) => g.speed).filter(Boolean) as Speed[])], [games]);
   const years = useMemo(() => [...new Set((games ?? []).map((g) => g.played_at?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse(), [games]);
   const hard = useMemo(() => (cards ? hardest(cards) : []), [cards]);
+  // El progreso usa ritmo pero no año: precisamente se compara en el tiempo.
+  const prog = useMemo(() => progress((games ?? []).filter((g) => !speed || g.speed === speed), period), [games, speed, period]);
 
   if (error) return <p className="error">{error}</p>;
   if (!games) return <p className="muted">Cargando…</p>;
@@ -73,6 +77,28 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
           <div><dt>Fin de preparación</dt><dd>{s.kinds.end} ({pct(s.kinds.end, n)})</dd></div>
           <div><dt>Dentro del libro</dt><dd>{s.kinds.inside} ({pct(s.kinds.inside, n)})</dd></div>
         </dl>
+      )}
+
+      <h3>¿Mejoras?</h3>
+      {prog.length < 2 ? (
+        <p className="muted">Para ver la evolución hacen falta partidas de al menos dos {period === 'quarter' ? 'trimestres' : period === 'season' ? 'temporadas' : 'años'}{speed ? ' con este ritmo' : ''}.</p>
+      ) : (
+        <>
+          <div className="games-filters">
+            {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => (
+              <button key={p} className={p === period ? 'primary' : ''} onClick={() => setPeriod(p)}>{PERIOD_LABEL[p]}</button>
+            ))}
+            <span className="muted">Los puntos huecos son periodos con menos de 3 partidas.</span>
+          </div>
+          <div className="pcharts">
+            <ProgressChart title="Te saliste tú" hint="% de partidas; mejor si baja" unit=" %" max={100}
+              points={prog.map((p) => ({ label: p.label, value: p.minePct, n: p.games }))} />
+            <ProgressChart title="Jugadas en el libro" hint="media; mejor si sube"
+              points={prog.map((p) => ({ label: p.label, value: p.bookMoves, n: p.games }))} />
+            <ProgressChart title="Puntuación" hint="% de puntos" unit=" %" max={100}
+              points={prog.map((p) => ({ label: p.label, value: p.score, n: p.games }))} />
+          </div>
+        </>
       )}
 
       {s.mine.length > 0 && (

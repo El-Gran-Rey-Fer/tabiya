@@ -104,3 +104,38 @@ export function hardest(cards: Map<string, CardRow>, n = 10) {
     .sort((a, b) => b.card.failures / b.attempts - a.card.failures / a.attempts || b.attempts - a.attempts)
     .slice(0, n);
 }
+
+// --- Progreso en el tiempo --------------------------------------------------
+
+export type Period = 'quarter' | 'season' | 'year';
+export const PERIOD_LABEL: Record<Period, string> = { quarter: 'Por trimestre', season: 'Por temporada', year: 'Por año' };
+
+/** Periodo de una fecha AAAA-MM-DD: "2025 T1", "2024-25" (temporada de septiembre a agosto) o "2025". */
+export function periodOf(date: string, p: Period): { key: string; label: string } {
+  const y = Number(date.slice(0, 4));
+  const m = Number(date.slice(5, 7));
+  if (p === 'year') return { key: `${y}`, label: `${y}` };
+  if (p === 'quarter') { const q = Math.ceil(m / 3); return { key: `${y}-${q}`, label: `${y} T${q}` }; }
+  const start = m >= 9 ? y : y - 1;
+  return { key: `${start}`, label: `${start}-${String((start + 1) % 100).padStart(2, '0')}` };
+}
+
+export interface ProgressPoint { key: string; label: string; games: number; minePct: number; bookMoves: number; score: number | undefined }
+
+/** Por periodo: % de partidas en las que te saliste tú, jugadas en el libro de media y puntuación. */
+export function progress(games: StoredGame[], p: Period): ProgressPoint[] {
+  const by = new Map<string, { label: string; games: StoredGame[] }>();
+  for (const g of games) {
+    if (!g.deviation || !g.played_at) continue;
+    const { key, label } = periodOf(g.played_at, p);
+    if (!by.has(key)) by.set(key, { label, games: [] });
+    by.get(key)!.games.push(g);
+  }
+  return [...by.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, { label, games: gs }]) => {
+    const t = tally();
+    for (const g of gs) add(t, g);
+    const mine = gs.filter((g) => g.deviation!.kind === 'mine').length;
+    const book = gs.reduce((s, g) => s + g.deviation!.bookPlies, 0) / gs.length / 2;
+    return { key, label, games: gs.length, minePct: Math.round((mine / gs.length) * 100), bookMoves: Math.round(book * 10) / 10, score: score(t) };
+  });
+}

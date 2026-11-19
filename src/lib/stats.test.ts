@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadOpenings } from './openings';
-import { hardest, repertoireStats, score } from './stats';
+import { hardest, periodOf, progress, repertoireStats, score } from './stats';
 import type { StoredGame } from './gamesStore';
 
 const g = (over: Partial<StoredGame> & { dev?: Partial<NonNullable<StoredGame['deviation']>> | null }): StoredGame => ({
@@ -31,5 +31,21 @@ describe('estadísticas', () => {
     const c = (epd: string, ok: number, ko: number) => ({ epd, fsrs: null, due: null, successes: ok, failures: ko, streak: 0 });
     const h = hardest(new Map([['a', c('a', 5, 1)], ['b', c('b', 1, 3)], ['c', c('c', 0, 1)]]));
     expect(h.map((x) => x.card.epd)).toEqual(['b', 'a']);
+  });
+});
+
+describe('progreso', () => {
+  it('periodos: trimestre, temporada (sep-ago) y año', () => {
+    expect(periodOf('2025-03-15', 'quarter').label).toBe('2025 T1');
+    expect(periodOf('2024-10-02', 'season').label).toBe('2024-25');
+    expect(periodOf('2025-08-31', 'season').label).toBe('2024-25');
+    expect(periodOf('2025-09-01', 'season').label).toBe('2025-26');
+  });
+  it('mejora: menos salidas propias y más jugadas en el libro', () => {
+    const pts = progress([
+      g({ played_at: '2022-05-01' }), g({ played_at: '2022-06-01', dev: { kind: 'gap', bookPlies: 6 } }),
+      g({ played_at: '2025-05-01', dev: { kind: 'inside', bookPlies: 20 } }),
+    ], 'year');
+    expect(pts.map((p) => [p.label, p.minePct, p.bookMoves])).toEqual([['2022', 50, 2.5], ['2025', 0, 10]]);
   });
 });
