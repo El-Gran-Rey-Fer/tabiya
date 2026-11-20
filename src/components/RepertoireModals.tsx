@@ -178,11 +178,19 @@ function entryFrom(source: string, text: string, fallbackName: string): Entry {
  * o estudio de Lichess traído. Un PGN con varios capítulos puede quedarse
  * como un solo repertorio o separarse en uno por capítulo.
  */
-export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
-  existingNames: string[]; onClose: () => void; onCreated: (ids: string[]) => void;
+export function AddRepertoiresModal({ existingNames, start, onClose, onCreated }: {
+  existingNames: string[];
+  /** Abrir directamente el selector de archivos o el campo del enlace de Lichess */
+  start?: 'pgn' | 'lichess';
+  onClose: () => void; onCreated: (ids: string[]) => void;
 }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
+  const link = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (start === 'pgn') input.current?.click();
+    if (start === 'lichess') link.current?.focus();
+  }, [start]);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [emptyName, setEmptyName] = useState('');
   const [emptyColor, setEmptyColor] = useState<Color | null>(null);
@@ -293,7 +301,7 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
         <Icon name="upload" />{empty ? t('modal.importarPgn') : t('modal.nuevo.masArchivos')}
       </button>
       <div className="study-link">
-        <input placeholder={t('modal.nuevo.enlace')} title={t('modal.nuevo.enlaceTitulo')} value={url} disabled={!!busy || fetching}
+        <input ref={link} placeholder={t('modal.nuevo.enlace')} title={t('modal.nuevo.enlaceTitulo')} value={url} disabled={!!busy || fetching}
           onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) loadStudy(); }} />
         <button disabled={!url.trim() || !!busy || fetching} onClick={loadStudy}>{fetching ? t('modal.nuevo.trayendo') : t('modal.nuevo.traer')}</button>
       </div>

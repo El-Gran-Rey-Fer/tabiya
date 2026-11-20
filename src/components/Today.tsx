@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
+import { Welcome } from './Welcome';
 import { moveLabel } from './Games';
 import { listGames, type StoredGame } from '../lib/gamesStore';
 import { listRepertoires, loadProgress, type Progress, type RepertoireSummary } from '../lib/store';
@@ -29,11 +30,12 @@ export function Today({ onOpen, onPractice, onSeeAll, onOpenAt }: {
   const [games, setGames] = useState<StoredGame[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = () => {
     listRepertoires().then(setReps).catch((e) => setError(e.message));
     loadProgress().then(setProgress).catch(() => {});
     listGames().then(setGames).catch(() => {});
-  }, []);
+  };
+  useEffect(load, []);
 
   const due = (r: RepertoireSummary) => progress.get(r.id)?.due ?? 0;
   const totalDue = reps?.reduce((n, r) => n + due(r), 0) ?? 0;
@@ -48,9 +50,18 @@ export function Today({ onOpen, onPractice, onSeeAll, onOpenAt }: {
   const today = fecha(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
   const queue = (list: RepertoireSummary[]) => list.map((r) => ({ id: r.id, name: r.name }));
 
+  const date = <p className="today-date">{today.charAt(0).toUpperCase() + today.slice(1)}</p>;
+  if (reps && reps.length === 0)
+    return (
+      <div className="today">
+        {date}
+        <Welcome onCreated={(ids) => (ids.length === 1 ? onOpen(ids[0]) : load())} />
+      </div>
+    );
+
   return (
     <div className="today">
-      <p className="today-date">{today.charAt(0).toUpperCase() + today.slice(1)}</p>
+      {date}
 
       <section className="hero">
         {reps === null && !error ? <p>{t('comun.cargando')}</p> : (
@@ -62,7 +73,7 @@ export function Today({ onOpen, onPractice, onSeeAll, onOpenAt }: {
                   <span className="hero-text">{t('hoy.porRepasar', { count: totalDue })}</span>
                 </>
               ) : (
-                <span className="hero-text big">{reps && reps.length ? t('hoy.alDia') : t('hoy.empieza')}</span>
+                <span className="hero-text big">{t('hoy.alDia')}</span>
               )}
             </div>
             {reps && reps.length > 0 && (
@@ -73,14 +84,8 @@ export function Today({ onOpen, onPractice, onSeeAll, onOpenAt }: {
               </p>
             )}
             <div className="hero-actions">
-              {reps && reps.length === 0 ? (
-                <button className="hero-btn" onClick={onSeeAll}><Icon name="plus" />{t('hoy.crear')}</button>
-              ) : (
-                <>
-                  <button className="hero-btn" disabled={totalDue === 0} onClick={() => onPractice('due', queue(withDue), queue(withNew))}><Icon name="play" />{t('hoy.practicarTodo')}</button>
-                  <button className="hero-btn ghost" disabled={totalNew === 0} onClick={() => onPractice('new', queue(withNew))}>{t('hoy.aprenderNuevas')}</button>
-                </>
-              )}
+              <button className="hero-btn" disabled={totalDue === 0} onClick={() => onPractice('due', queue(withDue), queue(withNew))}><Icon name="play" />{t('hoy.practicarTodo')}</button>
+              <button className="hero-btn ghost" disabled={totalNew === 0} onClick={() => onPractice('new', queue(withNew))}>{t('hoy.aprenderNuevas')}</button>
             </div>
           </>
         )}

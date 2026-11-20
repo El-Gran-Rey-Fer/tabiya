@@ -6,6 +6,7 @@ import { AddRepertoiresModal, DeleteModal, PropertiesModal } from './RepertoireM
 
 import { downloadPgn } from '../lib/pgnExport';
 import { Icon } from './Icon';
+import { Welcome } from './Welcome';
 import { type Progress, deleteRepertoire, listRepertoires, loadProgress, loadRepertoire, type RepertoireSummary } from '../lib/store';
 
 
@@ -34,7 +35,7 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
         <button className="primary with-ico" disabled={!online} title={offlineTitle} onClick={() => setAdding(true)}><Icon name="plus" /><span className="long">{t('biblioteca.anadir')}</span><span className="short">{t('biblioteca.anadirCorto')}</span></button>
       </div>
       {items === null && !error && <p className="muted">{t('comun.cargando')}</p>}
-      {items?.length === 0 && <p className="muted">{t('biblioteca.vacia')}</p>}
+      {items?.length === 0 && <Welcome onCreated={(ids) => (ids.length === 1 ? onOpen(ids[0]) : refresh())} />}
       {items && items.length > 0 && (
         <div className="rep-columns">
           {(['white', 'black'] as const).map((color) => {

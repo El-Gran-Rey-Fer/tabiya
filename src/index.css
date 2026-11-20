@@ -446,3 +446,19 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 .practice-done > .ico { color: var(--good); }
 .practice-done p { margin: 0; }
 .practice-done-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+
+/* Primera pantalla (cuenta sin repertorios) */
+.welcome { display: grid; gap: 22px; }
+.welcome .hero-sub { max-width: 46ch; }
+.welcome-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.welcome-steps li { display: flex; gap: 12px; align-items: flex-start; }
+.welcome-num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--ink); font-weight: 700; font-size: 0.9rem; }
+.welcome-steps li > span:last-child { padding-top: 3px; }
+.welcome-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.welcome-card { display: grid; gap: 10px; align-content: start; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.welcome-card h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 1.05rem; }
+.welcome-card p { margin: 0; color: var(--muted); }
+.welcome-card button { justify-self: start; }
+.welcome-card.gift { border-color: var(--accent); }
+.welcome > .today-section > p.muted { margin: 4px 0 0; }
+.welcome .link { text-align: left; }
