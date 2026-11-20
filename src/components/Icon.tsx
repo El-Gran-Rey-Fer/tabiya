@@ -19,6 +19,7 @@ const PATHS = {
   home: 'M3 11l9-7 9 7M5 10v10h14V10',
   alert: 'M12 3l9 16H3zM12 10v4M12 17h.01',
   check: 'M5 12.5l4.5 4.5L19 7',
+  message: 'M4 5h16v11H10l-6 4z',
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
 } as const;
 

@@ -462,5 +462,28 @@
     "lichessEsperaReintento": "Lichess pide esperar un minuto antes de volver a intentarlo.",
     "jugadaIlegal": "Jugada ilegal o mal escrita: {{san}}",
     "inicioInvalido": "Posición inicial no válida en una partida del PGN"
+  },
+  "comentarios": {
+    "boton": "Enviar comentario",
+    "titulo": "Enviar comentario",
+    "tipo": "Tipo de comentario",
+    "tipos": {
+      "fallo": "Fallo",
+      "idea": "Idea",
+      "otro": "Otro"
+    },
+    "pista": {
+      "fallo": "¿Qué estabas haciendo y qué ha pasado?",
+      "idea": "¿Qué te gustaría que hiciera Tabiya?",
+      "otro": "Cuéntanos lo que quieras"
+    },
+    "texto": "Comentario",
+    "nota": "Con el comentario se envía la pantalla en la que estás, la versión de la app y tu navegador, para poder reproducir el fallo.",
+    "enviar": "Enviar",
+    "enviando": "Enviando…",
+    "gracias": "¡Gracias! Lo leeremos con calma.",
+    "vacio": "Escribe algo antes de enviar",
+    "sinConexion": "Para enviar un comentario necesitas conexión",
+    "ajustesNota": "¿Algo no funciona o se te ocurre una mejora? Cuéntanoslo."
   }
 }

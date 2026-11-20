@@ -6,6 +6,7 @@ import { Icon, type IconName } from './components/Icon';
 import { useThemePref, type ThemePref } from './lib/useTheme';
 import type { Session } from '@supabase/supabase-js';
 import { OfflineStatus } from './components/OfflineStatus';
+import { FeedbackModal } from './components/FeedbackModal';
 import { needsOnline, useOnline } from './lib/useOnline';
 import { supabase } from './lib/supabase';
 import { Explorer } from './components/Explorer';
@@ -40,6 +41,7 @@ export default function App() {
   const [local, setLocal] = useState(false);
   const [view, setView] = useState<View>('today');
   const [practice, setPractice] = useState<{ mode: PracticeMode; queue: PracticeItem[]; newQueue?: PracticeItem[] } | null>(null);
+  const [feedback, setFeedback] = useState(false);
 
   async function openRepertoire(id: string, mode?: 'study' | 'stats', startAt?: string) {
     setError(null);
@@ -66,6 +68,7 @@ export default function App() {
 
   const go = (v: View) => { setOpen(null); setPractice(null); setView(v); };
   const active = practice ? 'today' : open ? 'reps' : view;
+  const screen = practice ? `practica:${practice.mode}` : open ? `repertorio:${open.mode ?? 'arbol'}` : view;
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -79,6 +82,7 @@ export default function App() {
         </nav>
         <div className="side-foot">
           <OfflineStatus />
+          {supabase && <button className="with-ico feedback-btn" onClick={() => setFeedback(true)}><Icon name="message" />{t('comentarios.boton')}</button>}
           <ThemePicker />
           <div className="account">
             <span title={session.user.email}>{session.user.email}</span>
@@ -91,6 +95,7 @@ export default function App() {
           <div className="brand"><img src="/logo.png" alt="" /><span>Tabiya</span></div>
           <span style={{ flex: 1 }} />
           <OfflineStatus />
+          {supabase && <button className="icon" title={t('comentarios.boton')} aria-label={t('comentarios.boton')} onClick={() => setFeedback(true)}><Icon name="message" /></button>}
         </div>
         <div className="app">
           {error && <p className="error">{error}</p>}
@@ -106,7 +111,7 @@ export default function App() {
           )}
           {!practice && !open && view === 'reps' && <Library onOpen={openRepertoire} />}
           {!practice && !open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, undefined, epd)} />}
-          {!practice && !open && view === 'settings' && <Settings session={session} />}
+          {!practice && !open && view === 'settings' && <Settings session={session} onFeedback={() => setFeedback(true)} />}
           {!practice && open && (
             <OpenRepertoire
               key={open.id + (open.startAt ?? '')}
@@ -124,6 +129,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      {feedback && <FeedbackModal screen={screen} onClose={() => setFeedback(false)} />}
     </div>
   );
 }
@@ -158,7 +164,7 @@ function ThemePicker() {
   );
 }
 
-function Settings({ session }: { session: Session }) {
+function Settings({ session, onFeedback }: { session: Session; onFeedback: () => void }) {
   const { t } = useTranslation();
   return (
     <div className="settings">
@@ -173,6 +179,13 @@ function Settings({ session }: { session: Session }) {
           <select value={i18n.language} onChange={(e) => cambiarIdioma(e.target.value as Idioma)}>
             {(Object.keys(IDIOMAS) as Idioma[]).map((k) => <option key={k} value={k}>{IDIOMAS[k].nombre}</option>)}
           </select>
+        </section>
+      )}
+      {supabase && (
+        <section>
+          <h3>{t('comentarios.titulo')}</h3>
+          <p className="muted" style={{ margin: 0 }}>{t('comentarios.ajustesNota')}</p>
+          <button className="with-ico" style={{ justifySelf: 'start' }} onClick={onFeedback}><Icon name="message" />{t('comentarios.boton')}</button>
         </section>
       )}
       <section>

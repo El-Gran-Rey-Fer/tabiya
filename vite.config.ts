@@ -12,8 +12,11 @@ const testLogin =
     ? { email: env.TEST_EMAIL.trim(), password: env.TEST_PASSWORD }
     : null
 
+// Versión que se manda con cada comentario: el commit de Vercel, o "local".
+const version = env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local'
+
 export default defineConfig({
-  define: { __TEST_LOGIN__: JSON.stringify(testLogin) },
+  define: { __TEST_LOGIN__: JSON.stringify(testLogin), __APP_VERSION__: JSON.stringify(version) },
   plugins: [
     react(),
     VitePWA({
