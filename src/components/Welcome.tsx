@@ -6,6 +6,7 @@ import { GIFT } from '../lib/gift';
 import { importPgn } from '../lib/repertoire';
 import { saveRepertoire } from '../lib/store';
 import { needsOnline, useOnline } from '../lib/useOnline';
+import { fetchLichessStudy } from '../lib/gamesStore';
 
 /** Primera pantalla de una cuenta sin repertorios: qué es Tabiya y cómo empezar. */
 export function Welcome({ onCreated }: { onCreated: (ids: string[]) => void }) {
@@ -21,9 +22,14 @@ export function Welcome({ onCreated }: { onCreated: (ids: string[]) => void }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(GIFT.pgn);
-      if (!res.ok) throw new Error(t('bienvenida.regaloError'));
-      const { repertoire } = importPgn(await res.text(), GIFT.color);
+      let text: string;
+      if (GIFT.lichessStudy) text = await fetchLichessStudy(GIFT.lichessStudy);
+      else {
+        const res = await fetch(GIFT.pgn!);
+        if (!res.ok) throw new Error(t('bienvenida.regaloError'));
+        text = await res.text();
+      }
+      const { repertoire } = importPgn(text, GIFT.color);
       if (!repertoire?.moves.size) throw new Error(t('bienvenida.regaloError'));
       onCreated([await saveRepertoire(GIFT.name, repertoire)]);
     } catch (e) {
@@ -53,9 +59,11 @@ export function Welcome({ onCreated }: { onCreated: (ids: string[]) => void }) {
         <div className="welcome-cards">
           {GIFT && (
             <div className="welcome-card gift">
-              <h3><Icon name="book" />{t('bienvenida.regaloTitulo')}</h3>
-              <p>{t('bienvenida.regaloTexto', { name: GIFT.name, author: GIFT.author })}{' '}
-                <a href={GIFT.url} target="_blank" rel="noreferrer">{t('bienvenida.regaloWeb', { author: GIFT.author })}</a></p>
+              <h3><Icon name="book" />{GIFT.author ? t('bienvenida.regaloTitulo') : t('bienvenida.ejemploTitulo')}</h3>
+              <p>
+                {GIFT.author ? t('bienvenida.regaloTexto', { name: GIFT.name, author: GIFT.author }) : t('bienvenida.ejemploTexto', { name: GIFT.name, color: t(`colorMin.${GIFT.color}`) })}{' '}
+                <a href={GIFT.url} target="_blank" rel="noreferrer">{GIFT.author ? t('bienvenida.regaloWeb', { author: GIFT.author }) : t('bienvenida.verEstudio')}</a>
+              </p>
               <button className="primary with-ico" disabled={!online || busy} title={off} onClick={addGift}>
                 <Icon name="plus" />{busy ? t('bienvenida.regaloAnadiendo') : t('bienvenida.regaloAnadir')}
               </button>
