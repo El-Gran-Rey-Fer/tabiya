@@ -34,10 +34,14 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
 }) {
   const { t } = useTranslation();
   const [cards, setCards] = useState<Map<string, CardRow> | null>(null);
+  const [cardsError, setCardsError] = useState<string | null>(null);
   useEffect(() => {
     if (!repertoireId) return;
-    loadCards(repertoireId).then(setCards).catch(() => setCards(null));
-  }, [repertoireId]);
+    loadCards(repertoireId).then(setCards).catch((e) => {
+      setCards(null);
+      setCardsError(t('explorador.errorRepasos', { error: e instanceof Error ? e.message : String(e) }));
+    });
+  }, [repertoireId, t]);
   const [introducing, setIntroducing] = useState(false);
   const [pending, setPending] = useState<Added[]>([]);
   const [confirm, setConfirm] = useState<Added | null>(null);
@@ -174,6 +178,7 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
             </div>
           )}
           {/* Los datos son de tu jugada: de la posición desde la que la juegas. */}
+          {cardsError && node.move?.ours && <p className="error">{cardsError}</p>}
           {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} card={cards.get(node.move.from)} />}
           {onTrainBranch && current && hasCardsBelow && pending.length === 0 && (
             <button className="train-branch with-ico" onClick={() => onTrainBranch(base.id)}><Icon name="play" />{t('explorador.entrenarRama')}</button>

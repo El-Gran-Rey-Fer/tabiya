@@ -211,7 +211,8 @@
     "ir": "Ir",
     "entrenarRama": "Entrenar esta rama",
     "alternativa": "¿Añadir una alternativa?",
-    "yaJuegas": "En esta posición ya juegas {{moves}}. ¿Quieres añadir también {{move}}?"
+    "yaJuegas": "En esta posición ya juegas {{moves}}. ¿Quieres añadir también {{move}}?",
+    "errorRepasos": "No se han podido cargar tus repasos de este repertorio: {{error}}"
   },
   "arbol": {
     "vacio": "El repertorio está vacío. Pulsa Introducir y mueve en el tablero para añadir líneas.",

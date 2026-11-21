@@ -142,6 +142,8 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
   return (
     <section className="games">
       <h2>{t('partidas.titulo')}</h2>
+      {error && <p className="error">{error}</p>}
+      {accounts === null && !error && <p className="muted">{t('comun.cargando')}</p>}
 
       <div className="games-accounts">
         <h3>{t('partidas.cuentas')}</h3>
@@ -177,7 +179,6 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
       </div>
 
       {busy && <p className="muted">{busy}</p>}
-      {error && <p className="error">{error}</p>}
       {last && !busy && (
         <p className="ok">
           {t('partidas.nuevas', { from: last.from, count: last.added })}
