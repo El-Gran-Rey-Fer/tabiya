@@ -187,7 +187,10 @@
       "repetido": "Ya hay otro con este nombre",
       "separar": "Separar en {{count}} repertorios, uno por capítulo",
       "fallaron": "No se pudieron crear: {{list}}.",
-      "restoCreado": " El resto sí se ha creado."
+      "restoCreado": " El resto sí se ha creado.",
+      "pegar": "Pegar",
+      "portapapelesVacio": "No hay nada copiado: copia el enlace del estudio y vuelve a pulsar Pegar.",
+      "sinPortapapeles": "No se ha podido leer lo copiado: pega el enlace en el campo."
     }
   },
   "pgn": {
