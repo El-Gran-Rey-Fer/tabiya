@@ -193,7 +193,7 @@ const devRow = (gameId: string, repId: string, d: GameDeviation) => ({
 
 /** Vuelve a calcular a qué repertorio pertenece cada partida (tras cambiar tus repertorios). */
 export async function recomputeDeviations(reps: LoadedRep[], onProgress?: (done: number, total: number) => void) {
-  const games = await listGames();
+  const games = await fetchGamePgns();
   const { error } = await db().from('game_deviations').delete().not('game_id', 'is', null);
   if (error) throw error;
   const rows: Record<string, unknown>[] = [];
@@ -208,11 +208,26 @@ export async function recomputeDeviations(reps: LoadedRep[], onProgress?: (done:
   }
 }
 
+/** Solo para recalcular: el PGN de cada partida, por páginas. */
+async function fetchGamePgns(): Promise<{ id: string; pgn: string; user_color: Color | null }[]> {
+  const { data: u } = await db().auth.getSession();
+  const uid = u.session?.user.id;
+  const out: { id: string; pgn: string; user_color: Color | null }[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = db().from('games').select('id, pgn, user_color').order('id').range(from, from + 999);
+    if (uid) q = q.eq('user_id', uid);
+    const { data, error } = await q;
+    if (error) throw error;
+    out.push(...((data ?? []) as { id: string; pgn: string; user_color: Color | null }[]));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+
 // --- Leer -------------------------------------------------------------------
 
 export interface StoredGame {
   id: string;
-  pgn: string;
   played_at: string | null;
   played_ts: string | null;
   speed: Speed | null;
@@ -236,7 +251,8 @@ async function fetchGames(): Promise<StoredGame[]> {
   const out: StoredGame[] = [];
   for (let from = 0; ; from += 1000) {
     let q = db().from('games')
-      .select('id, pgn, played_at, played_ts, speed, user_color, account, opponent, opponent_elo, result, source, source_id, game_deviations(repertoire_id, kind, ply, epd, expected, played, book_plies)')
+      // Sin el PGN: con miles de partidas son muchos megas en cada visita, y la lista no lo necesita.
+      .select('id, played_at, played_ts, speed, user_color, account, opponent, opponent_elo, result, source, source_id, game_deviations(repertoire_id, kind, ply, epd, expected, played, book_plies)')
       .order('played_at', { ascending: false, nullsFirst: false })
       .order('id') // desempate: sin él, partidas del mismo día pueden repetirse o perderse entre páginas
       .range(from, from + 999);
