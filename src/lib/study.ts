@@ -10,7 +10,7 @@ export type Status = 'due' | 'new' | 'later';
 
 export interface Plan {
   /** Posiciones con tarjeta, en orden de líneas, con su estado. */
-  order: { node: TreeNode; status: Status; due?: number; learned: boolean }[];
+  order: { node: TreeNode; status: Status; due?: number; learned: boolean; failed: boolean }[];
   statusOf: Map<string, Status>; // por id de nodo
   /** Ids de nodos cuyo subárbol tiene algo pendiente (due o new). */
   pendingBelow: Set<string>;
@@ -66,7 +66,7 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
       const real: Status = isNew(c) ? 'new' : isDue(c, opts.now) ? 'due' : 'later';
       const status: Status = opts.only && real !== opts.only ? 'later' : real;
       const due = c && !isNew(c) ? new Date(c.fsrs ? c.fsrs.due : c.due!).getTime() : undefined;
-      order.push({ node: n, status, due, learned: isLearned(c) });
+      order.push({ node: n, status, due, learned: isLearned(c), failed: (c?.failures ?? 0) > 0 });
       statusOf.set(n.id, status);
       // A mano: siempre hasta los primeros aciertos; luego, si no está aprendida y no la acertaste hace poco.
       const firstTimes = (c?.successes ?? 0) < MANUAL_FIRST_SUCCESSES;
@@ -90,9 +90,14 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
   return { order, statusOf, pendingBelow, weak, routeOf };
 }
 
+/** Primera nueva: antes las que ya has fallado (p. ej. donde te saliste en una partida). */
+export function firstNew(plan: Plan): TreeNode | undefined {
+  return (plan.order.find((o) => o.status === 'new' && o.failed) ?? plan.order.find((o) => o.status === 'new'))?.node;
+}
+
 /** Siguiente posición a repasar: la primera que toca hoy; si no hay, la primera nueva. */
 export function nextTarget(plan: Plan): TreeNode | undefined {
-  return (plan.order.find((o) => o.status === 'due') ?? plan.order.find((o) => o.status === 'new'))?.node;
+  return plan.order.find((o) => o.status === 'due')?.node ?? firstNew(plan);
 }
 
 /**

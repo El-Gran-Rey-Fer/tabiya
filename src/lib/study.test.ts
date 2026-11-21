@@ -143,3 +143,24 @@ describe('plan de repaso', () => {
     expect(nextTarget(plan)!.id).toBe('e2e4 c7c5');
   });
 });
+
+describe('posiciones nunca acertadas', () => {
+  it('una posición con solo fallos (p. ej. de una partida) se enseña con flecha', () => {
+    const failed = grade(undefined, 'x', false, now);
+    expect(isNew(failed)).toBe(true);
+    expect(isNew(grade(failed, 'x', true, now))).toBe(false);
+  });
+  it('al verla con la flecha se conservan los fallos', () => {
+    const seen = previewed('x', now, grade(undefined, 'x', false, now));
+    expect(seen.failures).toBe(1);
+    expect(isNew(seen)).toBe(false); // en la sesión, toca probarla sin flecha
+  });
+  it('entre las nuevas, primero las ya falladas', () => {
+    const { tree } = setup();
+    // Una posición tuya en mitad del árbol, fallada en una partida: va antes que las nuevas de arriba.
+    const before = [...tree.byId.values()].find((n) => n.move?.san === 'Nc6' && n.ply === 8)!;
+    const cards = new Map<string, CardRow>([[before.epd, grade(undefined, before.epd, false, now)]]);
+    const target = nextTarget(buildPlan(tree, cards, { maxDepth: 40, now }));
+    expect(target?.epd).toBe(before.epd);
+  });
+});

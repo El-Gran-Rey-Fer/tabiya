@@ -244,7 +244,9 @@
     "proximo": "Próximo repaso",
     "estado": "Estado",
     "aprendida": "Aprendida",
-    "aprendiendo": "Aprendiendo"
+    "aprendiendo": "Aprendiendo",
+    "sinAcertar_one": "Tu jugada {{san}}: aún no la has acertado ({{count}} fallo, por ejemplo en una partida).",
+    "sinAcertar_other": "Tu jugada {{san}}: aún no la has acertado ({{count}} fallos, por ejemplo en partidas)."
   },
   "grafico": {
     "partidas_one": "{{count}} partida",

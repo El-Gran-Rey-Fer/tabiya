@@ -6,7 +6,7 @@ import { GamePanel } from './GamePanel';
 import { boardMove, type RepMove, type Repertoire } from '../lib/repertoire';
 import { grade, previewed, type CardRow } from '../lib/srs';
 import { loadCards, saveReview } from '../lib/store';
-import { buildPlan, canonical, continueLine, counts, nextTarget, reviewAhead, type Plan } from '../lib/study';
+import { buildPlan, canonical, continueLine, counts, firstNew, nextTarget, reviewAhead, type Plan } from '../lib/study';
 import { buildTree, pathTo } from '../lib/tree';
 import { useStudySettings } from '../lib/useStudySettings';
 import { moveNumber } from '../lib/tree';
@@ -135,7 +135,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     setFeedback(null);
     setClock(Date.now());
     const p = plan();
-    let target = only ? p.order.find((o) => o.status === only)?.node : nextTarget(p);
+    let target = only === 'new' ? firstNew(p) : only ? p.order.find((o) => o.status === only)?.node : nextTarget(p);
     // Si no toca nada, se adelanta la que antes vaya a tocar: siempre hay algo que repasar.
     const early = target || only ? undefined : reviewAhead(p);
     if (early) target = early.node;
@@ -159,7 +159,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
 
   function record(correct: boolean, source: 'learn' | 'review') {
     const now = new Date();
-    const row = source === 'learn' ? previewed(here.epd, now) : grade(cardsRef.current.get(here.epd), here.epd, correct, now);
+    const row = source === 'learn' ? previewed(here.epd, now, cardsRef.current.get(here.epd)) : grade(cardsRef.current.get(here.epd), here.epd, correct, now);
     const next = new Map(cardsRef.current).set(here.epd, row);
     cardsRef.current = next;
     setCards(next);

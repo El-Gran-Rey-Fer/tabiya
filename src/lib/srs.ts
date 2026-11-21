@@ -57,17 +57,22 @@ export interface CardRow {
   streak: number;
 }
 
-/** Nunca vista: toca enseñarla con la flecha. */
-export const isNew = (c: CardRow | undefined) => !c || (!c.fsrs && !c.due) || c.fsrs?.state === State.New;
+/**
+ * Toca enseñarla con la flecha: nunca vista, o nunca acertada. Una posición
+ * que solo tiene fallos (por ejemplo, porque te saliste ahí en una partida)
+ * aún no te la sabes: preguntártela sin flecha no tiene sentido.
+ */
+export const isNew = (c: CardRow | undefined) =>
+  !c || (!c.fsrs && !c.due) || c.fsrs?.state === State.New || (!!c.fsrs && !c.successes);
 /** Toca repasarla ya (incluida una vista con la flecha cuyo plazo ha pasado). */
 export const isDue = (c: CardRow | undefined, now: Date) =>
   !!c && !isNew(c) && new Date(c.fsrs ? c.fsrs.due : c.due!) <= now;
 
 /** Vista por primera vez con la flecha: no se puntúa, solo se programa la prueba. */
-export function previewed(epd: string, now: Date): CardRow {
+export function previewed(epd: string, now: Date, prev?: CardRow): CardRow {
   return {
     epd, fsrs: null, due: new Date(now.getTime() + PREVIEW_MINUTES * 60e3).toISOString(),
-    successes: 0, failures: 0, streak: 0,
+    successes: 0, failures: prev?.failures ?? 0, streak: 0, // los fallos anteriores se conservan
   };
 }
 
