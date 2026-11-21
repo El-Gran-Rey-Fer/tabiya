@@ -284,7 +284,9 @@
     "porRepasarCorto": "Por repasar",
     "atajos": "Atajos: <kbd>Espacio</kbd> siguiente línea",
     "atajosArbol": " · <kbd>A</kbd> ver árbol",
-    "salir": "Salir"
+    "salir": "Salir",
+    "nuevaVarias": "Tu repertorio tiene {{count}} jugadas aquí: juega la de cualquier flecha. Las demás saldrán en otras líneas.",
+    "varias": "Aquí tienes {{count}} jugadas en tu repertorio: vale cualquiera."
   },
   "ritmo": {
     "bullet": "Bala",

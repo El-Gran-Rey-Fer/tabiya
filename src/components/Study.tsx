@@ -248,11 +248,17 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   const left = c?.due ?? 0;
   const pct = done + left > 0 ? (100 * done) / (done + left) : 0;
 
+  // Varias jugadas tuyas en la misma posición: cualquiera vale.
+  const options = new Set(ours.map((c) => c.move!.san)).size;
+  const several = options > 1 ? t('estudio.varias', { count: options }) : null;
   let prompt: string = '', hint: string | null = null;
   if (phase === 'loading') prompt = t('comun.cargando');
-  else if (phase === 'auto') { prompt = t('estudio.miraLinea'); hint = t('estudio.miraLineaHint'); }
-  else if (phase === 'answer' && preview) { prompt = t('estudio.nueva'); hint = t('estudio.nuevaHint'); }
-  else if (phase === 'answer') { prompt = t('estudio.pregunta'); hint = rivalLabel ? t('estudio.rivalJugo', { move: rivalLabel }) : null; }
+  if (phase === 'auto') { prompt = t('estudio.miraLinea'); hint = t('estudio.miraLineaHint'); }
+  else if (phase === 'answer' && preview) { prompt = t('estudio.nueva'); hint = several ? t('estudio.nuevaVarias', { count: options }) : t('estudio.nuevaHint'); }
+  else if (phase === 'answer') {
+    prompt = t('estudio.pregunta');
+    hint = [rivalLabel ? t('estudio.rivalJugo', { move: rivalLabel }) : null, several].filter(Boolean).join(' ') || null;
+  }
   else if (phase === 'fix') { prompt = t('estudio.corrige'); hint = t('estudio.corrigeHint'); }
   else if (phase === 'end') { prompt = t('estudio.fin'); hint = t('estudio.finHint'); }
   else if (phase === 'done') { prompt = t('estudio.nada'); hint = branch ? t('estudio.nadaRama') : t('estudio.nadaRepertorio'); }
