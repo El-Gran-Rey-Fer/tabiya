@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n, { cambiarIdioma, IDIOMAS, type Idioma } from './i18n';
 import { Login, signOut } from './components/Auth';
 import { Icon, type IconName } from './components/Icon';
 import { useThemePref, type ThemePref } from './lib/useTheme';
 import type { Session } from '@supabase/supabase-js';
 import { OfflineStatus } from './components/OfflineStatus';
-import { NEEDS_ONLINE, useOnline } from './lib/useOnline';
+import { needsOnline, useOnline } from './lib/useOnline';
 import { supabase } from './lib/supabase';
 import { Explorer } from './components/Explorer';
 import { Study } from './components/Study';
@@ -31,6 +33,7 @@ interface Open {
 }
 
 export default function App() {
+  const { t } = useTranslation();
   const session = useSession();
   const [open, setOpen] = useState<Open | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,8 +57,8 @@ export default function App() {
       <div className="app">
         <header>
           <div className="brand"><img src="/logo.png" alt="" /><span>Tabiya</span></div>
-          {supabase && <button onClick={() => setLocal(false)}>Entrar</button>}
-          {!supabase && <span className="muted">Sin servidor configurado: modo local</span>}
+          {supabase && <button onClick={() => setLocal(false)}>{t('comun.entrar')}</button>}
+          {!supabase && <span className="muted">{t('local.sinServidor')}</span>}
         </header>
         <LocalMode />
       </div>
@@ -67,10 +70,10 @@ export default function App() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand"><img src="/logo.png" alt="" /><span>Tabiya</span></div>
-        <nav className="side-nav" aria-label="Principal">
+        <nav className="side-nav" aria-label={t('nav.principal')}>
           {SECTIONS.map((s) => (
             <button key={s.view} className={active === s.view ? 'active' : ''} aria-current={active === s.view ? 'page' : undefined} onClick={() => go(s.view)}>
-              <Icon name={s.icon} size={20} />{s.label}
+              <Icon name={s.icon} size={20} />{t(s.label)}
             </button>
           ))}
         </nav>
@@ -79,7 +82,7 @@ export default function App() {
           <ThemePicker />
           <div className="account">
             <span title={session.user.email}>{session.user.email}</span>
-            {supabase && <button className="icon" title="Salir" aria-label="Salir" onClick={signOut}><Icon name="logout" /></button>}
+            {supabase && <button className="icon" title={t('comun.salir')} aria-label={t('comun.salir')} onClick={signOut}><Icon name="logout" /></button>}
           </div>
         </div>
       </aside>
@@ -114,10 +117,10 @@ export default function App() {
           )}
         </div>
       </div>
-      <nav className="bottom-nav" aria-label="Principal">
+      <nav className="bottom-nav" aria-label={t('nav.principal')}>
         {SECTIONS.map((s) => (
           <button key={s.view} className={active === s.view ? 'active' : ''} aria-current={active === s.view ? 'page' : undefined} onClick={() => go(s.view)}>
-            <Icon name={s.icon} size={24} />{s.label}
+            <Icon name={s.icon} size={24} />{t(s.label)}
           </button>
         ))}
       </nav>
@@ -126,28 +129,29 @@ export default function App() {
 }
 
 type View = 'today' | 'reps' | 'games' | 'settings';
-const SECTIONS: { view: View; label: string; icon: IconName }[] = [
-  { view: 'today', label: 'Hoy', icon: 'home' },
-  { view: 'reps', label: 'Repertorios', icon: 'book' },
-  { view: 'games', label: 'Partidas', icon: 'clock' },
-  { view: 'settings', label: 'Ajustes', icon: 'gear' },
+const SECTIONS: { view: View; label: 'nav.hoy' | 'nav.repertorios' | 'nav.partidas' | 'nav.ajustes'; icon: IconName }[] = [
+  { view: 'today', label: 'nav.hoy', icon: 'home' },
+  { view: 'reps', label: 'nav.repertorios', icon: 'book' },
+  { view: 'games', label: 'nav.partidas', icon: 'clock' },
+  { view: 'settings', label: 'nav.ajustes', icon: 'gear' },
 ];
 
-const THEMES: { value: ThemePref; label: string }[] = [
-  { value: 'light', label: 'Claro' },
-  { value: 'dark', label: 'Oscuro' },
-  { value: 'auto', label: 'Auto' },
+const THEMES: { value: ThemePref; label: 'tema.claro' | 'tema.oscuro' | 'tema.auto' }[] = [
+  { value: 'light', label: 'tema.claro' },
+  { value: 'dark', label: 'tema.oscuro' },
+  { value: 'auto', label: 'tema.auto' },
 ];
 
 /** Claro, oscuro o el del sistema. */
 function ThemePicker() {
+  const { t } = useTranslation();
   const [pref, setPref] = useThemePref();
   return (
     <div className="theme">
-      <span className="theme-label" id="tema">Tema</span>
+      <span className="theme-label" id="tema">{t('tema.titulo')}</span>
       <div className="theme-pick" role="radiogroup" aria-labelledby="tema">
-        {THEMES.map((t) => (
-          <button key={t.value} role="radio" aria-checked={pref === t.value} onClick={() => setPref(t.value)}>{t.label}</button>
+        {THEMES.map((m) => (
+          <button key={m.value} role="radio" aria-checked={pref === m.value} onClick={() => setPref(m.value)}>{t(m.label)}</button>
         ))}
       </div>
     </div>
@@ -155,17 +159,26 @@ function ThemePicker() {
 }
 
 function Settings({ session }: { session: Session }) {
+  const { t } = useTranslation();
   return (
     <div className="settings">
-      <h2>Ajustes</h2>
+      <h2>{t('ajustes.titulo')}</h2>
       <section>
         <ThemePicker />
-        <p className="muted" style={{ margin: 0 }}>En automático, sigue el tema del sistema de este dispositivo.</p>
+        <p className="muted" style={{ margin: 0 }}>{t('tema.autoNota')}</p>
       </section>
+      {Object.keys(IDIOMAS).length > 1 && (
+        <section>
+          <h3>{t('ajustes.idioma')}</h3>
+          <select value={i18n.language} onChange={(e) => cambiarIdioma(e.target.value as Idioma)}>
+            {(Object.keys(IDIOMAS) as Idioma[]).map((k) => <option key={k} value={k}>{IDIOMAS[k].nombre}</option>)}
+          </select>
+        </section>
+      )}
       <section>
-        <h3>Cuenta</h3>
+        <h3>{t('ajustes.cuenta')}</h3>
         <span>{session.user.email}</span>
-        {supabase && <button className="with-ico" style={{ justifySelf: 'start' }} onClick={signOut}><Icon name="logout" />Salir</button>}
+        {supabase && <button className="with-ico" style={{ justifySelf: 'start' }} onClick={signOut}><Icon name="logout" />{t('comun.salir')}</button>}
       </section>
     </div>
   );
@@ -174,6 +187,7 @@ function Settings({ session }: { session: Session }) {
 function OpenRepertoire({ open, onBack, onReload }: {
   open: Open; onBack: () => void; onReload: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
   // false = explorando; { branch } = estudiando (sin branch, todo el repertorio)
   const [studying, setStudying] = useState<false | { branch?: string }>(open.mode === 'study' ? {} : false);
@@ -185,7 +199,7 @@ function OpenRepertoire({ open, onBack, onReload }: {
   if (studying)
     return (
       <Study key={studying.branch ?? ''} repertoireId={open.id} rep={open.repertoire} branch={studying.branch}
-        title={studying.branch ? 'Entrenar rama' : 'Estudiar'}
+        title={studying.branch ? t('repertorio.entrenarRama') : t('repertorio.estudiar')}
         subtitle={studying.branch ? `${open.name}: ${lineText(buildTree(open.repertoire), studying.branch)}` : open.name}
         onExit={() => setStudying(false)} onShowTree={() => setStudying(false)} />
     );
@@ -194,9 +208,9 @@ function OpenRepertoire({ open, onBack, onReload }: {
     return (
       <>
         <div className="rep-header">
-          <button className="with-ico" onClick={onBack}><Icon name="back" />Mis repertorios</button>
-          <button className="with-ico" onClick={() => setStats(false)} title={`Volver al árbol de ${open.name}`}><Icon name="tree" />Ver el árbol</button>
-          <h2>Estadísticas</h2>
+          <button className="with-ico" onClick={onBack}><Icon name="back" />{t('repertorio.misRepertorios')}</button>
+          <button className="with-ico" onClick={() => setStats(false)} title={t('repertorio.volverArbol', { name: open.name })}><Icon name="tree" />{t('repertorio.verArbol')}</button>
+          <h2>{t('repertorio.estadisticas')}</h2>
         </div>
         <RepStats repertoireId={open.id} rep={open.repertoire} onOpenAt={(epd) => { setStartAt(epd); setStats(false); }} />
       </>
@@ -205,14 +219,14 @@ function OpenRepertoire({ open, onBack, onReload }: {
   return (
     <>
       <div className="rep-header">
-        <button className="with-ico" onClick={onBack}><Icon name="back" />Mis repertorios</button>
+        <button className="with-ico" onClick={onBack}><Icon name="back" />{t('repertorio.misRepertorios')}</button>
         <h2>{open.name}</h2>
-        <button className="with-ico" onClick={() => setStats(true)}><Icon name="chart" />Estadísticas</button>
-        <button className="primary with-ico" disabled={!cards} onClick={() => setStudying({})}><Icon name="play" />Estudiar</button>
-        <button disabled={!online} title={online ? 'Propiedades' : NEEDS_ONLINE} onClick={() => setModal('props')} className="icon" aria-label="Propiedades"><Icon name="gear" /></button>
-        <button disabled={!online} title={online ? 'Añadir líneas desde PGN' : NEEDS_ONLINE} onClick={() => setModal('add')} className="icon" aria-label="Añadir líneas desde PGN"><Icon name="upload" /></button>
-        <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0} className="icon" title="Exportar a PGN" aria-label="Exportar a PGN"><Icon name="download" /></button>
-        <button className="danger icon" disabled={!online} title={online ? 'Borrar repertorio' : NEEDS_ONLINE} onClick={() => setModal('delete')} aria-label="Borrar repertorio"><Icon name="trash" /></button>
+        <button className="with-ico" onClick={() => setStats(true)}><Icon name="chart" />{t('repertorio.estadisticas')}</button>
+        <button className="primary with-ico" disabled={!cards} onClick={() => setStudying({})}><Icon name="play" />{t('repertorio.estudiar')}</button>
+        <button disabled={!online} title={online ? t('repertorio.propiedades') : needsOnline()} onClick={() => setModal('props')} className="icon" aria-label={t('repertorio.propiedades')}><Icon name="gear" /></button>
+        <button disabled={!online} title={online ? t('repertorio.anadirPgn') : needsOnline()} onClick={() => setModal('add')} className="icon" aria-label={t('repertorio.anadirPgn')}><Icon name="upload" /></button>
+        <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0} className="icon" title={t('repertorio.exportarPgn')} aria-label={t('repertorio.exportarPgn')}><Icon name="download" /></button>
+        <button className="danger icon" disabled={!online} title={online ? t('repertorio.borrar') : needsOnline()} onClick={() => setModal('delete')} aria-label={t('repertorio.borrar')}><Icon name="trash" /></button>
       </div>
       <Explorer key={startAt ?? ''} rep={open.repertoire} repertoireId={open.id} startAt={startAt} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { await addMoves(open.id, moves); await onReload(); }} />
       {modal === 'props' && (
@@ -231,15 +245,16 @@ function OpenRepertoire({ open, onBack, onReload }: {
 
 /** Sin sesión: se puede probar con un PGN, pero no se guarda nada. */
 function LocalMode() {
+  const { t } = useTranslation();
   const [color, setColor] = useState<Color>('white');
   const [rep, setRep] = useState<Repertoire | null>(null);
   return (
     <>
-      <p className="muted">Modo de prueba: sube un PGN para verlo como árbol. No se guarda nada; entra con tu cuenta para guardar tus repertorios.</p>
+      <p className="muted">{t('local.nota')}</p>
       <section className="import">
         <select value={color} onChange={(e) => setColor(e.target.value as Color)}>
-          <option value="white">Juego con blancas</option>
-          <option value="black">Juego con negras</option>
+          <option value="white">{t('local.juegoBlancas')}</option>
+          <option value="black">{t('local.juegoNegras')}</option>
         </select>
         <input type="file" accept=".pgn,text/plain" onChange={async (e) => {
           const f = e.target.files?.[0];

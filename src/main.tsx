@@ -9,6 +9,7 @@ import '@fontsource/bitter/latin-600.css'
 import '@fontsource/bitter/latin-700.css'
 import './index.css'
 import { applyTheme } from './lib/useTheme'
+import './i18n'
 import App from './App.tsx'
 
 // La app se guarda para funcionar sin conexión. Cuando hay una versión nueva,

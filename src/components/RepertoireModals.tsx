@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Chess } from 'chessops/chess';
+import { Trans, useTranslation } from 'react-i18next';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 import { chaptersColor, detectColor, emptyRepertoire, importPgn, lichessStudyId, newMoves, pgnChapters, type Color, type PgnChapter, type RepMove, type Repertoire } from '../lib/repertoire';
@@ -7,7 +8,6 @@ import { fetchLichessStudy } from '../lib/gamesStore';
 import { loadOpenings, suggestName } from '../lib/openings';
 import { addMoves, saveRepertoire, updateRepertoire } from '../lib/store';
 
-const COLOR_NAME: Record<Color, string> = { white: 'blancas', black: 'negras' };
 const ourCount = (moves: RepMove[]) => moves.filter((m) => m.ours).length;
 const allMoves = (rep: Repertoire) => [...rep.moves.values()].flat();
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -19,6 +19,7 @@ interface LoadedPgn {
 }
 
 function PgnPicker({ loaded, onLoad }: { loaded: LoadedPgn | null; onLoad: (p: LoadedPgn) => void }) {
+  const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="pgn-picker">
@@ -29,7 +30,7 @@ function PgnPicker({ loaded, onLoad }: { loaded: LoadedPgn | null; onLoad: (p: L
         onLoad({ fileName: f.name, text, detected: detectColor(text) });
         e.target.value = '';
       }} />
-      <button className="primary with-ico" onClick={() => input.current?.click()}><Icon name="upload" />Importar desde PGN</button>
+      <button className="primary with-ico" onClick={() => input.current?.click()}><Icon name="upload" />{t('modal.importarPgn')}</button>
       {loaded && <span className="muted">{loaded.fileName}</span>}
     </div>
   );
@@ -39,6 +40,7 @@ function PgnPicker({ loaded, onLoad }: { loaded: LoadedPgn | null; onLoad: (p: L
 export function AddPgnModal({ id, name, rep, onClose, onAdded }: {
   id: string; name: string; rep: Repertoire; onClose: () => void; onAdded: () => void;
 }) {
+  const { t } = useTranslation();
   const [pgn, setPgn] = useState<LoadedPgn | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,41 +64,42 @@ export function AddPgnModal({ id, name, rep, onClose, onAdded }: {
 
   return (
     <Modal
-      title={`Añadir líneas a "${name}"`}
+      title={t('modal.anadirLineas.titulo', { name })}
       onClose={onClose}
       footer={<>
-        <button onClick={onClose}>Cancelar</button>
-        <button className="primary" disabled={fresh.length === 0 || busy} onClick={add}>{busy ? 'Añadiendo…' : 'Añadir'}</button>
+        <button onClick={onClose}>{t('comun.cancelar')}</button>
+        <button className="primary" disabled={fresh.length === 0 || busy} onClick={add}>{busy ? t('modal.anadirLineas.anadiendo') : t('comun.anadir')}</button>
       </>}
     >
-      <p className="muted">Repertorio de {COLOR_NAME[rep.color]}. Solo se añaden las jugadas que no estén ya.</p>
+      <p className="muted">{t('modal.anadirLineas.nota', { color: t(`colorMin.${rep.color}`) })}</p>
       <PgnPicker loaded={pgn} onLoad={setPgn} />
       {pgn?.detected && pgn.detected !== rep.color && (
-        <p className="error">Ojo: por las variantes, este PGN parece de {COLOR_NAME[pgn.detected]}.</p>
+        <p className="error">{t('modal.anadirLineas.ojoColor', { color: t(`colorMin.${pgn.detected}`) })}</p>
       )}
-      {parsed && <p>{freshOurs} jugadas tuyas nuevas · {total - freshOurs} ya estaban en el repertorio{fresh.length > freshOurs && ` (y ${fresh.length - freshOurs} respuestas nuevas del rival)`}</p>}
-      {parsed && parsed.errors.length > 0 && <p className="error">{parsed.errors.length} jugadas no se pudieron leer y se ignorarán.</p>}
+      {parsed && <p>{t('modal.anadirLineas.resumen', { nuevas: freshOurs, ya: total - freshOurs })}{fresh.length > freshOurs && t('modal.anadirLineas.rival', { count: fresh.length - freshOurs })}</p>}
+      {parsed && parsed.errors.length > 0 && <p className="error">{t('modal.anadirLineas.ilegibles', { count: parsed.errors.length })}</p>}
       {error && <p className="error">{error}</p>}
     </Modal>
   );
 }
 
 export function DeleteModal({ name, onClose, onConfirm }: { name: string; onClose: () => void; onConfirm: () => Promise<void> }) {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <Modal
-      title="Borrar repertorio"
+      title={t('modal.borrar.titulo')}
       onClose={onClose}
       footer={<>
-        <button onClick={onClose}>Cancelar</button>
+        <button onClick={onClose}>{t('comun.cancelar')}</button>
         <button className="danger" disabled={busy} onClick={async () => {
           setBusy(true);
           try { await onConfirm(); } catch (e) { setError(errMsg(e)); setBusy(false); }
-        }}>{busy ? 'Borrando…' : 'Borrar'}</button>
+        }}>{busy ? t('modal.borrar.borrando') : t('modal.borrar.boton')}</button>
       </>}
     >
-      <p>¿Seguro que quieres borrar <strong>{name}</strong>? Se borrarán todas sus líneas y no se puede deshacer.</p>
+      <p><Trans i18nKey="modal.borrar.seguro" values={{ name }} components={{ strong: <strong /> }} /></p>
       {error && <p className="error">{error}</p>}
     </Modal>
   );
@@ -106,6 +109,7 @@ export function DeleteModal({ name, onClose, onConfirm }: { name: string; onClos
 export function PropertiesModal({ id, name, color, onClose, onSaved }: {
   id: string; name: string; color: Color; onClose: () => void; onSaved: (name: string, color: Color) => void;
 }) {
+  const { t } = useTranslation();
   const [newName, setNewName] = useState(name);
   const [newColor, setNewColor] = useState<Color>(color);
   const [busy, setBusy] = useState(false);
@@ -126,23 +130,23 @@ export function PropertiesModal({ id, name, color, onClose, onSaved }: {
 
   return (
     <Modal
-      title="Propiedades del repertorio"
+      title={t('modal.propiedades.titulo')}
       onClose={onClose}
       footer={<>
-        <button onClick={onClose}>Cancelar</button>
-        <button className="primary" disabled={!newName.trim() || !changed || busy} onClick={save}>{busy ? 'Guardando…' : 'Guardar'}</button>
+        <button onClick={onClose}>{t('comun.cancelar')}</button>
+        <button className="primary" disabled={!newName.trim() || !changed || busy} onClick={save}>{busy ? t('comun.guardando') : t('comun.guardar')}</button>
       </>}
     >
-      <input autoFocus placeholder="Nombre del repertorio" value={newName} onChange={(e) => setNewName(e.target.value)}
+      <input autoFocus placeholder={t('modal.propiedades.nombre')} value={newName} onChange={(e) => setNewName(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && newName.trim() && changed && !busy) save(); }} />
       <fieldset>
-        <legend>Color del repertorio</legend>
+        <legend>{t('modal.propiedades.color')}</legend>
         {(['white', 'black'] as Color[]).map((c) => (
-          <label key={c}><input type="radio" name="edit-color" checked={newColor === c} onChange={() => setNewColor(c)} /> {c === 'white' ? 'Blancas' : 'Negras'}</label>
+          <label key={c}><input type="radio" name="edit-color" checked={newColor === c} onChange={() => setNewColor(c)} /> {t(`color.${c}`)}</label>
         ))}
       </fieldset>
       {newColor !== color && (
-        <p className="error">Al cambiar a {COLOR_NAME[newColor]}, las jugadas que eran tuyas pasarán a ser del rival y al revés.</p>
+        <p className="error">{t('modal.propiedades.cambioColor', { color: t(`colorMin.${newColor}`) })}</p>
       )}
       {error && <p className="error">{error}</p>}
     </Modal>
@@ -177,6 +181,7 @@ function entryFrom(source: string, text: string, fallbackName: string): Entry {
 export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
   existingNames: string[]; onClose: () => void; onCreated: (ids: string[]) => void;
 }) {
+  const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [emptyName, setEmptyName] = useState('');
@@ -215,12 +220,12 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
 
   async function loadStudy() {
     const id = lichessStudyId(url);
-    if (!id) return setError('Ese enlace no parece de un estudio de Lichess (lichess.org/study/...).');
+    if (!id) return setError(t('modal.nuevo.enlaceMalo'));
     setFetching(true);
     setError(null);
     try {
       const text = await fetchLichessStudy(id.study, id.chapter);
-      setEntries((list) => [...list, entryFrom('Lichess', text, 'Estudio de Lichess')]);
+      setEntries((list) => [...list, entryFrom('Lichess', text, t('modal.nuevo.estudioLichess'))]);
       setUrl('');
     } catch (e) {
       setError(errMsg(e));
@@ -239,7 +244,7 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
   async function create() {
     setError(null);
     if (empty) {
-      setBusy('Creando…');
+      setBusy(t('modal.nuevo.creando'));
       try {
         onCreated([await saveRepertoire(emptyName.trim(), emptyRepertoire(emptyColor!, Chess.default()))]);
       } catch (e) {
@@ -251,7 +256,7 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
     const failed: string[] = [];
     const left: Entry[] = [];
     for (let i = 0; i < entries.length; i++) {
-      setBusy(`Creando ${i + 1} de ${entries.length}…`);
+      setBusy(t('modal.nuevo.creandoN', { i: i + 1, n: entries.length }));
       try {
         created.current.push(await saveRepertoire(entries[i].name.trim(), parsed[i]!.repertoire!));
       } catch (e) {
@@ -263,7 +268,7 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
     if (failed.length === 0) return onCreated(created.current);
     // Se quedan solo los que fallaron, para poder reintentar.
     setEntries(left);
-    setError(`No se pudieron crear: ${failed.join(', ')}.${created.current.length ? ' El resto sí se ha creado.' : ''}`);
+    setError(t('modal.nuevo.fallaron', { list: failed.join(', ') }) + (created.current.length ? t('modal.nuevo.restoCreado') : ''));
   }
 
   const close = () => (created.current.length ? onCreated(created.current) : onClose());
@@ -271,12 +276,12 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
 
   return (
     <Modal
-      title="Añadir repertorio"
+      title={t('modal.nuevo.titulo')}
       onClose={busy ? () => {} : close}
       footer={<>
-        <button onClick={close} disabled={!!busy}>Cancelar</button>
+        <button onClick={close} disabled={!!busy}>{t('comun.cancelar')}</button>
         <button className="primary" disabled={!ready || !!busy} onClick={create}>
-          {busy ?? (n > 1 ? `Crear ${n} repertorios` : 'Crear')}
+          {busy ?? (n > 1 ? t('modal.nuevo.crearN', { count: n }) : t('comun.crear'))}
         </button>
       </>}
     >
@@ -285,22 +290,22 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
         e.target.value = '';
       }} />
       <button className="primary with-ico" style={{ justifyContent: 'center' }} disabled={!!busy} onClick={() => input.current?.click()}>
-        <Icon name="upload" />{empty ? 'Importar desde PGN' : 'Añadir más archivos'}
+        <Icon name="upload" />{empty ? t('modal.importarPgn') : t('modal.nuevo.masArchivos')}
       </button>
       <div className="study-link">
-        <input placeholder="o enlace de Lichess" title="Enlace de un estudio de Lichess (público o no listado)" value={url} disabled={!!busy || fetching}
+        <input placeholder={t('modal.nuevo.enlace')} title={t('modal.nuevo.enlaceTitulo')} value={url} disabled={!!busy || fetching}
           onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) loadStudy(); }} />
-        <button disabled={!url.trim() || !!busy || fetching} onClick={loadStudy}>{fetching ? 'Trayendo…' : 'Traer'}</button>
+        <button disabled={!url.trim() || !!busy || fetching} onClick={loadStudy}>{fetching ? t('modal.nuevo.trayendo') : t('modal.nuevo.traer')}</button>
       </div>
 
       {empty ? (
         <>
-          <p className="muted">O créalo vacío, para añadir líneas más adelante:</p>
-          <input placeholder="Nombre del repertorio" value={emptyName} onChange={(e) => setEmptyName(e.target.value)} />
+          <p className="muted">{t('modal.nuevo.vacio')}</p>
+          <input placeholder={t('modal.propiedades.nombre')} value={emptyName} onChange={(e) => setEmptyName(e.target.value)} />
           <fieldset>
-            <legend>Color del repertorio</legend>
+            <legend>{t('modal.propiedades.color')}</legend>
             {(['white', 'black'] as Color[]).map((c) => (
-              <label key={c}><input type="radio" name="color" checked={emptyColor === c} onChange={() => setEmptyColor(c)} /> {c === 'white' ? 'Blancas' : 'Negras'}</label>
+              <label key={c}><input type="radio" name="color" checked={emptyColor === c} onChange={() => setEmptyColor(c)} /> {t(`color.${c}`)}</label>
             ))}
           </fieldset>
         </>
@@ -317,34 +322,34 @@ export function AddRepertoiresModal({ existingNames, onClose, onCreated }: {
             return (
               <li key={e.key} className="batch-item">
                 <div className="batch-row">
-                  <input aria-label={`Nombre (${e.source})`} value={e.name} disabled={!!busy}
+                  <input aria-label={t('modal.nuevo.nombreDe', { source: e.source })} value={e.name} disabled={!!busy}
                     onChange={(ev) => update(e.key, { name: ev.target.value })} />
-                  <select aria-label={`Color de ${e.name}`} value={e.color ?? ''} disabled={!!busy}
+                  <select aria-label={t('modal.nuevo.colorDe', { name: e.name })} value={e.color ?? ''} disabled={!!busy}
                     onChange={(ev) => update(e.key, { color: ev.target.value as Color })}>
-                    {!e.color && <option value="" disabled>Color…</option>}
-                    <option value="white">Blancas</option>
-                    <option value="black">Negras</option>
+                    {!e.color && <option value="" disabled>{t('modal.nuevo.colorPlaceholder')}</option>}
+                    <option value="white">{t('color.white')}</option>
+                    <option value="black">{t('color.black')}</option>
                   </select>
-                  <button className="icon" title="Quitar de la lista" aria-label={`Quitar ${e.name}`} disabled={!!busy}
+                  <button className="icon" title={t('modal.nuevo.quitar')} aria-label={t('modal.nuevo.quitarDe', { name: e.name })} disabled={!!busy}
                     onClick={() => setEntries((list) => list.filter((o) => o.key !== e.key))}><Icon name="close" /></button>
                 </div>
                 {opening && opening.trim().toLowerCase() !== lower && (
                   <div className="batch-info">
-                    <button className="link" disabled={!!busy} title="Cambiar el nombre por el de la apertura"
-                      onClick={() => update(e.key, { name: opening })}>Usar «{opening}»</button>
+                    <button className="link" disabled={!!busy} title={t('modal.nuevo.usarAperturaTitulo')}
+                      onClick={() => update(e.key, { name: opening })}>{t('modal.nuevo.usarApertura', { opening })}</button>
                   </div>
                 )}
                 <div className="batch-info">
                   <span className="muted">{e.source}</span>
-                  {!e.color && <span className="error">No se ve claro el color: elígelo.</span>}
-                  {e.color && p?.repertoire && <span className="muted">{ours} jugadas tuyas{e.chapters.length > 1 && ` en ${e.chapters.length} capítulos`}</span>}
-                  {e.color && !p?.repertoire?.moves.size && <span className="error">No tiene jugadas que se puedan leer</span>}
-                  {e.detected && e.color && e.detected !== e.color && <span className="error">Parece de {COLOR_NAME[e.detected]}</span>}
-                  {colors.size > 1 && <span className="error">Mezcla capítulos de blancas y negras</span>}
-                  {p && p.errors.length > 0 && <span className="error">{p.errors.length} jugadas ilegibles, se ignorarán</span>}
-                  {dup && <span className="muted">Ya hay otro con este nombre</span>}
+                  {!e.color && <span className="error">{t('modal.nuevo.colorDudoso')}</span>}
+                  {e.color && p?.repertoire && <span className="muted">{t('modal.nuevo.tuyas', { count: ours })}{e.chapters.length > 1 && t('modal.nuevo.enCapitulos', { count: e.chapters.length })}</span>}
+                  {e.color && !p?.repertoire?.moves.size && <span className="error">{t('modal.nuevo.sinJugadas')}</span>}
+                  {e.detected && e.color && e.detected !== e.color && <span className="error">{t('modal.nuevo.pareceDe', { color: t(`colorMin.${e.detected}`) })}</span>}
+                  {colors.size > 1 && <span className="error">{t('modal.nuevo.mezcla')}</span>}
+                  {p && p.errors.length > 0 && <span className="error">{t('modal.nuevo.ilegibles', { count: p.errors.length })}</span>}
+                  {dup && <span className="muted">{t('modal.nuevo.repetido')}</span>}
                   {e.chapters.length > 1 && (
-                    <button className="link" disabled={!!busy} onClick={() => split(e)}>Separar en {e.chapters.length} repertorios, uno por capítulo</button>
+                    <button className="link" disabled={!!busy} onClick={() => split(e)}>{t('modal.nuevo.separar', { count: e.chapters.length })}</button>
                   )}
                 </div>
               </li>

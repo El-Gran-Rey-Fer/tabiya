@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // Guardado de repertorios en Supabase.
 // La seguridad la pone la base de datos (RLS): aquí no se filtra por usuario,
 // cada consulta devuelve solo lo que el usuario actual puede ver.
@@ -25,7 +26,7 @@ export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toSto
   } catch (e) {
     if (!isNetworkError(e)) throw e;
     const local = await getLocal<S>(k).catch(() => undefined);
-    if (local === undefined) throw new Error('Sin conexión, y este dispositivo aún no tiene copia de esto. Ábrelo una vez con conexión.');
+    if (local === undefined) throw new Error(t('errores.sinCopia'));
     return fromStore(local);
   }
 }
@@ -74,7 +75,7 @@ export function fromRows(color: Color, root: string, rows: Omit<MoveRow, 'repert
 }
 
 function db() {
-  if (!supabase) throw new Error('Supabase no está configurado');
+  if (!supabase) throw new Error(t('errores.sinSupabase'));
   return supabase;
 }
 

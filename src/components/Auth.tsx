@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
@@ -11,16 +12,18 @@ export function signOut() {
 }
 
 export function SessionBadge({ session }: { session: Session }) {
+  const { t } = useTranslation();
   return (
     <span className="muted">
       {session.user.email}{' '}
-      <button onClick={signOut}>Salir</button>
+      <button onClick={signOut}>{t('comun.salir')}</button>
     </span>
   );
 }
 
 /** Pantalla de entrada: Google o enlace por email. */
 export function Login({ onTryLocal }: { onTryLocal: () => void }) {
+  const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,13 +56,13 @@ export function Login({ onTryLocal }: { onTryLocal: () => void }) {
       <div className="login-card">
         <img className="login-logo" src="/logo.png" alt="Mate en Dos" />
         <h1 className="login-title">Tabiya</h1>
-        <p className="login-tagline">Entrena tu repertorio de aperturas con repetición espaciada y descubre dónde te sales del libro en tus partidas.</p>
+        <p className="login-tagline">{t('login.tagline')}</p>
 
         {sent ? (
           <div className="login-sent">
-            <p>Te he enviado un enlace a <strong>{email.trim()}</strong>.</p>
-            <p className="muted">Ábrelo desde este mismo dispositivo para entrar. Si no llega, mira en spam.</p>
-            <button className="link" onClick={() => setSent(false)}>Usar otro email</button>
+            <p><Trans i18nKey="login.enviado" values={{ email: email.trim() }} components={{ strong: <strong /> }} /></p>
+            <p className="muted">{t('login.abrelo')}</p>
+            <button className="link" onClick={() => setSent(false)}>{t('login.otroEmail')}</button>
           </div>
         ) : (
           <>
@@ -70,19 +73,19 @@ export function Login({ onTryLocal }: { onTryLocal: () => void }) {
                 <path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C1 16.5 0 20.1 0 24s1 7.5 2.6 10.8l7.9-6.1z"/>
                 <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/>
               </svg>
-              Entrar con Google
+              {t('login.google')}
             </button>
-            <div className="login-or"><span>o con tu email</span></div>
+            <div className="login-or"><span>{t('login.oEmail')}</span></div>
             <form className="login-form" onSubmit={magicLink}>
-              <input type="email" required autoComplete="email" placeholder="tu@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-              <button type="submit" className="primary login-btn" disabled={busy}>{busy ? 'Enviando…' : 'Enviarme un enlace'}</button>
+              <input type="email" required autoComplete="email" placeholder={t('login.placeholder')} value={email} onChange={(e) => setEmail(e.target.value)} />
+              <button type="submit" className="primary login-btn" disabled={busy}>{busy ? t('login.enviando') : t('login.enviarEnlace')}</button>
             </form>
-            <p className="muted login-note">Sin contraseñas: te llega un enlace para entrar.</p>
+            <p className="muted login-note">{t('login.sinContrasenas')}</p>
           </>
         )}
         {error && <p className="error">{error}</p>}
       </div>
-      <button className="link login-local" onClick={onTryLocal}>Probar Tabiya sin registrarse</button>
+      <button className="link login-local" onClick={onTryLocal}>{t('login.probar')}</button>
     </div>
   );
 }

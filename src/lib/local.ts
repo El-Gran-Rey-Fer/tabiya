@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // Copia en el dispositivo (IndexedDB) para usar la app sin conexión.
 // - Cada vez que se lee algo de Supabase, se guarda aquí; sin conexión se usa esto.
 // - Los repasos se guardan aquí primero, en una cola, y se suben en orden
@@ -53,7 +54,7 @@ export function onQueueChange(fn: () => void) {
 const changed = () => events.dispatchEvent(new Event('change'));
 
 export async function enqueue(item: Omit<QueuedReview, 'seq' | 'uid'>) {
-  if (!uid) throw new Error('Sin usuario');
+  if (!uid) throw new Error(t('errores.sinUsuario'));
   await (await idb()).add('queue', { ...item, uid });
   changed();
 }

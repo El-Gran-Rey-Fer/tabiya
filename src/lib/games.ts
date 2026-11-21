@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // Partidas: separar un PGN en partidas, clasificar el ritmo, saber con qué
 // color jugaste, a qué repertorio pertenece cada partida y dónde se salió del libro.
 
@@ -7,9 +8,7 @@ import { makeUci } from 'chessops/util';
 import { epd, type Color, type Repertoire } from './repertoire';
 
 export type Speed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'correspondence';
-export const SPEED_LABEL: Record<Speed, string> = {
-  bullet: 'Bala', blitz: 'Blitz', rapid: 'Rápidas', classical: 'Clásicas', correspondence: 'Por correspondencia',
-};
+export const speedLabel = (s: Speed) => t(`ritmo.${s}`);
 
 export interface ParsedGame {
   pgn: string;

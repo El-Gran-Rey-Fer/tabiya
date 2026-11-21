@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 
 export interface Pt { label: string; value: number | undefined; n: number }
@@ -9,6 +10,7 @@ export interface Pt { label: string; value: number | undefined; n: number }
 export function ProgressChart({ title, hint, points, unit = '', max }: {
   title: string; hint: string; points: Pt[]; unit?: string; max?: number;
 }) {
+  const { t } = useTranslation();
   const [hover, setHover] = useState<number | null>(null);
   const W = 320, H = 150, L = 34, R = 12, T = 14, B = 26;
   const vals = points.map((p) => p.value).filter((v): v is number => v !== undefined);
@@ -26,7 +28,7 @@ export function ProgressChart({ title, hint, points, unit = '', max }: {
     <figure className="pchart">
       <figcaption><strong>{title}</strong> <span className="muted">{hint}</span></figcaption>
       <div className="pchart-wrap">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}: ${points.map((p) => `${p.label} ${p.value ?? '—'}${unit}`).join(', ')}`}
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}: ${points.map((p) => `${p.label} ${p.value ?? t('comun.sinDato')}${unit}`).join(', ')}`}
           onMouseLeave={() => setHover(null)}>
           {ticks.map((t) => (
             <g key={t}>
@@ -53,7 +55,7 @@ export function ProgressChart({ title, hint, points, unit = '', max }: {
         </svg>
         {h && (
           <div className="pchart-tip" style={{ left: `${(x(hover!) / W) * 100}%` }}>
-            <strong>{h.label}</strong><br />{h.value ?? '—'}{unit} · {h.n} {h.n === 1 ? 'partida' : 'partidas'}
+            <strong>{h.label}</strong><br />{h.value ?? t('comun.sinDato')}{unit} · {t('grafico.partidas', { count: h.n })}
           </div>
         )}
       </div>

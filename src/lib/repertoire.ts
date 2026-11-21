@@ -8,6 +8,7 @@ import { makeFen, parseFen } from 'chessops/fen';
 import { makeUci, parseUci } from 'chessops/util';
 import { Chess, normalizeMove, type Position } from 'chessops/chess';
 import type { Color } from 'chessops/types';
+import { t } from '../i18n';
 
 export type { Color };
 
@@ -62,7 +63,7 @@ function walkTree(rep: Repertoire, node: Node<PgnNodeData>, pos: Position, error
   for (const child of node.children) {
     const after = addMove(rep, pos, child.data.san);
     if (!after) {
-      errors.push(`Jugada ilegal o mal escrita: ${child.data.san}`);
+      errors.push(t('errores.jugadaIlegal', { san: child.data.san }));
       continue;
     }
     walkTree(rep, child, after, errors);
@@ -77,7 +78,7 @@ export function importPgn(pgn: string, color: Color, into?: Repertoire) {
   for (const game of games) {
     const start = startingPosition(game.headers);
     if (start.isErr) {
-      errors.push('Posición inicial no válida en una partida del PGN');
+      errors.push(t('errores.inicioInvalido'));
       continue;
     }
     const pos = start.unwrap();
@@ -230,7 +231,7 @@ export function pgnChapters(pgn: string): { study?: string; chapters: PgnChapter
     const chapter = h.get('ChapterName') ?? (event.includes(': ') ? event.slice(event.indexOf(': ') + 2) : undefined);
     const o = h.get('Orientation')?.toLowerCase();
     return {
-      name: chapter?.trim() || `Capítulo ${i + 1}`,
+      name: chapter?.trim() || t('pgn.capitulo', { n: i + 1 }),
       orientation: o === 'white' || o === 'black' ? (o as Color) : undefined,
       text: makePgn(g),
     };

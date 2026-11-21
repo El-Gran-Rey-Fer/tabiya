@@ -1,16 +1,18 @@
+import { Trans, useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal } from './Modal';
-import { outcome, parseGames, playerNames, SPEED_LABEL, type ParsedGame, type Speed } from '../lib/games';
+import { outcome, parseGames, playerNames, speedLabel, type ParsedGame, type Speed } from '../lib/games';
+import i18n, { t as tr } from '../i18n';
 import {
   addAccount, DEFAULT_LICHESS, fetchLichessGames, type LichessOptions, importGames, listAccounts, listGames, loadAllRepertoires, recomputeDeviations, removeAccount,
   type Account, type ImportResult, type StoredGame,
 } from '../lib/gamesStore';
 import { listRepertoires, type RepertoireSummary } from '../lib/store';
 import { supabase } from '../lib/supabase';
-import { NEEDS_ONLINE, useOnline } from '../lib/useOnline';
+import { needsOnline, useOnline } from '../lib/useOnline';
 
-const KIND_TEXT = { mine: 'Te saliste', gap: 'Se salió el rival', end: 'Fin de tu preparación', inside: 'Dentro del libro' } as const;
-const OUTCOME_LABEL = { win: 'Victoria', draw: 'Tablas', loss: 'Derrota' } as const;
+const kindText = (k: 'mine' | 'gap' | 'end' | 'inside') => tr(`partidas.tipo.${k}`);
+const outcomeLabel = (o: 'win' | 'draw' | 'loss') => tr(`partidas.resultado.${o}`);
 const TO_REVIEW_KEY = 'tabiya-desviaciones-al-repaso';
 const optsKey = (u: string) => `tabiya-lichess-${u.toLowerCase()}`;
 function readOpts(u: string): LichessOptions | null {
@@ -28,11 +30,11 @@ function saveOpts(u: string, o: LichessOptions) { try { localStorage.setItem(opt
 export const moveLabel = (ply: number, san: string) => `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '...'}${san}`;
 
 export function deviationText(d: StoredGame['deviation']): string {
-  if (!d) return 'Sin repertorio';
-  if (d.kind === 'inside') return `Dentro del libro hasta el final (${Math.ceil(d.bookPlies / 2)} jugadas)`;
-  if (d.kind === 'end') return `Fin de tu preparación; luego ${moveLabel(d.ply, d.played ?? '')}`;
-  const book = d.expected.map((s) => moveLabel(d.ply, s)).join(' o ');
-  return `${KIND_TEXT[d.kind]}: ${moveLabel(d.ply, d.played ?? '')} (libro: ${book})`;
+  if (!d) return tr('partidas.sinRepertorio');
+  if (d.kind === 'inside') return tr('partidas.dentroHastaFinal', { count: Math.ceil(d.bookPlies / 2) });
+  if (d.kind === 'end') return tr('partidas.finLuego', { move: moveLabel(d.ply, d.played ?? '') });
+  const book = d.expected.map((s) => moveLabel(d.ply, s)).join(tr('partidas.o'));
+  return tr('partidas.desviacion', { tipo: kindText(d.kind), move: moveLabel(d.ply, d.played ?? ''), book });
 }
 
 interface Filters { account: string; speed: string; year: string; rep: string; result: string; kind: string }
@@ -40,6 +42,7 @@ const ALL: Filters = { account: '', speed: '', year: '', rep: '', result: '', ki
 
 /** Tus partidas: cuentas, importar, lista con filtros y dónde se salió del libro cada una. */
 export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: string) => void }) {
+  const { t } = useTranslation();
   const online = useOnline();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [games, setGames] = useState<StoredGame[] | null>(null);
@@ -76,13 +79,13 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
   }
 
   function onFile(file: File) {
-    run('Leyendo el PGN…', async () => {
+    run(t('partidas.leyendo'), async () => {
       const parsed = parseGames(await file.text());
-      if (!parsed.length) throw new Error('El archivo no tiene partidas.');
+      if (!parsed.length) throw new Error(t('partidas.sinPartidas'));
       // Si ninguna partida es tuya según tus nombres, se pregunta cuál eres.
       const known = parsed.some((g) => identities.some((id) => [g.white, g.black].some((n) => n.toLowerCase() === id.toLowerCase())));
       if (!known) { setPick({ parsed }); return; }
-      setBusy('Importando…');
+      setBusy(t('partidas.importando'));
       await doImport(parsed, identities, 'pgn', file.name);
     });
   }
@@ -96,16 +99,16 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
     const o = chosen ?? readOpts(a.value);
     if (!o) { setDlFor(a); return; }
     if (chosen) saveOpts(a.value, chosen);
-    run(`Descargando de Lichess (${a.value})…`, async () => {
+    run(t('partidas.descargando', { account: a.value }), async () => {
       const update = !chosen && a.synced_at;
       const since = update ? new Date(a.synced_at!) : o.amount === 'since' && o.sinceDate ? new Date(`${o.sinceDate}T00:00:00Z`) : undefined;
       const text = await fetchLichessGames(a.value, {
         since, max: !update && o.amount === 'last' ? o.last : undefined, speeds: o.speeds, rated: o.rated, casual: o.casual,
-        onProgress: (n) => setBusy(`Descargando de Lichess (${a.value}): ${n} partidas…`),
+        onProgress: (n) => setBusy(t('partidas.descargandoN', { account: a.value, count: n })),
       });
       const parsed = parseGames(text);
-      setBusy('Importando…');
-      await doImport(parsed, [a.value], 'lichess', `Lichess (${a.value})`);
+      setBusy(t('partidas.importando'));
+      await doImport(parsed, [a.value], 'lichess', t('partidas.origenLichess', { account: a.value }));
       const newest = parsed.map((g) => g.playedAt).filter(Boolean).sort().pop();
       if (newest && (!a.synced_at || newest > a.synced_at)) await supabase!.from('player_accounts').update({ synced_at: newest }).eq('kind', 'lichess').eq('value', a.value);
     });
@@ -134,42 +137,42 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
   }, [filtered]);
 
   const set = (k: keyof Filters) => (e: React.ChangeEvent<HTMLSelectElement>) => { setFilters({ ...filters, [k]: e.target.value }); setShown(100); };
-  const offline = online ? undefined : NEEDS_ONLINE;
+  const offline = online ? undefined : needsOnline();
 
   return (
     <section className="games">
-      <h2>Partidas</h2>
+      <h2>{t('partidas.titulo')}</h2>
 
       <div className="games-accounts">
-        <h3>Tus cuentas y nombres</h3>
-        <p className="muted">Sirven para saber qué partidas son tuyas y con qué color jugaste: tu usuario de Lichess y el nombre con el que sales en tus PGN (por ejemplo "Apellidos, Nombre").</p>
+        <h3>{t('partidas.cuentas')}</h3>
+        <p className="muted">{t('partidas.cuentasNota')}</p>
         <ul className="chips">
           {(accounts ?? []).map((a) => (
             <li key={a.kind + a.value} className="chip">
-              <span className="muted">{a.kind === 'lichess' ? 'Lichess' : 'Nombre'}</span> {a.value}
+              <span className="muted">{a.kind === 'lichess' ? t('partidas.lichess') : t('partidas.nombre')}</span> {a.value}
               {a.kind === 'lichess' && (<>
-                <button disabled={!online || !!busy} title={offline ?? (a.synced_at ? `Trae las posteriores a ${new Date(a.synced_at).toLocaleString('es-ES')}, con tus filtros` : 'Elegir qué partidas descargar')} onClick={() => (a.synced_at ? syncLichess(a) : setDlFor(a))}>
-                  ⟳ {a.synced_at ? 'Actualizar' : 'Descargar partidas'}
+                <button disabled={!online || !!busy} title={offline ?? (a.synced_at ? t('partidas.traePosteriores', { date: new Date(a.synced_at).toLocaleString(i18n.language) }) : t('partidas.elegirQue'))} onClick={() => (a.synced_at ? syncLichess(a) : setDlFor(a))}>
+                  {a.synced_at ? t('partidas.actualizar') : t('partidas.descargarPartidas')}
                 </button>
-                {a.synced_at && <button className="link" disabled={!online || !!busy} onClick={() => setDlFor(a)}>qué descargar</button>}
+                {a.synced_at && <button className="link" disabled={!online || !!busy} onClick={() => setDlFor(a)}>{t('partidas.queDescargar')}</button>}
               </>)}
-              <button className="link" disabled={!online} title={offline ?? 'Quitar'} onClick={() => run('Quitando…', () => removeAccount(a.kind, a.value))}>quitar</button>
+              <button className="link" disabled={!online} title={offline ?? t('partidas.quitarTitulo')} onClick={() => run(t('partidas.quitando'), () => removeAccount(a.kind, a.value))}>{t('partidas.quitar')}</button>
             </li>
           ))}
         </ul>
-        <AddAccount disabled={!online || !!busy} onAdd={(k, v) => run('Guardando…', () => addAccount(k, v))} />
+        <AddAccount disabled={!online || !!busy} onAdd={(k, v) => run(t('comun.guardando'), () => addAccount(k, v))} />
       </div>
 
       <div className="games-actions">
         <label className={`button primary${!online || busy ? ' disabled' : ''}`} title={offline}>
-          Subir PGN
+          {t('partidas.subirPgn')}
           <input type="file" accept=".pgn,text/plain" hidden disabled={!online || !!busy}
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
         </label>
-        <label className="muted"><input type="checkbox" checked={toReview} onChange={(e) => { setToReview(e.target.checked); try { localStorage.setItem(TO_REVIEW_KEY, e.target.checked ? '1' : '0'); } catch { /* */ } }} /> Si te saliste del libro, que esa posición vuelva al repaso</label>
-        <button disabled={!online || !!busy || !games?.length} title={offline ?? 'Tras cambiar tus repertorios, vuelve a mirar dónde se sale cada partida'}
-          onClick={() => run('Recalculando…', async () => recomputeDeviations(await loadAllRepertoires(reps), (d, t) => setBusy(`Recalculando… ${d}/${t}`)))}>
-          Recalcular con mis repertorios
+        <label className="muted"><input type="checkbox" checked={toReview} onChange={(e) => { setToReview(e.target.checked); try { localStorage.setItem(TO_REVIEW_KEY, e.target.checked ? '1' : '0'); } catch { /* */ } }} /> {t('partidas.alRepaso')}</label>
+        <button disabled={!online || !!busy || !games?.length} title={offline ?? t('partidas.recalcularTitulo')}
+          onClick={() => run(t('partidas.recalculando'), async () => recomputeDeviations(await loadAllRepertoires(reps), (done, total) => setBusy(t('partidas.recalculandoN', { done, total }))))}>
+          {t('partidas.recalcular')}
         </button>
       </div>
 
@@ -177,28 +180,28 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
       {error && <p className="error">{error}</p>}
       {last && !busy && (
         <p className="ok">
-          {last.from}: {last.added} {last.added === 1 ? 'partida nueva' : 'partidas nuevas'}
-          {last.duplicates > 0 && ` · ${last.duplicates} ya estaban`}
-          {last.notMine > 0 && ` · ${last.notMine} no eran tuyas (revisa tus nombres)`}
-          {` · ${last.withRepertoire} con repertorio`}
-          {last.toReview > 0 && ` · ${last.toReview} ${last.toReview === 1 ? "posición vuelve" : "posiciones vuelven"} al repaso`}
+          {t('partidas.nuevas', { from: last.from, count: last.added })}
+          {last.duplicates > 0 && t('partidas.yaEstaban', { count: last.duplicates })}
+          {last.notMine > 0 && t('partidas.noTuyas', { count: last.notMine })}
+          {t('partidas.conRepertorio', { count: last.withRepertoire })}
+          {last.toReview > 0 && t('partidas.vuelven', { count: last.toReview })}
         </p>
       )}
 
       {games && games.length > 0 && (
         <>
           <div className="games-filters">
-            <select value={filters.account} onChange={set('account')}><option value="">Todas las cuentas</option>{gameAccounts.map((a) => <option key={a}>{a}</option>)}</select>
-            <select value={filters.speed} onChange={set('speed')}><option value="">Todos los ritmos</option>{speeds.map((s) => <option key={s} value={s}>{SPEED_LABEL[s]}</option>)}</select>
-            <select value={filters.year} onChange={set('year')}><option value="">Todos los años</option>{years.map((y) => <option key={y}>{y}</option>)}</select>
-            <select value={filters.rep} onChange={set('rep')}><option value="">Todos los repertorios</option>{reps.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}<option value="-">Sin repertorio</option></select>
-            <select value={filters.result} onChange={set('result')}><option value="">Todos los resultados</option>{(['win', 'draw', 'loss'] as const).map((o) => <option key={o} value={o}>{OUTCOME_LABEL[o]}</option>)}</select>
-            <select value={filters.kind} onChange={set('kind')}><option value="">Toda salida del libro</option>{(['mine', 'gap', 'end', 'inside'] as const).map((k) => <option key={k} value={k}>{KIND_TEXT[k]}</option>)}</select>
-            {JSON.stringify(filters) !== JSON.stringify(ALL) && <button className="link" onClick={() => setFilters(ALL)}>quitar filtros</button>}
+            <select value={filters.account} onChange={set('account')}><option value="">{t('partidas.todasCuentas')}</option>{gameAccounts.map((a) => <option key={a}>{a}</option>)}</select>
+            <select value={filters.speed} onChange={set('speed')}><option value="">{t('partidas.todosRitmos')}</option>{speeds.map((s) => <option key={s} value={s}>{speedLabel(s)}</option>)}</select>
+            <select value={filters.year} onChange={set('year')}><option value="">{t('partidas.todosAnos')}</option>{years.map((y) => <option key={y}>{y}</option>)}</select>
+            <select value={filters.rep} onChange={set('rep')}><option value="">{t('partidas.todosRepertorios')}</option>{reps.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}<option value="-">{t('partidas.sinRepertorio')}</option></select>
+            <select value={filters.result} onChange={set('result')}><option value="">{t('partidas.todosResultados')}</option>{(['win', 'draw', 'loss'] as const).map((o) => <option key={o} value={o}>{outcomeLabel(o)}</option>)}</select>
+            <select value={filters.kind} onChange={set('kind')}><option value="">{t('partidas.todaSalida')}</option>{(['mine', 'gap', 'end', 'inside'] as const).map((k) => <option key={k} value={k}>{kindText(k)}</option>)}</select>
+            {JSON.stringify(filters) !== JSON.stringify(ALL) && <button className="link" onClick={() => setFilters(ALL)}>{t('partidas.quitarFiltros')}</button>}
           </div>
           <p className="games-summary">
-            <strong>{filtered.length}</strong> partidas · <span className="ok">+{sum.win}</span> ={sum.draw} <span className="error">−{sum.loss}</span>
-            {' · '}te saliste {sum.mine} · se salió el rival {sum.gap} · fin de preparación {sum.end} · dentro del libro {sum.inside}
+            <Trans i18nKey="partidas.resumenN" values={{ count: filtered.length }} components={{ strong: <strong /> }} /><span className="ok">+{sum.win}</span> ={sum.draw} <span className="error">−{sum.loss}</span>
+            {t('partidas.resumenSalidas', { mine: sum.mine, gap: sum.gap, end: sum.end, inside: sum.inside })}
           </p>
           <ul className="games-list">
             {filtered.slice(0, shown).map((g) => {
@@ -206,23 +209,23 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
               const d = g.deviation;
               return (
                 <li key={g.id} className="game-row">
-                  <span className="muted">{g.played_at ?? 'sin fecha'}</span>
-                  <span className={`badge ${g.user_color ?? ''}`}>{g.user_color === 'white' ? 'B' : g.user_color === 'black' ? 'N' : '?'}</span>
+                  <span className="muted">{g.played_at ?? t('partidas.sinFecha')}</span>
+                  <span className={`badge ${g.user_color ?? ''}`}>{g.user_color === 'white' ? t('partidas.blancasCorto') : g.user_color === 'black' ? t('partidas.negrasCorto') : '?'}</span>
                   <span className="game-opp">{g.opponent ?? '?'}{g.opponent_elo ? ` (${g.opponent_elo})` : ''}</span>
-                  <span className="muted">{g.speed ? SPEED_LABEL[g.speed] : ''}</span>
-                  <span className={o === 'win' ? 'ok' : o === 'loss' ? 'error' : 'muted'}>{o ? OUTCOME_LABEL[o] : g.result ?? ''}</span>
+                  <span className="muted">{g.speed ? speedLabel(g.speed) : ''}</span>
+                  <span className={o === 'win' ? 'ok' : o === 'loss' ? 'error' : 'muted'}>{o ? outcomeLabel(o) : g.result ?? ''}</span>
                   <span className="muted">{d ? repName.get(d.repertoire_id) : ''}</span>
                   <span className={`game-dev ${d?.kind ?? ''}`}>{deviationText(d)}</span>
-                  {d && repName.has(d.repertoire_id) && <button className="link" onClick={() => onOpenAt(d.repertoire_id, d.epd)}>ver en el repertorio</button>}
-                  {g.source === 'lichess' && g.source_id && <a className="muted" href={`https://lichess.org/${g.source_id}`} target="_blank" rel="noreferrer">Lichess ↗</a>}
+                  {d && repName.has(d.repertoire_id) && <button className="link" onClick={() => onOpenAt(d.repertoire_id, d.epd)}>{t('partidas.verEnRepertorio')}</button>}
+                  {g.source === 'lichess' && g.source_id && <a className="muted" href={`https://lichess.org/${g.source_id}`} target="_blank" rel="noreferrer">{t('partidas.lichessEnlace')}</a>}
                 </li>
               );
             })}
           </ul>
-          {filtered.length > shown && <button onClick={() => setShown(shown + 200)}>Ver más ({filtered.length - shown})</button>}
+          {filtered.length > shown && <button onClick={() => setShown(shown + 200)}>{t('partidas.verMas', { count: filtered.length - shown })}</button>}
         </>
       )}
-      {games && games.length === 0 && !busy && <p className="muted">Aún no tienes partidas. Añade tu usuario de Lichess y pulsa "Descargar partidas", o sube un PGN.</p>}
+      {games && games.length === 0 && !busy && <p className="muted">{t('partidas.vacio')}</p>}
 
       {dlFor && (
         <LichessModal account={dlFor.value} initial={readOpts(dlFor.value) ?? DEFAULT_LICHESS} onClose={() => setDlFor(null)}
@@ -232,7 +235,7 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
         <PickNames parsed={pick.parsed} onClose={() => setPick(null)} onPick={(names) => {
           const parsed = pick.parsed;
           setPick(null);
-          run('Importando…', async () => {
+          run(t('partidas.importando'), async () => {
             for (const n of names) await addAccount('name', n);
             await doImport(parsed, [...identities, ...names], 'pgn', 'PGN');
           });
@@ -243,34 +246,36 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
 }
 
 function AddAccount({ disabled, onAdd }: { disabled: boolean; onAdd: (k: Account['kind'], v: string) => void }) {
+  const { t } = useTranslation();
   const [kind, setKind] = useState<Account['kind']>('lichess');
   const [value, setValue] = useState('');
   return (
     <form className="add-account" onSubmit={(e) => { e.preventDefault(); if (value.trim()) { onAdd(kind, value); setValue(''); } }}>
       <select value={kind} onChange={(e) => setKind(e.target.value as Account['kind'])}>
-        <option value="lichess">Usuario de Lichess</option>
-        <option value="name">Nombre en mis PGN</option>
+        <option value="lichess">{t('partidas.usuarioLichess')}</option>
+        <option value="name">{t('partidas.nombrePgn')}</option>
       </select>
-      <input value={value} placeholder={kind === 'lichess' ? 'tu_usuario' : 'Apellidos, Nombre'} onChange={(e) => setValue(e.target.value)} />
-      <button type="submit" disabled={disabled || !value.trim()}>Añadir</button>
+      <input value={value} placeholder={kind === 'lichess' ? t('partidas.placeholderUsuario') : t('partidas.placeholderNombre')} onChange={(e) => setValue(e.target.value)} />
+      <button type="submit" disabled={disabled || !value.trim()}>{t('comun.anadir')}</button>
     </form>
   );
 }
 
 function PickNames({ parsed, onClose, onPick }: { parsed: ParsedGame[]; onClose: () => void; onPick: (names: string[]) => void }) {
+  const { t } = useTranslation();
   const names = useMemo(() => playerNames(parsed).slice(0, 12), [parsed]);
   const [chosen, setChosen] = useState<string[]>(names[0] ? [names[0].name] : []);
   return (
-    <Modal title="¿Cuál eres tú?" onClose={onClose} footer={<>
-      <button onClick={onClose}>Cancelar</button>
-      <button className="primary" disabled={!chosen.length} onClick={() => onPick(chosen)}>Importar</button>
+    <Modal title={t('partidas.cualEres')} onClose={onClose} footer={<>
+      <button onClick={onClose}>{t('comun.cancelar')}</button>
+      <button className="primary" disabled={!chosen.length} onClick={() => onPick(chosen)}>{t('partidas.importar')}</button>
     </>}>
-      <p>En este PGN ({parsed.length} partidas) no aparece ninguno de tus nombres. Marca con qué nombre sales tú; se guardará para las próximas veces.</p>
+      <p>{t('partidas.cualEresNota', { count: parsed.length })}</p>
       <ul className="pick-names">
         {names.map((n) => (
           <li key={n.name}><label>
             <input type="checkbox" checked={chosen.includes(n.name)} onChange={(e) => setChosen(e.target.checked ? [...chosen, n.name] : chosen.filter((c) => c !== n.name))} />
-            {' '}{n.name} <span className="muted">({n.count} partidas)</span>
+            {' '}{n.name} <span className="muted">{t('partidas.nPartidas', { count: n.count })}</span>
           </label></li>
         ))}
       </ul>
@@ -283,35 +288,36 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'obje
 const SPEEDS: Speed[] = ['bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
 
 function LichessModal({ account, initial, onClose, onGo }: { account: string; initial: LichessOptions; onClose: () => void; onGo: (o: LichessOptions) => void }) {
+  const { t } = useTranslation();
   const [o, setO] = useState<LichessOptions>(initial);
   const set = (p: Partial<LichessOptions>) => setO({ ...o, ...p });
   const ok = o.speeds.length > 0 && (o.rated || o.casual) && (o.amount !== 'since' || !!o.sinceDate) && (o.amount !== 'last' || o.last > 0);
   return (
-    <Modal title={`Descargar de Lichess (${account})`} onClose={onClose} footer={<>
-      <button onClick={onClose}>Cancelar</button>
-      <button className="primary" disabled={!ok} onClick={() => onGo(o)}>Descargar</button>
+    <Modal title={t('partidas.descargarDe', { account })} onClose={onClose} footer={<>
+      <button onClick={onClose}>{t('comun.cancelar')}</button>
+      <button className="primary" disabled={!ok} onClick={() => onGo(o)}>{t('partidas.descargar')}</button>
     </>}>
       <fieldset className="column">
-        <legend>Cuántas</legend>
-        <label><input type="radio" checked={o.amount === 'last'} onChange={() => set({ amount: 'last' })} /> Las últimas{' '}
+        <legend>{t('partidas.cuantas')}</legend>
+        <label><input type="radio" checked={o.amount === 'last'} onChange={() => set({ amount: 'last' })} /> {t('partidas.ultimas')}{' '}
           <input type="number" min={1} max={20000} value={o.last} style={{ width: '6em' }} onChange={(e) => set({ amount: 'last', last: Number(e.target.value) || 0 })} /></label>
-        <label><input type="radio" checked={o.amount === 'since'} onChange={() => set({ amount: 'since' })} /> Desde el{' '}
+        <label><input type="radio" checked={o.amount === 'since'} onChange={() => set({ amount: 'since' })} /> {t('partidas.desdeEl')}{' '}
           <input type="date" value={o.sinceDate} onChange={(e) => set({ amount: 'since', sinceDate: e.target.value })} /></label>
-        <label><input type="radio" checked={o.amount === 'all'} onChange={() => set({ amount: 'all' })} /> Todas</label>
+        <label><input type="radio" checked={o.amount === 'all'} onChange={() => set({ amount: 'all' })} /> {t('partidas.todas')}</label>
       </fieldset>
       <fieldset>
-        <legend>Ritmos</legend>
+        <legend>{t('partidas.ritmos')}</legend>
         {SPEEDS.map((sp) => (
           <label key={sp}><input type="checkbox" checked={o.speeds.includes(sp)}
-            onChange={(e) => set({ speeds: e.target.checked ? [...o.speeds, sp] : o.speeds.filter((x) => x !== sp) })} /> {SPEED_LABEL[sp]}</label>
+            onChange={(e) => set({ speeds: e.target.checked ? [...o.speeds, sp] : o.speeds.filter((x) => x !== sp) })} /> {speedLabel(sp)}</label>
         ))}
       </fieldset>
       <fieldset>
-        <legend>Tipo</legend>
-        <label><input type="checkbox" checked={o.rated} onChange={(e) => set({ rated: e.target.checked })} /> Por puntos</label>
-        <label><input type="checkbox" checked={o.casual} onChange={(e) => set({ casual: e.target.checked })} /> Amistosas</label>
+        <legend>{t('partidas.tipoTitulo')}</legend>
+        <label><input type="checkbox" checked={o.rated} onChange={(e) => set({ rated: e.target.checked })} /> {t('partidas.porPuntos')}</label>
+        <label><input type="checkbox" checked={o.casual} onChange={(e) => set({ casual: e.target.checked })} /> {t('partidas.amistosas')}</label>
       </fieldset>
-      <p className="muted">Se recuerda para esta cuenta: "Actualizar" usará estos ritmos y tipos y solo traerá las partidas nuevas. Lichess envía unas 20 partidas por segundo; muchas tardan un rato.</p>
+      <p className="muted">{t('partidas.recuerda')}</p>
     </Modal>
   );
 }
