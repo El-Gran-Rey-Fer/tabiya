@@ -68,6 +68,8 @@ export function fromRows(color: Color, root: string, rows: Omit<MoveRow, 'repert
     if (!positions.has(r.from_epd)) positions.set(r.from_epd, epdToFen(r.from_epd));
     if (!positions.has(r.to_epd)) positions.set(r.to_epd, epdToFen(r.to_epd));
     const list = moves.get(r.from_epd) ?? [];
+    // El enroque puede venir guardado como e1g1 o e1h1: es la misma jugada si llega a la misma posición.
+    if (list.some((m) => m.to === r.to_epd)) continue;
     list.push({ from: r.from_epd, to: r.to_epd, san: r.san, uci: r.uci, ours: r.ours });
     moves.set(r.from_epd, list);
   }

@@ -182,8 +182,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px)
 /* Tarjetas con los colores del tablero: blancas en crema, negras en marrón (en los dos temas) */
 .rep-col.white { --card: #fffcf2; --card-ink: #2b1d1a; --card-muted: #76625b; --card-line: #d9cba5; --card-hover: #f6efdc;
   --card-track: #ebe1c4; --card-learned: #00819c; --card-learning: #92b8be; --card-danger: #9c3b32; --card-due: #dfe9e8; --card-due-ink: #2f5c63; }
-:root[data-theme='dark'] .rep-col.white { --card: #efe4c8; --card-ink: #1c1412; --card-muted: #5e4c46; --card-line: #efe4c8; --card-hover: #e6d9b8;
-  --card-track: #d9cba5; --card-learned: #00819c; --card-learning: #5f9aa3; --card-danger: #9c3b32; --card-due: #c9dcde; --card-due-ink: #1f3f44; }
+:root[data-theme='dark'] .rep-col.white { --card: #c2b291; --card-ink: #1c1412; --card-muted: #463630; --card-line: #c2b291; --card-hover: #b6a584;
+  --card-track: #a8966f; --card-learned: #0b5f70; --card-learning: #e9f1f1; --card-danger: #7c2a22; --card-due: #e9f1f1; --card-due-ink: #1f3f44; }
 .rep-col.black { --card: #6d4741; --card-ink: #f3ecd4; --card-muted: #e6d6b8; --card-line: #6d4741; --card-hover: #7a524b;
   --card-track: rgba(243, 236, 212, 0.22); --card-learned: #92b8be; --card-learning: #d6e6e8; --card-danger: #f6c1b8; --card-due: #92b8be; --card-due-ink: #1c1412; }
 .rep-row { display: flex; align-items: stretch; border-radius: 14px; border: 1px solid var(--card-line, var(--line)); background: var(--card, var(--surface)); color: var(--card-ink, var(--ink)); overflow: hidden; }

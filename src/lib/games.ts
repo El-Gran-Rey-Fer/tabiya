@@ -4,7 +4,6 @@ import { t } from '../i18n';
 
 import { makePgn, parsePgn, startingPosition, type Game, type PgnNodeData } from 'chessops/pgn';
 import { makeSan, parseSan } from 'chessops/san';
-import { makeUci } from 'chessops/util';
 import { epd, type Color, type Repertoire } from './repertoire';
 
 export type Speed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'correspondence';
@@ -140,10 +139,12 @@ export function deviation(rep: Repertoire, pgn: string): GameDeviation | undefin
     if (inBook) {
       const key = epd(pos);
       const book = rep.moves.get(key) ?? [];
-      const uci = makeUci(move);
       const san = makeSan(pos, move);
+      const after = pos.clone();
+      after.play(move);
+      const to = epd(after);
       if (book.length === 0) return { kind: 'end', ply, epd: key, expected: [], played: san, bookPlies };
-      if (!book.some((m) => m.uci === uci)) {
+      if (!book.some((m) => m.to === to)) {
         return { kind: pos.turn === rep.color ? 'mine' : 'gap', ply, epd: key, expected: book.map((m) => m.san), played: san, bookPlies };
       }
       bookPlies++;

@@ -169,7 +169,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
 
   function onMove(orig: string, dest: string) {
     const made = boardMove(rep.positions.get(here.epd)!, orig, dest, rep.color);
-    const hit = made && ours.find((c) => c.move!.uci === made.move.uci);
+    const hit = made && ours.find((c) => c.move!.to === made.move.to);
     if (phase === 'answer' && preview) {
       if (!hit) { // en una posición nueva hay que jugar la de la flecha
         setFeedback({ ok: false, text: t('estudio.esaNo') });
@@ -201,7 +201,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
         setFeedback({ ok: true, text: t('estudio.correcto', { san: hit.move!.san }) });
         return goOn(hit.id);
       }
-      setFeedback({ ok: false, text: t('estudio.era', { moves: ours.map((c) => c.move!.san).join(t('estudio.o')) }) });
+      setFeedback({ ok: false, text: t('estudio.era', { moves: [...new Set(ours.map((c) => c.move!.san))].join(t('estudio.o')) }) });
       setPhase('fix');
       return setTick((t) => t + 1);
     }
@@ -261,7 +261,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   return (
     <div className="study">
       <header className="study-top">
-        <button className="icon" aria-label={t('estudio.terminar')} title={t('estudio.terminar')} onClick={exit}><Icon name="close" /></button>
+        <button className="with-ico study-exit" title={t('estudio.terminar')} onClick={exit}><Icon name="back" />{t('estudio.salir')}</button>
         <div className="study-progress">
           <div className="study-progress-row">
             <span>{title}</span>
