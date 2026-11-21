@@ -462,3 +462,4 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 .welcome-card.gift { border-color: var(--accent); }
 .welcome > .today-section > p.muted { margin: 4px 0 0; }
 .welcome .link { text-align: left; }
+p.small, span.small { font-size: 0.85rem; }
