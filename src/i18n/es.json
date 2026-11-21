@@ -513,6 +513,9 @@
     "regaloAnadiendo": "Añadiendo…",
     "regaloError": "No se ha podido cargar el repertorio de regalo",
     "vacio": "¿Prefieres hacerlo a mano?",
-    "vacioBoton": "Crea un repertorio vacío y añade las jugadas en el tablero"
+    "vacioBoton": "Crea un repertorio vacío y añade las jugadas en el tablero",
+    "ejemploTitulo": "Prueba con un repertorio de ejemplo",
+    "ejemploTexto": "Añade «{{name}}» (juegas con {{color}}), sacado de un estudio público de Lichess, y empieza a entrenar ya.",
+    "verEstudio": "Ver el estudio"
   }
 }
