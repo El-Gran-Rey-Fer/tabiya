@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n, { cambiarIdioma, IDIOMAS, type Idioma } from './i18n';
 import { Login, signOut } from './components/Auth';
@@ -20,7 +20,7 @@ import { RepStats } from './components/RepStats';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
-import { addMoves, deleteRepertoire, loadRepertoire } from './lib/store';
+import { addMoves, deleteRepertoire, loadRepertoire, onStale } from './lib/store';
 import { useSession } from './lib/useSession';
 
 interface Open {
@@ -42,6 +42,8 @@ export default function App() {
   const [view, setView] = useState<View>('today');
   const [practice, setPractice] = useState<{ mode: PracticeMode; queue: PracticeItem[]; newQueue?: PracticeItem[] } | null>(null);
   const [feedback, setFeedback] = useState(false);
+  const [stale, setStale] = useState<string | null>(null);
+  useEffect(() => onStale((reason) => setStale(t('errores.copiaLocal', { error: reason }))), [t]);
 
   async function openRepertoire(id: string, mode?: 'study' | 'stats', startAt?: string) {
     setError(null);
@@ -99,6 +101,7 @@ export default function App() {
         </div>
         <div className="app">
           {error && <p className="error">{error}</p>}
+          {stale && <p className="error stale">{stale} <button className="link" onClick={() => setStale(null)}>{t('comun.cerrar')}</button></p>}
           {practice && (
             <Practice key={practice.mode + practice.queue.map((q) => q.id).join()} mode={practice.mode} queue={practice.queue}
               onExit={() => go('today')}

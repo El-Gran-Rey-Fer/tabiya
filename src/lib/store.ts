@@ -12,7 +12,13 @@ import { dequeue, enqueue, getLocal, isNetworkError, localUser, putLocal, queued
  * Lee de Supabase y guarda una copia en el dispositivo; sin conexión, devuelve
  * la copia. Si no hay copia, avisa con un error claro.
  */
-export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toStore: (v: T) => S, fromStore: (v: S) => T): Promise<T> {
+/** Avisos de "se está enseñando la copia del dispositivo porque no se pudo descargar". */
+type StaleListener = (reason: string) => void;
+const staleListeners = new Set<StaleListener>();
+export function onStale(fn: StaleListener) { staleListeners.add(fn); return () => { staleListeners.delete(fn); }; }
+const errText = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e));
+
+export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toStore: (v: T) => S, fromStore: (v: S) => T, usable: (v: S) => boolean = () => true): Promise<T> {
   // Si el dispositivo sabe que no hay conexión, se va directo a la copia
   // (Supabase reintenta varias veces antes de rendirse: unos 7 segundos).
   if (navigator.onLine === false) {
@@ -27,6 +33,9 @@ export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toSto
     if (!isNetworkError(e)) throw e;
     const local = await getLocal<S>(k).catch(() => undefined);
     if (local === undefined) throw new Error(t('errores.sinCopia'));
+    // Una copia que no sirve (p. ej. un repertorio guardado vacío) no se enseña: mejor el error.
+    if (!usable(local)) throw e;
+    if (navigator.onLine !== false) staleListeners.forEach((fn) => fn(errText(e)));
     return fromStore(local);
   }
 }
@@ -131,7 +140,7 @@ async function fetchList(): Promise<RepertoireSummary[]> {
 interface StoredRep { name: string; color: Color; root: string; rows: Omit<MoveRow, 'repertoire_id'>[] }
 
 export async function loadRepertoire(id: string): Promise<{ name: string; repertoire: Repertoire }> {
-  const r = await cached(`rep:${id}`, () => fetchRepRows(id), same, same);
+  const r = await cached(`rep:${id}`, () => fetchRepRows(id), same, same, (c) => c.rows.length > 0);
   return { name: r.name, repertoire: fromRows(r.color, r.root, r.rows) };
 }
 
@@ -144,6 +153,8 @@ async function fetchRepRows(id: string): Promise<StoredRep> {
       .from('repertoire_moves')
       .select('from_epd, uci, san, to_epd, ours')
       .eq('repertoire_id', id)
+      // Sin un orden fijo, Postgres puede repetir o saltarse filas entre páginas.
+      .order('from_epd').order('uci')
       .range(from, from + 999);
     if (e) throw e;
     rows.push(...(data ?? []));
@@ -201,6 +212,7 @@ async function fetchCards(repertoireId: string): Promise<Map<string, CardRow>> {
       .from('cards')
       .select('epd, fsrs, due, successes, failures, streak')
       .eq('repertoire_id', repertoireId)
+      .order('epd')
       .range(from, from + 999);
     if (error) throw error;
     for (const r of data ?? []) {
@@ -304,7 +316,8 @@ export async function loadProgress(): Promise<Map<string, Progress>> {
     if (navigator.onLine === false) throw new Error('Failed to fetch');
     const byRep = new Map<string, CardRow[]>();
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await db().from('cards').select('repertoire_id, epd, fsrs, due, successes, failures, streak').range(from, from + 999);
+      const { data, error } = await db().from('cards').select('repertoire_id, epd, fsrs, due, successes, failures, streak')
+        .order('repertoire_id').order('epd').range(from, from + 999);
       if (error) throw error;
       for (const r of data ?? []) {
         const fsrs = r.fsrs && Object.keys(r.fsrs).length ? (r.fsrs as CardRow['fsrs']) : null;
