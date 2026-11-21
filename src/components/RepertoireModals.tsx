@@ -226,8 +226,8 @@ export function AddRepertoiresModal({ existingNames, start, onClose, onCreated }
     setEntries((list) => [...list, ...loaded]);
   }
 
-  async function loadStudy() {
-    const id = lichessStudyId(url);
+  async function loadStudy(link = url) {
+    const id = lichessStudyId(link);
     if (!id) return setError(t('modal.nuevo.enlaceMalo'));
     setFetching(true);
     setError(null);
@@ -239,6 +239,20 @@ export function AddRepertoiresModal({ existingNames, start, onClose, onCreated }
       setError(errMsg(e));
     }
     setFetching(false);
+  }
+
+  // En el móvil, mantener pulsado el campo para pegar a veces no sale: el botón lee el portapapeles.
+  const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
+  async function pasteLink() {
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) return setError(t('modal.nuevo.portapapelesVacio'));
+      setUrl(text);
+      await loadStudy(text);
+    } catch {
+      setError(t('modal.nuevo.sinPortapapeles'));
+      link.current?.focus();
+    }
   }
 
   function split(e: Entry) {
@@ -301,9 +315,11 @@ export function AddRepertoiresModal({ existingNames, start, onClose, onCreated }
         <Icon name="upload" />{empty ? t('modal.importarPgn') : t('modal.nuevo.masArchivos')}
       </button>
       <div className="study-link">
-        <input ref={link} placeholder={t('modal.nuevo.enlace')} title={t('modal.nuevo.enlaceTitulo')} value={url} disabled={!!busy || fetching}
+        <input ref={link} type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" placeholder={t('modal.nuevo.enlace')} title={t('modal.nuevo.enlaceTitulo')} value={url} disabled={!!busy || fetching}
           onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) loadStudy(); }} />
-        <button disabled={!url.trim() || !!busy || fetching} onClick={loadStudy}>{fetching ? t('modal.nuevo.trayendo') : t('modal.nuevo.traer')}</button>
+        {canPaste && !url.trim()
+          ? <button disabled={!!busy || fetching} onClick={pasteLink}>{fetching ? t('modal.nuevo.trayendo') : t('modal.nuevo.pegar')}</button>
+          : <button disabled={!url.trim() || !!busy || fetching} onClick={() => loadStudy()}>{fetching ? t('modal.nuevo.trayendo') : t('modal.nuevo.traer')}</button>}
       </div>
 
       {empty ? (
