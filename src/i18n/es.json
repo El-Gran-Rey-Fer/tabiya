@@ -283,7 +283,8 @@
     "fallos": "Fallos",
     "porRepasarCorto": "Por repasar",
     "atajos": "Atajos: <kbd>Espacio</kbd> siguiente línea",
-    "atajosArbol": " · <kbd>A</kbd> ver árbol"
+    "atajosArbol": " · <kbd>A</kbd> ver árbol",
+    "salir": "Salir"
   },
   "ritmo": {
     "bullet": "Bala",

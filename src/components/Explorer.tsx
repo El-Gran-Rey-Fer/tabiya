@@ -83,7 +83,7 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
   function play(orig: string, dest: string) {
     const made = boardMove(fen, orig, dest, rep.color);
     if (!made) return resetBoard();
-    const child = base.children.find((c) => c.move!.uci === made.move.uci);
+    const child = base.children.find((c) => c.move!.to === made.move.to);
     if (child) return select(child.id);
     if (!introducing) {
       setNotice(t('explorador.fueraLibro'));

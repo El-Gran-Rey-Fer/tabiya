@@ -23,3 +23,19 @@ describe('guardar y volver a cargar un repertorio', () => {
     expect(loaded.positions.get(loaded.root)).toBe('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
   });
 });
+
+describe('enroque guardado de dos formas', () => {
+  const rep = importPgn('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O *', 'white').repertoire!;
+  const rows = toRows('id', rep).map(({ repertoire_id: _, ...r }) => r);
+  const castle = rows.find((r) => r.san === 'O-O')!;
+  // Una fila antigua con el enroque como "rey a g1" en vez de "rey a la torre".
+  const both = [...rows, { ...castle, uci: castle.uci === 'e1h1' ? 'e1g1' : 'e1h1' }];
+  const loaded = fromRows('white', rep.root, both);
+
+  it('se queda con una sola jugada', () => {
+    expect(loaded.moves.get(castle.from_epd)!.length).toBe(1);
+  });
+  it('enrocar en una partida no cuenta como salirse del libro', () => {
+    expect(findDeviation(loaded, '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O *')).toBeUndefined();
+  });
+});

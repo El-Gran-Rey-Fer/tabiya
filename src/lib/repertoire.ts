@@ -52,7 +52,7 @@ function addMove(rep: Repertoire, before: Position, san: string): Position | und
   const to = epd(after);
   if (!rep.positions.has(to)) rep.positions.set(to, makeFen(after.toSetup()));
   const list = rep.moves.get(from) ?? [];
-  if (!list.some((m) => m.uci === makeUci(move))) {
+  if (!list.some((m) => m.to === to)) {
     list.push({ from, to, san: canonicalSan, uci: makeUci(move), ours: before.turn === rep.color });
     rep.moves.set(from, list);
   }
@@ -131,10 +131,12 @@ export function findDeviation(rep: Repertoire, gamePgn: string): Deviation | und
     const book = rep.moves.get(key) ?? [];
     const move = parseSan(pos, data.san);
     if (!move) return undefined;
-    const uci = makeUci(move);
     const san = makeSan(pos, move);
+    const after = pos.clone();
+    after.play(move);
+    const to = epd(after);
     if (book.length === 0) return { kind: 'end', ply, position: key, expected: [], played: san };
-    if (!book.some((m) => m.uci === uci)) {
+    if (!book.some((m) => m.to === to)) {
       const ours = pos.turn === rep.color;
       return { kind: ours ? 'mine' : 'gap', ply, position: key, expected: book.map((m) => m.san), played: san };
     }
@@ -164,7 +166,7 @@ export function newMoves(base: Repertoire, incoming: Repertoire): RepMove[] {
   const out: RepMove[] = [];
   for (const [from, list] of incoming.moves) {
     const have = base.moves.get(from) ?? [];
-    for (const m of list) if (!have.some((h) => h.uci === m.uci)) out.push({ ...m, ours: m.ours });
+    for (const m of list) if (!have.some((h) => h.to === m.to)) out.push({ ...m, ours: m.ours });
   }
   return out;
 }
@@ -203,7 +205,7 @@ export function withMoves(rep: Repertoire, extra: { move: RepMove; fen: string }
   for (const { move, fen } of extra) {
     if (!positions.has(move.to)) positions.set(move.to, fen);
     const list = moves.get(move.from) ?? [];
-    if (!list.some((m) => m.uci === move.uci)) list.push(move);
+    if (!list.some((m) => m.to === move.to)) list.push(move);
     moves.set(move.from, list);
   }
   return { ...rep, positions, moves };
