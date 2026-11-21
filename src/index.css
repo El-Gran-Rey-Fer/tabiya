@@ -141,6 +141,10 @@ button { cursor: pointer; font-weight: 500; }
 button:hover:not(:disabled) { border-color: var(--title); }
 button:disabled { opacity: 0.45; cursor: default; }
 textarea { width: 100%; box-sizing: border-box; }
+.feedback { display: grid; gap: 10px; }
+.feedback textarea { resize: vertical; min-height: 120px; font: inherit; padding: 10px; border-radius: 10px; }
+.feedback .small { margin: 0; font-size: 0.85rem; }
+.side-foot .feedback-btn { justify-content: flex-start; }
 input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 
 .import { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
