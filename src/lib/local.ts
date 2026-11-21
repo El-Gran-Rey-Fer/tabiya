@@ -73,7 +73,12 @@ export async function dequeue(seq: number) {
 /** Encima de unas tarjetas, los repasos aún sin subir (son más recientes). */
 export async function withQueued(repertoireId: string, cards: Map<string, CardRow>) {
   const out = new Map(cards);
-  for (const q of await queued()) if (q.repertoireId === repertoireId) out.set(q.card.epd, q.card);
+  for (const q of await queued()) {
+    if (q.repertoireId !== repertoireId) continue;
+    // Una vista con la flecha que quedó en cola de antes no cuenta como repaso.
+    if (!q.card.fsrs && !q.card.successes && !q.card.failures) continue;
+    out.set(q.card.epd, q.card);
+  }
   return out;
 }
 

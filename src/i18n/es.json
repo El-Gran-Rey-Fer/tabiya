@@ -285,8 +285,9 @@
     "atajos": "Atajos: <kbd>Espacio</kbd> siguiente línea",
     "atajosArbol": " · <kbd>A</kbd> ver árbol",
     "salir": "Salir",
-    "nuevaVarias": "Tu repertorio tiene {{count}} jugadas aquí: juega la de cualquier flecha. Las demás saldrán en otras líneas.",
-    "varias": "Aquí tienes {{count}} jugadas en tu repertorio: vale cualquiera."
+    "nuevaVarias": "Tu repertorio tiene {{count}} jugadas aquí. Ahora toca la de la flecha; las demás saldrán en sus líneas.",
+    "varias": "Aquí tienes {{count}} jugadas en tu repertorio: vale cualquiera.",
+    "tambienTuya": "{{san}} también es tuya, pero ahora toca la de la flecha."
   },
   "ritmo": {
     "bullet": "Bala",

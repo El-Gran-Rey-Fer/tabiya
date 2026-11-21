@@ -90,6 +90,15 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   const node = tree.byId.get(nodeId) ?? tree.root;
   const here = canonical(tree, node);
   const ours = here.children.filter((c) => c.move!.ours);
+  // Con varias jugadas tuyas, la que toca: la del camino al repaso pendiente,
+  // si no la que tiene algo pendiente debajo, y si no la primera.
+  const guide = useMemo(() => {
+    if (ours.length < 2) return ours[0];
+    const p = plan();
+    return ours.find((o) => o.id === pathRef.current[0])
+      ?? ours.find((o) => p.pendingBelow.has(canonical(tree, o).id))
+      ?? ours[0];
+  }, [here.id, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Llega a una posición y decide: pedir jugada, seguir solo o acabar la línea.
   const arrive = useCallback(function arriveAt(id: string, p: Plan) {
@@ -154,7 +163,10 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     const next = new Map(cardsRef.current).set(here.epd, row);
     cardsRef.current = next;
     setCards(next);
-    if (source === 'review') setSession((s) => (correct ? { ...s, ok: s.ok + 1 } : { ...s, fail: s.fail + 1 }));
+    // Verla con la flecha no es un repaso: solo sirve para que en esta sesión te la pregunte después.
+    // Si sales antes, la próxima vez vuelve a salir como nueva.
+    if (source === 'learn') return;
+    setSession((s) => (correct ? { ...s, ok: s.ok + 1 } : { ...s, fail: s.fail + 1 }));
     saveReview(repertoireId, row, { correct, source, responseMs: performance.now() - startedAt.current, log: source === 'review' })
       .catch((e) => setError(t('estudio.errorGuardar', { error: e instanceof Error ? e.message : String(e) })));
   }
@@ -171,8 +183,8 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     const made = boardMove(rep.positions.get(here.epd)!, orig, dest, rep.color);
     const hit = made && ours.find((c) => c.move!.to === made.move.to);
     if (phase === 'answer' && preview) {
-      if (!hit) { // en una posición nueva hay que jugar la de la flecha
-        setFeedback({ ok: false, text: t('estudio.esaNo') });
+      if (!hit || (guide && hit.id !== guide.id)) { // en una posición nueva hay que jugar la de la flecha
+        setFeedback({ ok: false, text: hit ? t('estudio.tambienTuya', { san: hit.move!.san }) : t('estudio.esaNo') });
         return setTick((t) => t + 1);
       }
       record(true, 'learn');
@@ -215,8 +227,8 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   const c = useMemo(() => (cards ? counts(buildPlan(tree, cards, { maxDepth: settings.maxDepth, now: new Date(Math.max(clock, Date.now())), branch })) : null), [cards, tree, settings.maxDepth, clock, branch]);
   const showArrows = (phase === 'answer' && preview) || phase === 'fix';
   const arrows = useMemo(
-    () => (showArrows ? ours.map((o) => arrowOf(o.move!)) : detourNote ? [detourNote.arrow] : undefined),
-    [showArrows, here.id, detourNote], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (showArrows && guide ? [arrowOf(guide.move!)] : detourNote ? [detourNote.arrow] : undefined),
+    [showArrows, here.id, detourNote, guide], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const lastMove = node.move ? ([node.move.uci.slice(0, 2), node.move.uci.slice(2, 4)] as [string, string]) : undefined;
 
