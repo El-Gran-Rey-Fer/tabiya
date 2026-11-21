@@ -12,8 +12,15 @@ const testLogin =
     ? { email: env.TEST_EMAIL.trim(), password: env.TEST_PASSWORD }
     : null
 
-// Versión que se manda con cada comentario: el commit de Vercel, o "local".
-const version = env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local'
+// Versión visible en Ajustes y que va con cada comentario.
+// En producción, el número de la última PR mergeada (el commit de squash
+// acaba en "(#38)") -> "v0.38". En las vistas previas, la rama. En local, "local".
+const pr = env.VERCEL_GIT_COMMIT_MESSAGE?.split('\n')[0].match(/\(#(\d+)\)\s*$/)?.[1]
+const sha = env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7)
+const version =
+  env.VERCEL_ENV === 'production' && pr ? `v0.${pr}`
+  : env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF ? `vista previa: ${env.VERCEL_GIT_COMMIT_REF}`
+  : sha ?? 'local'
 
 export default defineConfig({
   define: { __TEST_LOGIN__: JSON.stringify(testLogin), __APP_VERSION__: JSON.stringify(version) },

@@ -29,7 +29,8 @@
   "ajustes": {
     "titulo": "Ajustes",
     "cuenta": "Cuenta",
-    "idioma": "Idioma"
+    "idioma": "Idioma",
+    "version": "Versión de la app: {{version}}"
   },
   "repertorio": {
     "misRepertorios": "Mis repertorios",

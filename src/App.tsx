@@ -194,6 +194,7 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
       <section>
         <h3>{t('ajustes.cuenta')}</h3>
         <span>{session.user.email}</span>
+        <span className="muted small">{t('ajustes.version', { version: __APP_VERSION__ })}</span>
         {supabase && <button className="with-ico" style={{ justifySelf: 'start' }} onClick={signOut}><Icon name="logout" />{t('comun.salir')}</button>}
       </section>
     </div>
