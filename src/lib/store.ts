@@ -32,6 +32,9 @@ export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toSto
 }
 const same = <T,>(v: T) => v;
 
+/** Tarjetas antiguas de "vista con la flecha" sin ningún intento: no cuentan como repaso. */
+export const onlySeen = (fsrs: unknown, r: { successes: number; failures: number }) => !fsrs && !r.successes && !r.failures;
+
 export interface RepertoireSummary {
   id: string;
   name: string;
@@ -202,6 +205,7 @@ async function fetchCards(repertoireId: string): Promise<Map<string, CardRow>> {
     if (error) throw error;
     for (const r of data ?? []) {
       const fsrs = r.fsrs && Object.keys(r.fsrs).length ? (r.fsrs as CardRow['fsrs']) : null;
+      if (onlySeen(fsrs, r)) continue; // vista con la flecha y nunca probada: sigue siendo nueva
       out.set(r.epd, { ...r, fsrs } as CardRow);
     }
     if (!data || data.length < 1000) break;
@@ -304,6 +308,7 @@ export async function loadProgress(): Promise<Map<string, Progress>> {
       if (error) throw error;
       for (const r of data ?? []) {
         const fsrs = r.fsrs && Object.keys(r.fsrs).length ? (r.fsrs as CardRow['fsrs']) : null;
+        if (onlySeen(fsrs, r)) continue;
         const list = byRep.get(r.repertoire_id) ?? [];
         list.push({ ...r, fsrs } as CardRow);
         byRep.set(r.repertoire_id, list);
