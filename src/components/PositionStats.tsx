@@ -5,7 +5,8 @@ import { relative } from '../lib/format';
 /** Datos de repaso de una jugada tuya (de la posición desde la que la juegas). */
 export function PositionStats({ card, san }: { card: CardRow | undefined; san: string }) {
   const { t } = useTranslation();
-  if (!card || isNew(card)) return <p className="muted pos-stats">{t('posicion.sinEstudiar', { san })}</p>;
+  if (!card || isNew(card))
+    return <p className="muted pos-stats">{card?.failures ? t('posicion.sinAcertar', { san, count: card.failures }) : t('posicion.sinEstudiar', { san })}</p>;
   const total = card.successes + card.failures;
   const pct = total ? Math.round((card.successes / total) * 100) : 0;
   const last = card.fsrs?.last_review ? new Date(card.fsrs.last_review) : undefined;
