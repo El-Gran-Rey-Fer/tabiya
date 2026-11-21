@@ -2,12 +2,18 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadOpenings } from './openings';
 import { hardest, periodOf, progress, repertoireStats, score } from './stats';
 import type { StoredGame } from './gamesStore';
+import { importPgn } from './repertoire';
+import { buildTree } from './tree';
+
+const tree = buildTree(importPgn('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 (3... d6) *', 'white').repertoire!);
+const at = (id: string) => tree.byId.get(id)!.epd;
+const RUY = at('e2e4 e7e5 g1f3 b8c6 f1b5');
 
 const g = (over: Partial<StoredGame> & { dev?: Partial<NonNullable<StoredGame['deviation']>> | null }): StoredGame => ({
-  id: Math.random().toString(), pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *', played_at: '2025-01-01', played_ts: null, speed: 'rapid',
+  id: Math.random().toString(), played_at: '2025-01-01', played_ts: null, speed: 'rapid',
   user_color: 'white', account: 'yo', opponent: 'x', opponent_elo: 1700, result: '1-0', source: 'pgn', source_id: null,
   ...over,
-  deviation: over.dev === null ? null : { repertoire_id: 'r', kind: 'mine', ply: 5, epd: 'E', expected: ['Bc4'], played: 'Bb5', bookPlies: 4, ...over.dev },
+  deviation: over.dev === null ? null : { repertoire_id: 'r', kind: 'mine', ply: 5, epd: RUY, expected: ['Bc4'], played: 'Bb5', bookPlies: 4, ...over.dev },
 });
 
 describe('estadísticas', () => {
@@ -18,7 +24,7 @@ describe('estadísticas', () => {
       g({ result: '0-1', opponent_elo: 1900 }),
       g({ dev: { kind: 'gap', epd: 'G', played: 'd6', ply: 4, expected: ['Nc6'] }, result: '1/2-1/2' }),
       g({ dev: null }),
-    ]);
+    ], tree);
     expect(s.total.games).toBe(3);
     expect(s.kinds).toEqual({ mine: 2, gap: 1, end: 0, inside: 0 });
     expect(s.mine[0].tally.games).toBe(2);

@@ -46,7 +46,7 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
   }, [tree]);
 
   const filtered = useMemo(() => (games ?? []).filter((g) => (!speed || g.speed === speed) && (!year || g.played_at?.startsWith(year))), [games, speed, year]);
-  const s = useMemo(() => repertoireStats(filtered), [filtered, namesReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  const s = useMemo(() => repertoireStats(filtered, tree), [filtered, tree, namesReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const speeds = useMemo(() => [...new Set((games ?? []).map((g) => g.speed).filter(Boolean) as Speed[])], [games]);
   const years = useMemo(() => [...new Set((games ?? []).map((g) => g.played_at?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse(), [games]);
   const hard = useMemo(() => (cards ? hardest(cards) : []), [cards]);

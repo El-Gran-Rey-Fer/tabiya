@@ -1,12 +1,10 @@
 import { t } from '../i18n';
 // Estadísticas de un repertorio a partir de tus partidas y tus repasos.
 
-import { parsePgn, startingPosition } from 'chessops/pgn';
-import { parseSan } from 'chessops/san';
 import { outcome } from './games';
 import type { StoredGame } from './gamesStore';
 import { openingName } from './openings';
-import { epd } from './repertoire';
+import { pathTo, type Tree } from './tree';
 import type { CardRow } from './srs';
 
 export interface Tally { games: number; win: number; draw: number; loss: number; eloSum: number; eloN: number }
@@ -32,23 +30,14 @@ function bump(map: Map<string, Spot>, key: string, g: StoredGame) {
   if (g.played_at && (!s.lastDate || g.played_at > s.lastDate)) s.lastDate = g.played_at;
 }
 
-/** Nombre de la apertura de una partida: el último nombre conocido mientras sigue en el libro. */
-export function gameOpening(g: StoredGame): string {
-  const [game] = parsePgn(g.pgn);
-  if (!game) return t('stats.sinNombre');
-  const start = startingPosition(game.headers);
-  if (start.isErr) return t('stats.sinNombre');
-  const pos = start.unwrap();
-  const epds = [epd(pos)];
-  const limit = g.deviation ? g.deviation.ply : Infinity;
-  let ply = 0;
-  for (const n of game.moves.mainline()) {
-    if (++ply > limit) break;
-    const m = parseSan(pos, n.san);
-    if (!m) break;
-    pos.play(m);
-    epds.push(epd(pos));
-  }
+/**
+ * Nombre de la apertura de una partida: el último nombre conocido por el camino
+ * del repertorio hasta donde se salió (sin leer el PGN, que no se descarga).
+ */
+export function gameOpening(g: StoredGame, tree: Tree): string {
+  const id = g.deviation ? tree.canonical.get(g.deviation.epd) : undefined;
+  if (id === undefined) return t('stats.sinNombre');
+  const epds = [tree.root.epd, ...pathTo(tree, id).map((n) => n.epd)];
   return openingName(epds) ?? t('stats.sinNombre');
 }
 
@@ -66,7 +55,7 @@ export interface RepStats {
   openings: { name: string; tally: Tally }[];
 }
 
-export function repertoireStats(games: StoredGame[]): RepStats {
+export function repertoireStats(games: StoredGame[], tree: Tree): RepStats {
   const total = tally();
   const kinds = { mine: 0, gap: 0, end: 0, inside: 0 };
   const mine = new Map<string, Spot>(), gaps = new Map<string, Spot>(), ends = new Map<string, Spot>();
@@ -81,7 +70,7 @@ export function repertoireStats(games: StoredGame[]): RepStats {
     if (d.kind === 'mine') bump(mine, d.epd, g);
     if (d.kind === 'gap') bump(gaps, `${d.epd} ${d.played}`, g);
     if (d.kind === 'end') bump(ends, d.epd, g);
-    const name = gameOpening(g);
+    const name = gameOpening(g, tree);
     if (!openings.has(name)) openings.set(name, tally());
     add(openings.get(name)!, g);
   }
