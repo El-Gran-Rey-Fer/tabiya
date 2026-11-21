@@ -466,7 +466,8 @@
     "estudioNoEncontrado": "No se encuentra el estudio. Si es privado, ponlo como público o no listado, o descárgalo en PGN y súbelo.",
     "lichessEsperaReintento": "Lichess pide esperar un minuto antes de volver a intentarlo.",
     "jugadaIlegal": "Jugada ilegal o mal escrita: {{san}}",
-    "inicioInvalido": "Posición inicial no válida en una partida del PGN"
+    "inicioInvalido": "Posición inicial no válida en una partida del PGN",
+    "copiaLocal": "No se ha podido descargar ({{error}}). Estás viendo la copia guardada en este dispositivo, que puede no estar al día."
   },
   "comentarios": {
     "boton": "Enviar comentario",

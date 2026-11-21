@@ -238,6 +238,7 @@ async function fetchGames(): Promise<StoredGame[]> {
     let q = db().from('games')
       .select('id, pgn, played_at, played_ts, speed, user_color, account, opponent, opponent_elo, result, source, source_id, game_deviations(repertoire_id, kind, ply, epd, expected, played, book_plies)')
       .order('played_at', { ascending: false, nullsFirst: false })
+      .order('id') // desempate: sin él, partidas del mismo día pueden repetirse o perderse entre páginas
       .range(from, from + 999);
     if (uid) q = q.eq('user_id', uid);
     const { data, error } = await q;
