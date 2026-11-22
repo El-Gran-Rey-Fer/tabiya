@@ -326,6 +326,12 @@ kbd { font: 600 0.78rem var(--font); padding: 1px 6px; border-radius: 5px; backg
 @media (max-width: 899px) {
   .study-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'ask' 'board' 'panel'; gap: 14px; }
   .study-ask h2 { font-size: 1.4rem; }
+  /* Cabecera de alto fijo: el texto cambia en cada jugada y el tablero no debe dar botes. */
+  .study-ask { gap: 4px; }
+  .study-chip { max-width: 100%; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .study-ask h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+  .study-hint { font-size: 0.9rem; line-height: 1.35; height: calc(3 * 1.35em); overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
   .study-keys { display: none; }
   body.focus .topbar, body.focus .bottom-nav { display: none; }
   body.focus .app { padding-top: 16px; padding-bottom: 24px; }
