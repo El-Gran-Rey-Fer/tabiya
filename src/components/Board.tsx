@@ -9,7 +9,7 @@ import '@lichess-org/chessground/assets/chessground.base.css';
 import '@lichess-org/chessground/assets/chessground.brown.css';
 import '@lichess-org/chessground/assets/chessground.cburnett.css';
 import '../board.css';
-import { moveSound, play } from '../lib/sound';
+import { moveSound, play, preloadSounds } from '../lib/sound';
 
 interface Props {
   fen: string;
@@ -37,6 +37,7 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
   useEffect(() => {
     const node = el.current;
     if (!node) return;
+    preloadSounds();
     // Flechas en los colores de la marca: "green" (la jugada que toca) en azul y
     // "blue" (el desvío hacia lo que toca repasar) en marrón.
     api.current = Chessground(node, {
@@ -71,7 +72,7 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
   useEffect(() => {
     const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
     // Sonido solo cuando hay una jugada nueva en el tablero (no al redibujar flechas, etc.).
-    if (prevFen.current && prevFen.current !== fen && lastMove) play(moveSound(prevFen.current, fen, pos.isCheck()));
+    if (prevFen.current && prevFen.current !== fen && lastMove) play(moveSound(prevFen.current, fen, pos.isCheck(), lastMove));
     prevFen.current = fen;
     api.current?.set({
       animation: { enabled: true, duration: animationMs },

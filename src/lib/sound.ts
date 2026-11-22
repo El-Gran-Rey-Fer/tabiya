@@ -1,10 +1,44 @@
 import { useSyncExternalStore } from 'react';
 
-// Sonidos de la app, generados con Web Audio: sin archivos (nada que descargar
-// ni licencias de terceros). Se pueden silenciar en Ajustes; se guarda en este
-// dispositivo.
+// Sonidos de la app. Jugada, captura y enroque: grabaciones de PyChess (GPL 3.0,
+// ver public/sounds/CREDITOS.md). Acierto y fallo: notas generadas con Web Audio.
+// Se pueden silenciar en Ajustes; se guarda en este dispositivo.
 
-export type SoundKind = 'move' | 'capture' | 'check' | 'correct' | 'wrong';
+export type SoundKind = 'move' | 'capture' | 'castle' | 'check' | 'correct' | 'wrong';
+
+// Dos grabaciones de jugada y dos de captura: se alternan al azar para que no suene siempre igual.
+const FILES: Record<'move' | 'capture' | 'castle', string[]> = {
+  move: ['/sounds/move-1.wav', '/sounds/move-2.wav'],
+  capture: ['/sounds/capture-1.wav', '/sounds/capture-2.wav'],
+  castle: ['/sounds/castle.wav'],
+};
+const buffers = new Map<string, AudioBuffer>();
+let loading: Promise<void> | null = null;
+
+/** Descarga y prepara las grabaciones (una vez). */
+export function preloadSounds() {
+  const a = audio(false);
+  if (!a || loading) return;
+  loading = Promise.all(Object.values(FILES).flat().map(async (url) => {
+    try {
+      const res = await fetch(url);
+      buffers.set(url, await a.decodeAudioData(await res.arrayBuffer()));
+    } catch { /* sin ese sonido: no pasa nada */ }
+  })).then(() => {});
+}
+
+function sample(a: AudioContext, kind: 'move' | 'capture' | 'castle', t: number, gain = 1) {
+  const list = FILES[kind];
+  const buf = buffers.get(list[Math.floor(Math.random() * list.length)]);
+  if (!buf) { preloadSounds(); return; }
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.06; // un pelín distinto cada vez
+  const g = a.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(a.destination);
+  src.start(t);
+}
 
 const KEY = 'tabiya-sonido';
 const listeners = new Set<() => void>();
@@ -27,70 +61,12 @@ export function useSoundEnabled(): [boolean, (on: boolean) => void] {
 }
 
 let ctx: AudioContext | null = null;
-function audio(): AudioContext | null {
+function audio(resume = true): AudioContext | null {
   if (typeof window === 'undefined' || !('AudioContext' in window)) return null;
   ctx ??= new AudioContext();
   // Los navegadores arrancan el audio parado hasta que tocas algo: se reanuda en cada sonido.
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (resume && ctx.state === 'suspended') ctx.resume().catch(() => {});
   return ctx;
-}
-
-/**
- * Pieza de mármol que choca contra el tablero, en tres capas:
- * - el chasquido del contacto: ruido de 3 ms, solo agudos;
- * - el cuerpo de la piedra: parciales inarmónicos que se apagan deprisa;
- * - el tablero: un golpe grave y apagado.
- * Cada golpe varía un poco de tono para que no suene a máquina.
- */
-const STONE = [1, 2.32, 4.25, 6.63]; // proporciones de los modos de una piedra (inarmónicas)
-function marble(a: AudioContext, t: number, { pitch = 1, gain = 1 }: { pitch?: number; gain?: number } = {}) {
-  const jitter = 1 + (Math.random() - 0.5) * 0.08;
-  const base = 1150 * pitch * jitter;
-  const out = a.createGain();
-  out.gain.value = 0.55 * gain;
-  out.connect(a.destination);
-
-  // Chasquido
-  const len = Math.ceil(a.sampleRate * 0.004);
-  const buf = a.createBuffer(1, len, a.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
-  const click = a.createBufferSource();
-  click.buffer = buf;
-  const hp = a.createBiquadFilter();
-  hp.type = 'highpass';
-  hp.frequency.value = 3500;
-  const cg = a.createGain();
-  cg.gain.value = 0.9;
-  click.connect(hp).connect(cg).connect(out);
-  click.start(t);
-
-  // Cuerpo de piedra
-  STONE.forEach((ratio, i) => {
-    const osc = a.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.value = base * ratio;
-    const g = a.createGain();
-    const peak = 0.32 / (i + 1);
-    const decay = 0.07 / (1 + i * 0.6); // los agudos se apagan antes
-    g.gain.setValueAtTime(peak, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
-    osc.connect(g).connect(out);
-    osc.start(t);
-    osc.stop(t + decay + 0.01);
-  });
-
-  // Tablero
-  const thud = a.createOscillator();
-  thud.type = 'sine';
-  thud.frequency.setValueAtTime(170 * jitter, t);
-  thud.frequency.exponentialRampToValueAtTime(110, t + 0.06);
-  const tg = a.createGain();
-  tg.gain.setValueAtTime(0.45, t);
-  tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
-  thud.connect(tg).connect(out);
-  thud.start(t);
-  thud.stop(t + 0.08);
 }
 
 /** Nota suave (para acierto y fallo). */
@@ -113,20 +89,41 @@ export function play(kind: SoundKind) {
   if (!a) return;
   const t = a.currentTime + 0.01;
   switch (kind) {
-    case 'move': marble(a, t); break;
-    // Captura: la pieza golpea a la otra (más agudo y flojo) y luego se apoya, más fuerte.
-    case 'capture': marble(a, t, { pitch: 1.35, gain: 0.55 }); marble(a, t + 0.045, { pitch: 0.92, gain: 1.15 }); break;
-    // Jaque: el golpe normal, un poco más firme y grave; sin pitidos.
-    case 'check': marble(a, t, { pitch: 0.85, gain: 1.25 }); break;
+    case 'move': sample(a, 'move', t); break;
+    case 'capture': sample(a, 'capture', t); break;
+    case 'castle': sample(a, 'castle', t); break;
+    // Jaque: el sonido de una jugada normal, sin "bombo".
+    case 'check': sample(a, 'move', t, 1.15); break;
     // Acierto: dos notas que suben (mi y la). Fallo: dos que bajan, graves y suaves.
     case 'correct': tone(a, t + 0.08, 659, 0.12, 'sine', 0.12); tone(a, t + 0.18, 880, 0.18, 'sine', 0.12); break;
     case 'wrong': tone(a, t + 0.05, 220, 0.16, 'triangle', 0.14); tone(a, t + 0.17, 175, 0.24, 'triangle', 0.14); break;
   }
 }
 
-/** Qué sonido toca tras una jugada: captura si hay una pieza menos, jaque si lo hay. */
-export function moveSound(prevFen: string, fen: string, check: boolean): SoundKind {
+/** Qué sonido toca tras una jugada: jaque, captura (una pieza menos), enroque (el rey se mueve dos columnas o a su torre) o jugada. */
+export function moveSound(prevFen: string, fen: string, check: boolean, lastMove?: [string, string]): SoundKind {
   if (check) return 'check';
   const pieces = (f: string) => f.split(' ')[0].replace(/[^a-zA-Z]/g, '').length;
-  return pieces(fen) < pieces(prevFen) ? 'capture' : 'move';
+  if (pieces(fen) < pieces(prevFen)) return 'capture';
+  if (lastMove && isCastle(prevFen, lastMove)) return 'castle';
+  return 'move';
+}
+
+function pieceAt(fen: string, sq: string): string | undefined {
+  const rows = fen.split(' ')[0].split('/');
+  const row = rows[8 - Number(sq[1])];
+  if (!row) return undefined;
+  let file = 0;
+  for (const ch of row) {
+    if (/\d/.test(ch)) file += Number(ch);
+    else { if (file === sq.charCodeAt(0) - 97) return ch; file++; }
+  }
+  return undefined;
+}
+
+function isCastle(prevFen: string, [orig, dest]: [string, string]) {
+  const p = pieceAt(prevFen, orig);
+  if (p !== 'K' && p !== 'k') return false;
+  const target = pieceAt(prevFen, dest);
+  return Math.abs(orig.charCodeAt(0) - dest.charCodeAt(0)) >= 2 || target === (p === 'K' ? 'R' : 'r');
 }

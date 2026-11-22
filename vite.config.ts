@@ -47,7 +47,7 @@ export default defineConfig({
       },
       workbox: {
         // La app completa queda en caché para funcionar sin conexión.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,wav}'],
         // Nunca se cachean respuestas de Supabase: los datos privados no pasan por la caché del service worker.
         navigateFallbackDenylist: [/^\/auth/],
       },
