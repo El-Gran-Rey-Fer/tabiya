@@ -28,12 +28,27 @@ function inicial(): Idioma {
   return (navegador.find((l) => l in IDIOMAS) as Idioma | undefined) ?? 'es';
 }
 
-void i18n.use(initReactI18next).init({
+/**
+ * Miles con miniespacio (espacio fino que no se parte), como recomienda la RAE:
+ * 74 691 254. Los de cuatro cifras van juntos (1519, 2026). Se aplica a todos
+ * los textos, así cualquier número que se interpole sale bien.
+ */
+export const MILES = '\u202F';
+export function conMiles(texto: string): string {
+  return texto.replace(/\d{5,}/g, (m, at: number, s: string) => {
+    const before = s[at - 1];
+    if (before === '.' || before === ',') return m; // parte decimal: no se toca
+    return m.replace(/\B(?=(\d{3})+(?!\d))/g, MILES);
+  });
+}
+
+void i18n.use(initReactI18next).use({ type: 'postProcessor', name: 'miles', process: (value: string) => conMiles(value) }).init({
   resources: Object.fromEntries(Object.entries(IDIOMAS).map(([k, v]) => [k, { translation: v.recursos }])),
   lng: inicial(),
   fallbackLng: 'es',
   interpolation: { escapeValue: false }, // React ya escapa
   returnNull: false,
+  postProcess: ['miles'],
 });
 
 export function cambiarIdioma(idioma: Idioma) {
@@ -49,7 +64,8 @@ export const fecha = (d: Date | string | number, opts?: Intl.DateTimeFormatOptio
   new Date(d).toLocaleDateString(locale(), opts);
 
 /** Número con el formato del idioma actual. */
-export const numero = (n: number, opts?: Intl.NumberFormatOptions) => n.toLocaleString(locale(), opts);
+export const numero = (n: number, opts?: Intl.NumberFormatOptions) =>
+  new Intl.NumberFormat(locale(), opts).formatToParts(n).map((p) => (p.type === 'group' ? MILES : p.value)).join('');
 
 /** Para código fuera de React (mensajes de error, etiquetas en lib/). */
 export const t = i18n.t.bind(i18n);

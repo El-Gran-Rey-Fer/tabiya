@@ -31,3 +31,16 @@ describe('diccionario', () => {
     expect(fecha('2026-11-19T12:00:00Z', { day: 'numeric', month: 'long' })).toBe('19 de noviembre');
   });
 });
+
+describe('miles con miniespacio', async () => {
+  const { conMiles, numero, t } = await import('./index');
+  it('separa los miles de 5 cifras en adelante, no los de 4 ni los decimales', () => {
+    expect(conMiles('74691254 partidas')).toBe('74 691 254 partidas');
+    expect(conMiles('1519 posiciones en 2026')).toBe('1519 posiciones en 2026');
+    expect(conMiles('0,123456')).toBe('0,123456');
+    expect(numero(74691254)).toBe('74 691 254');
+  });
+  it('se aplica a los textos traducidos', () => {
+    expect(t('lichess.titulo', { count: 74691254, nivel: 'x' })).toContain('74 691 254');
+  });
+});

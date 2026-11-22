@@ -7,12 +7,12 @@ import { Modal } from './Modal';
 import { PositionStats } from './PositionStats';
 import { cardKey, type CardRow } from '../lib/srs';
 import { bookMovesAt, loadCards } from '../lib/store';
-import { fetchMissing, gapsAt, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
+import { DEFAULT_LEVEL, fetchMissing, gapsAt, levelLabel, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan } from '../lib/study';
 import { boardMove, withMoves, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
 import { Icon } from './Icon';
-import { buildTree, moveKey } from '../lib/tree';
+import { buildTree, moveKey, type TreeNode } from '../lib/tree';
 
 type Added = NonNullable<ReturnType<typeof boardMove>>;
 
@@ -65,6 +65,9 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
     });
     return () => ctrl.abort();
   }, [repertoireId, rep]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [showShares, setShowShares] = useState(() => { try { return localStorage.getItem('tabiya-porcentajes') !== '0'; } catch { return true; } });
+  useEffect(() => { try { localStorage.setItem('tabiya-porcentajes', showShares ? '1' : '0'); } catch { /* */ } }, [showShares]);
+  const canonicalOf = (n: TreeNode) => (n.transposedTo !== undefined ? tree.byId.get(n.transposedTo)! : n);
   const [introducing, setIntroducing] = useState(false);
   const [pending, setPending] = useState<Added[]>([]);
   const [confirm, setConfirm] = useState<Added | null>(null);
@@ -219,8 +222,18 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
       </div>
       <aside>
         {lichessState && <LichessProgress state={lichessState} />}
+        {repertoireId && lichess.size > 0 && (
+          <label className="muted small tree-share-toggle" title={t('lichess.porcentajesTitulo')}>
+            <input type="checkbox" checked={showShares} onChange={(e) => setShowShares(e.target.checked)} /> {t('lichess.porcentajes')}
+          </label>
+        )}
         <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys}
-          shareOf={repertoireId ? (n) => shareOf(lichess.get(n.move!.from), n.move!.san) : undefined} />
+          shareOf={repertoireId && showShares ? (n) => {
+            // Solo donde el rival tiene varias jugadas en tu libro: ahí es donde importa.
+            const parent = tree.byId.get(n.id.split(' ').slice(0, -1).join(' ')) ?? tree.root;
+            if (canonicalOf(parent).children.filter((c) => !c.move!.ours).length < 2) return undefined;
+            return shareOf(lichess.get(n.move!.from), n.move!.san);
+          } : undefined} />
 
       </aside>
       {confirm && (
@@ -266,7 +279,7 @@ function LichessMoves({ data, book, epd, color, repertoireId }: {
   const top = [...data.moves].sort((a, b) => b.n - a.n).slice(0, 6);
   return (
     <div className="lichess-moves">
-      <p className="lichess-title">{t('lichess.titulo', { count: data.total })}</p>
+      <p className="lichess-title">{t('lichess.titulo', { count: data.total, nivel: levelLabel(DEFAULT_LEVEL, t as never) })}</p>
       <ul>
         {top.map((m) => {
           const inBook = book.includes(m.san);

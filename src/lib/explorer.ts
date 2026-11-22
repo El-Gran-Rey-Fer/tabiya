@@ -15,6 +15,17 @@ export interface ExplorerData { total: number; moves: ExplorerMove[] }
 export interface ExplorerLevel { ratings: number[]; speeds: string[] }
 export const DEFAULT_LEVEL: ExplorerLevel = { ratings: [1800, 2000, 2200], speeds: ['rapid', 'classical'] };
 
+/** "1800-2500, rápidas y clásicas": el nivel de los rivales, para decirlo en pantalla. */
+export function levelLabel(l: ExplorerLevel, t: (k: string, o?: Record<string, unknown>) => string): string {
+  const r = [...l.ratings].sort((a, b) => a - b);
+  // Cada nivel de Lichess va hasta el siguiente (2200 = 2200-2499).
+  const next = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500, 3200];
+  const top = next[next.indexOf(r[r.length - 1]) + 1] ?? 3200;
+  const speeds = l.speeds.map((s) => t(`ritmo.${s}`).toLowerCase());
+  const ritmos = speeds.length > 1 ? `${speeds.slice(0, -1).join(', ')}${t('lichess.y')}${speeds[speeds.length - 1]}` : speeds[0];
+  return t('lichess.nivel', { desde: r[0], hasta: top, ritmos });
+}
+
 export const bucketOf = (l: ExplorerLevel) => `${[...l.ratings].sort((a, b) => a - b).join(',')}|${[...l.speeds].sort().join(',')}`;
 
 /** Una jugada del rival por debajo de este porcentaje no cuenta como hueco. */

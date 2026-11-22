@@ -501,3 +501,4 @@ p.small, span.small { font-size: 0.85rem; }
 .lichess-moves li.gap .tag { color: var(--bad); font-weight: 600; }
 .lichess-moves li.gap .bar > span { background: var(--bad); }
 .lichess-moves .tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-share-toggle { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
