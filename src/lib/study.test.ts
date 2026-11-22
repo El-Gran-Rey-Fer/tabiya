@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { importPgn } from './repertoire';
 import { buildTree } from './tree';
-import { buildPlan, continueLine, counts, nextTarget, reviewAhead } from './study';
-import { grade, isDue, isNew, previewed, type CardRow } from './srs';
+import { buildPlan as buildPlanRaw, continueLine, counts, nextTarget, reviewAhead, type PlanOptions } from './study';
+import { cardKey, grade, isDue, isNew, previewed, type CardRow } from './srs';
+import type { Tree } from './tree';
+
+// Los tests escriben las tarjetas por posición (como si cada posición tuviera
+// una sola jugada tuya); aquí se pasan a tarjetas por jugada.
+function keyed(tree: Tree, cards: Map<string, CardRow>) {
+  const out = new Map<string, CardRow>();
+  for (const [epd, card] of cards) {
+    const n = [...tree.byId.values()].find((x) => x.epd === epd && x.transposedTo === undefined);
+    const own = n?.children.filter((c) => c.move!.ours) ?? [];
+    if (!own.length) { out.set(epd, card); continue; }
+    for (const c of own) out.set(cardKey(epd, c.move!.to), { ...card, to: c.move!.to });
+  }
+  return out;
+}
+const buildPlan = (tree: Tree, cards: Map<string, CardRow>, opts: PlanOptions) => buildPlanRaw(tree, keyed(tree, cards), opts);
 
 const pgn = '1. e4 c5 (1... e5 2. Nf3 Nc6 3. Bb5) 2. d4 cxd4 3. c3 dxc3 4. Nxc3 Nc6 5. Nf3 d6 6. Bc4 *';
 const setup = () => {
@@ -184,5 +199,45 @@ describe('profundidad', () => {
     const deep = buildPlan(tree, new Map(), { maxDepth: 0, now });
     const shallow = buildPlan(tree, new Map(), { maxDepth: 1, now });
     expect(deep.order.length).toBeGreaterThan(shallow.order.length);
+  });
+});
+
+describe('lo aprendido va por jugada, común a todos los repertorios', () => {
+  const at = new Date('2026-11-10T08:00:00Z');
+  const learned = (epd: string, to: string) => {
+    let c = grade(undefined, epd, true, at, to);
+    for (const d of [1, 3, 7]) c = grade(c, epd, true, new Date(at.getTime() + d * 864e5), to);
+    return c;
+  };
+  it('la Española y la Escocesa comparten 1.e4 y 2.Nf3; cada una lleva su tercera jugada', () => {
+    const espanola = buildTree(importPgn('1. e4 e5 2. Nf3 Nc6 3. Bb5 *', 'white').repertoire!);
+    const escocesa = buildTree(importPgn('1. e4 e5 2. Nf3 Nc6 3. d4 *', 'white').repertoire!);
+    const cards = new Map<string, CardRow>();
+    // Todo lo de la Española, aprendido.
+    for (const n of espanola.byId.values()) for (const c of n.children) if (c.move!.ours) cards.set(cardKey(n.epd, c.move!.to), learned(n.epd, c.move!.to));
+    const plan = buildPlanRaw(escocesa, cards, { maxDepth: 8, now });
+    const own = (san: string) => [...escocesa.byId.values()].find((n) => n.move?.san === san)!.id;
+    expect(plan.moveInfo.get(own('e4'))!.status).toBe('later');
+    expect(plan.moveInfo.get(own('Nf3'))!.status).toBe('later');
+    expect(plan.moveInfo.get(own('d4'))!.status).toBe('new');
+    expect(counts(plan)).toMatchObject({ unseen: 1 });
+  });
+  it('dos jugadas tuyas en la misma posición: cada una con su progreso; toca la nueva', () => {
+    const tree = buildTree(importPgn('1. e4 e5 2. Nf3 Nc6 3. Bb5 (3. d4) *', 'white').repertoire!);
+    const pos = tree.byId.get('e2e4 e7e5 g1f3 b8c6')!;
+    const bb5 = pos.children.find((c) => c.move!.san === 'Bb5')!;
+    const d4 = pos.children.find((c) => c.move!.san === 'd4')!;
+    const cards = new Map<string, CardRow>();
+    for (const n of tree.byId.values()) for (const c of n.children) if (c.move!.ours && c !== d4) cards.set(cardKey(n.epd, c.move!.to), learned(n.epd, c.move!.to));
+    const plan = buildPlanRaw(tree, cards, { maxDepth: 8, now });
+    expect(plan.moveInfo.get(bb5.id)!.status).toBe('later');
+    expect(plan.moveInfo.get(d4.id)!.status).toBe('new');
+    expect(plan.statusOf.get(pos.id)).toBe('new');
+    expect(plan.pendingMove.get(pos.id)).toBe(d4.id);
+    expect(nextTarget(plan)!.id).toBe(pos.id);
+    // Contadores por jugada: 4 tuyas (e4, Nf3, Bb5, d4), 3 sabidas y 1 sin ver.
+    const c = counts(plan);
+    expect(c.unseen).toBe(1);
+    expect(c.learned + c.learning).toBe(3);
   });
 });

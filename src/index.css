@@ -485,3 +485,4 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 .welcome .link { text-align: left; }
 p.small, span.small { font-size: 0.85rem; }
 .sound-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pos-failed { margin: 0; font-size: 0.85rem; }

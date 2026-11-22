@@ -6,7 +6,7 @@ import { t as tr } from '../i18n';
 import { listGames, type StoredGame } from '../lib/gamesStore';
 import { loadOpenings } from '../lib/openings';
 import type { Repertoire } from '../lib/repertoire';
-import type { CardRow } from '../lib/srs';
+import { cardKey, type CardRow } from '../lib/srs';
 import { avgElo, hardest, PERIODS, periodLabel, progress, repertoireStats, score, type Period, type Spot, type Tally } from '../lib/stats';
 import { ProgressChart } from './ProgressChart';
 import { loadCards } from '../lib/store';
@@ -34,7 +34,7 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
   useEffect(() => {
     loadOpenings().then(() => setNames(true));
     listGames().then((g) => setGames(g.filter((x) => x.deviation?.repertoire_id === repertoireId))).catch((e) => setError(e.message ?? String(e)));
-    loadCards(repertoireId).then(setCards).catch(() => setCards(new Map()));
+    loadCards().then(setCards).catch(() => setCards(new Map()));
   }, [repertoireId]);
 
   const tree = useMemo(() => buildTree(rep), [rep]);
@@ -49,7 +49,14 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
   const s = useMemo(() => repertoireStats(filtered, tree), [filtered, tree, namesReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const speeds = useMemo(() => [...new Set((games ?? []).map((g) => g.speed).filter(Boolean) as Speed[])], [games]);
   const years = useMemo(() => [...new Set((games ?? []).map((g) => g.played_at?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse(), [games]);
-  const hard = useMemo(() => (cards ? hardest(cards) : []), [cards]);
+  // Tus tarjetas son comunes a todos los repertorios: aquí, solo las jugadas de este.
+  const keys = useMemo(() => {
+    const k = new Set<string>();
+    for (const [from, list] of rep.moves) for (const m of list) if (m.ours) k.add(cardKey(from, m.to));
+    return k;
+  }, [rep]);
+  const sanOf = (epd: string, to: string) => rep.moves.get(epd)?.find((m) => m.to === to)?.san ?? '';
+  const hard = useMemo(() => (cards ? hardest(new Map([...cards].filter(([k]) => keys.has(k)))) : []), [cards, keys]);
   // El progreso usa ritmo pero no año: precisamente se compara en el tiempo.
   const prog = useMemo(() => progress((games ?? []).filter((g) => !speed || g.speed === speed), period), [games, speed, period]);
 
@@ -138,7 +145,7 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
           <tbody>
             {hard.map(({ card, attempts }) => (
               <tr key={card.epd}>
-                <td>{lineOf(card.epd)}</td><td>{card.failures} ({pct(card.failures, attempts)})</td><td>{attempts}</td>
+                <td>{lineOf(card.epd)} → <strong>{sanOf(card.epd, card.to)}</strong></td><td>{card.failures} ({pct(card.failures, attempts)})</td><td>{attempts}</td>
                 <td><button className="link" onClick={() => onOpenAt(card.epd)}>{t('stats.ver')}</button></td>
               </tr>
             ))}

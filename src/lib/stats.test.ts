@@ -34,7 +34,7 @@ describe('estadísticas', () => {
     expect(s.openings[0].name).toMatch(/Ruy Lopez|Spanish/i);
   });
   it('las posiciones que más cuestan', () => {
-    const c = (epd: string, ok: number, ko: number) => ({ epd, fsrs: null, due: null, successes: ok, failures: ko, streak: 0 });
+    const c = (epd: string, ok: number, ko: number) => ({ epd, to: 'T', fsrs: null, due: null, successes: ok, failures: ko, streak: 0 });
     const h = hardest(new Map([['a', c('a', 5, 1)], ['b', c('b', 1, 3)], ['c', c('c', 0, 1)]]));
     expect(h.map((x) => x.card.epd)).toEqual(['b', 'a']);
   });

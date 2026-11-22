@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { dequeue, enqueue, getLocal, isNetworkError, putLocal, queued, setLocalUser, withQueued } from './local';
 import type { CardRow } from './srs';
 
-const card = (epd: string, successes: number): CardRow => ({ epd, fsrs: null, due: null, successes, failures: 0, streak: successes });
+const card = (epd: string, successes: number, to = 'T'): CardRow => ({ epd, to, fsrs: null, due: null, successes, failures: 0, streak: successes });
 
 describe('copia local y cola de repasos', () => {
   it('separa por usuario y superpone lo pendiente de subir', async () => {
@@ -19,10 +19,11 @@ describe('copia local y cola de repasos', () => {
     const q = await queued();
     expect(q.map((i) => i.card.epd)).toEqual(['x', 'y', 'z']);
 
-    const merged = await withQueued('r1', new Map([['x', card('x', 1)], ['w', card('w', 5)]]));
-    expect(merged.get('x')!.successes).toBe(2);
-    expect(merged.has('y')).toBe(true);
-    expect(merged.has('z')).toBe(false);
+    // Las tarjetas son comunes a todos los repertorios: entran las de cualquiera.
+    const merged = await withQueued(new Map([['x|T', card('x', 1)], ['w|T', card('w', 5)]]));
+    expect(merged.get('x|T')!.successes).toBe(2);
+    expect(merged.has('y|T')).toBe(true);
+    expect(merged.has('z|T')).toBe(true);
 
     setLocalUser('b');
     expect(await queued()).toEqual([]);
