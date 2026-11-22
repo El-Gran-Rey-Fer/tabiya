@@ -42,7 +42,12 @@ export function Today({ onOpen, onPractice, onSeeAll, onOpenAt }: {
   const withDue = reps?.filter((r) => due(r) > 0).sort((a, b) => due(b) - due(a)) ?? [];
   const withNew = reps?.filter((r) => unseenOf(r, progress.get(r.id)) > 0) ?? [];
   const totalNew = reps?.reduce((n, r) => n + unseenOf(r, progress.get(r.id)), 0) ?? 0;
-  const top = [...(reps ?? [])].sort((a, b) => due(b) - due(a) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4);
+  // Los 4 que tienes entre manos: más repasos pendientes, luego el último estudiado,
+  // luego más jugadas aprendiendo y, si no, el último que cambiaste.
+  const studied = (r: RepertoireSummary) => progress.get(r.id)?.studiedAt ?? '';
+  const learning = (r: RepertoireSummary) => progress.get(r.id)?.learning ?? 0;
+  const top = [...(reps ?? [])].sort((a, b) => due(b) - due(a) || studied(b).localeCompare(studied(a))
+    || learning(b) - learning(a) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4);
 
   // Partidas recientes en las que te saliste tú del libro.
   const since = Date.now() - RECENT_DAYS * 864e5;

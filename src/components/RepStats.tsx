@@ -12,6 +12,7 @@ import { avgElo, hardest, PERIODS, periodLabel, progress, repertoireStats, score
 import { ProgressChart } from './ProgressChart';
 import { loadCards } from '../lib/store';
 import { buildTree, lineText } from '../lib/tree';
+import { fmtSan } from '../lib/notation';
 
 const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)} %` : tr('comun.sinDato'));
 const res = (t: Tally) => `+${t.win} =${t.draw} −${t.loss}`;
@@ -146,7 +147,7 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
           <tbody>
             {hard.map(({ card, attempts }) => (
               <tr key={card.epd}>
-                <td>{lineOf(card.epd)} → <strong>{sanOf(card.epd, card.to)}</strong></td><td>{numero(card.failures)} ({pct(card.failures, attempts)})</td><td>{numero(attempts)}</td>
+                <td>{lineOf(card.epd)} → <strong>{fmtSan(sanOf(card.epd, card.to))}</strong></td><td>{numero(card.failures)} ({pct(card.failures, attempts)})</td><td>{numero(attempts)}</td>
                 <td><button className="link" onClick={() => onOpenAt(card.epd)}>{t('stats.ver')}</button></td>
               </tr>
             ))}

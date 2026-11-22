@@ -9,7 +9,7 @@
  *
  * Para añadir un idioma: copiar es.json, traducirlo, y añadirlo a IDIOMAS.
  */
-import i18n from 'i18next';
+import i18n, { type FormatterModule } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import es from './es.json';
 
@@ -45,18 +45,28 @@ export function conMiles(texto: string): string {
   });
 }
 
-void i18n.use(initReactI18next).use({ type: 'postProcessor', name: 'miles', process: (value: string) => conMiles(value) }).init({
+/**
+ * Formateador de las interpolaciones: toda cantidad entera de 4 cifras o más,
+ * con miniespacio (1 507). Años, Elo y códigos llevan ", raw" en el diccionario:
+ * {{year, raw}}. Es un módulo porque i18next ignora `interpolation.format` y usa
+ * el suyo si no se le da uno.
+ */
+const formateador: FormatterModule = {
+  type: 'formatter',
+  init: () => {},
+  add: () => {},
+  addCached: () => {},
+  format: (value: unknown, format?: string) =>
+    format !== 'raw' && typeof value === 'number' && Number.isInteger(value) && Math.abs(value) >= 1000 ? miles(value) : (value as string), // el resto, tal cual
+};
+
+void i18n.use(initReactI18next).use(formateador).use({ type: 'postProcessor', name: 'miles', process: (value: string) => conMiles(value) }).init({
   resources: Object.fromEntries(Object.entries(IDIOMAS).map(([k, v]) => [k, { translation: v.recursos }])),
   lng: inicial(),
   fallbackLng: 'es',
   interpolation: {
     escapeValue: false, // React ya escapa
-    // Toda cantidad entera de 4 cifras o más, con miniespacio: 1 414, 74 691 254.
-    // Años, Elo y códigos llevan ", raw" en el diccionario: {{year, raw}}.
-    alwaysFormat: true,
-    // `format` ya no está en los tipos de i18next, pero sigue funcionando: sustituye al formateador interno.
-    ...({ format: (value: unknown, format?: string) =>
-      format !== 'raw' && typeof value === 'number' && Number.isInteger(value) && Math.abs(value) >= 1000 ? miles(value) : value } as object),
+    alwaysFormat: true, // todas las interpolaciones pasan por `formateador`
   },
   returnNull: false,
   postProcess: ['miles'],

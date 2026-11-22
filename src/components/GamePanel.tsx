@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { loadOpenings, openingName } from '../lib/openings';
 import { moveClass, moveNumber, pathTo, type Tree, type TreeNode } from '../lib/tree';
+import { fmtSan } from '../lib/notation';
 
 /** Panel de partida: apertura, línea actual y navegación, como en ChessTempo. */
 export function GamePanel({ tree, current, base, notice, onSelect, pending, children, readOnly, line }: {
@@ -33,8 +34,8 @@ export function GamePanel({ tree, current, base, notice, onSelect, pending, chil
             <span key={n.id}>
               {(white || i === 0) && <span className="num">{number}{white ? '.' : '...'}</span>}
               {readOnly
-                ? <span className={moveClass(n, current, pending)}>{n.move!.san}</span>
-                : <button className={moveClass(n, current, pending)} onClick={() => onSelect(n.id)}>{n.move!.san}</button>}
+                ? <span className={moveClass(n, current, pending)}>{fmtSan(n.move!.san)}</span>
+                : <button className={moveClass(n, current, pending)} onClick={() => onSelect(n.id)}>{fmtSan(n.move!.san)}</button>}
             </span>
           );
         })}

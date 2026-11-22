@@ -303,7 +303,8 @@ export function flushReviews(): Promise<void> {
 }
 
 /** Progreso de cada repertorio, para la lista: por repasar ya, aprendidas y aprendiendo (por jugadas tuyas). */
-export interface Progress { due: number; learned: number; learning: number }
+/** `studiedAt`: la última vez que lo estudiaste (ISO), si alguna vez. */
+export interface Progress { due: number; learned: number; learning: number; studiedAt?: string }
 
 /**
  * Lo calcula el servidor (rep_progress): así no hay que descargar todos los
@@ -316,11 +317,15 @@ export async function loadProgress(): Promise<Map<string, Progress>> {
 
 async function fetchProgress(): Promise<Map<string, Progress>> {
   if (navigator.onLine === false) throw new Error('Failed to fetch');
-  const { data, error } = await db().rpc('rep_progress', { p_now: new Date().toISOString() });
+  const [{ data, error }, activity] = await Promise.all([
+    db().rpc('rep_progress', { p_now: new Date().toISOString() }),
+    db().from('rep_activity').select('repertoire_id, studied_at'),
+  ]);
   if (error) throw error;
+  const studied = new Map((activity.data ?? []).map((a: { repertoire_id: string; studied_at: string }) => [a.repertoire_id, a.studied_at]));
   const out = new Map<string, Progress>();
   for (const r of (data ?? []) as { repertoire_id: string; due: number; learned: number; learning: number }[]) {
-    out.set(r.repertoire_id, { due: r.due, learned: r.learned, learning: r.learning });
+    out.set(r.repertoire_id, { due: r.due, learned: r.learned, learning: r.learning, studiedAt: studied.get(r.repertoire_id) });
   }
   return out;
 }

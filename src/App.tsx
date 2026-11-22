@@ -5,6 +5,7 @@ import { Login, signOut } from './components/Auth';
 import { Icon, type IconName } from './components/Icon';
 import { useThemePref, type ThemePref } from './lib/useTheme';
 import { useSoundEnabled } from './lib/sound';
+import { NOTATIONS, sanIn, useNotation } from './lib/notation';
 import type { Session } from '@supabase/supabase-js';
 import { OfflineStatus } from './components/OfflineStatus';
 import { FeedbackModal } from './components/FeedbackModal';
@@ -35,6 +36,7 @@ interface Open {
 }
 
 export default function App() {
+  useNotation(); // al cambiar la notación se vuelve a pintar todo
   const { t } = useTranslation();
   const session = useSession();
   const [open, setOpen] = useState<Open | null>(null);
@@ -184,6 +186,25 @@ function SoundPicker() {
   );
 }
 
+/** Cómo se escriben las piezas en toda la app. La SAN guardada y los PGN siguen en inglés. */
+function NotationPicker() {
+  const { t } = useTranslation();
+  const [notation, setNotation] = useNotation();
+  return (
+    <section>
+      <span className="theme-label" id="notacion">{t('ajustes.notacion')}</span>
+      <div className="theme-pick" role="radiogroup" aria-labelledby="notacion">
+        {NOTATIONS.map((n) => (
+          <button key={n} role="radio" aria-checked={notation === n} onClick={() => setNotation(n)}>
+            {t(`ajustes.notacion_${n}`)} <span className="muted">{sanIn('Nf3', n)}</span>
+          </button>
+        ))}
+      </div>
+      <p className="muted" style={{ margin: 0 }}>{t('ajustes.notacionNota')}</p>
+    </section>
+  );
+}
+
 function Settings({ session, onFeedback }: { session: Session; onFeedback: () => void }) {
   const { t } = useTranslation();
   return (
@@ -194,6 +215,7 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
         <p className="muted" style={{ margin: 0 }}>{t('tema.autoNota')}</p>
       </section>
       <SoundPicker />
+      <NotationPicker />
       {Object.keys(IDIOMAS).length > 1 && (
         <section>
           <h3>{t('ajustes.idioma')}</h3>
