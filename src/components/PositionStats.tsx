@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { isLearned, isNew, type CardRow } from '../lib/srs';
 import { relative } from '../lib/format';
 import { failedWith } from '../lib/store';
+import { numero } from '../i18n';
 
 /** Datos de repaso de una jugada tuya (común a todos tus repertorios que la tienen) y con qué fallas. */
 export function PositionStats({ card, san, epd, to }: { card: CardRow | undefined; san: string; epd: string; to: string }) {
@@ -26,7 +27,7 @@ export function PositionStats({ card, san, epd, to }: { card: CardRow | undefine
       <div className="pos-stats-title"><dt>{t('posicion.tuJugada')}</dt><dd><strong>{san}</strong></dd></div>
       <div><dt>{t('posicion.aciertos')}</dt><dd>{total ? t('posicion.aciertosValor', { pct, ok: card.successes, total }) : t('posicion.vista')}</dd></div>
       <div><dt>{t('posicion.ultimaVez')}</dt><dd>{last ? relative(last) : t('comun.sinDato')}</dd></div>
-      <div><dt>{t('posicion.seguidos')}</dt><dd>{card.streak}</dd></div>
+      <div><dt>{t('posicion.seguidos')}</dt><dd>{numero(card.streak)}</dd></div>
       <div><dt>{t('posicion.proximo')}</dt><dd>{relative(next)}</dd></div>
       <div><dt>{t('posicion.estado')}</dt><dd>{isLearned(card) ? t('posicion.aprendida') : t('posicion.aprendiendo')}</dd></div>
     </dl>

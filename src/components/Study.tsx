@@ -1,5 +1,5 @@
 import { Trans, useTranslation } from 'react-i18next';
-import { fecha } from '../i18n';
+import { fecha, numero } from '../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './Board';
 import { GamePanel } from './GamePanel';
@@ -404,10 +404,10 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
             <div className="study-stats">
               <p className="study-stats-title">{branch ? t('estudio.enRama') : t('estudio.enRepertorio')}</p>
               <dl>
-                <div><dt>{t('estudio.porRepasarCorto')}</dt><dd>{c.due}</dd></div>
-                <div><dt>{t('estudio.aprendiendo')}</dt><dd>{c.learning}</dd></div>
-                <div><dt>{t('estudio.aprendidas')}</dt><dd className="ok">{c.learned}</dd></div>
-                <div><dt>{t('estudio.sinVer')}</dt><dd>{c.unseen}</dd></div>
+                <div><dt>{t('estudio.porRepasarCorto')}</dt><dd>{numero(c.due)}</dd></div>
+                <div><dt>{t('estudio.aprendiendo')}</dt><dd>{numero(c.learning)}</dd></div>
+                <div><dt>{t('estudio.aprendidas')}</dt><dd className="ok">{numero(c.learned)}</dd></div>
+                <div><dt>{t('estudio.sinVer')}</dt><dd>{numero(c.unseen)}</dd></div>
               </dl>
               {done > 0 && <p className="muted study-session">{t('estudio.sesion', { ok: session.ok, fail: session.fail })}</p>}
             </div>

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { numero } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { Board } from './Board';
 import { GamePanel } from './GamePanel';
@@ -288,6 +289,7 @@ function LichessMoves({ data, book, epd, color, repertoireId }: {
             <li key={m.san} className={inBook ? 'in-book' : other ? 'other' : gaps.has(m.san) ? 'gap' : ''} title={other}>
               <span className="san">{m.san}</span>
               <span className="bar" aria-hidden="true"><span style={{ width: `${(100 * m.n) / data.total}%` }} /></span>
+              <span className="n">{numero(m.n)}</span>
               <span className="pct">{Math.round((100 * m.n) / data.total)}%</span>
               <span className="tag">{inBook ? t('lichess.enLibro') : other ? t('lichess.enOtro', { name: other }) : gaps.has(m.san) ? t('lichess.hueco') : ''}</span>
             </li>

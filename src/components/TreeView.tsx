@@ -56,15 +56,17 @@ export function TreeView({ tree, current, onSelect, pending, shareOf }: Props) {
             {nodes.map((n, i) => {
               const { number, white } = moveNumber(n.ply, tree.blackStarts);
               const label = white ? `${number}.` : i === 0 ? `${number}...` : '';
+              // Al principio de cada rama del rival, cuánto la juegan en Lichess.
+              const share = i === 0 && !n.move!.ours ? shareOf?.(n) : undefined;
               return (
                 <Fragment key={n.id}>
+                  {share !== undefined && <span className="tree-share" title={t('arbol.porcentajeLichess')}>{Math.round(share * 100)}%</span>}
                   <button
                     className={moveClass(n, current, pending)}
                     onClick={() => onSelect(n.id)}
                   >
                     {label}
                     {n.move!.san}
-                    {(() => { const s = !n.move!.ours ? shareOf?.(n) : undefined; return s !== undefined && <span className="tree-share">{Math.round(s * 100)}%</span>; })()}
                   </button>
                   {n.transposedTo !== undefined && (
                     <button

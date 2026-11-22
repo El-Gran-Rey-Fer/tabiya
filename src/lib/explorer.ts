@@ -11,12 +11,15 @@ import type { Repertoire } from './repertoire';
 export interface ExplorerMove { uci: string; san: string; n: number }
 export interface ExplorerData { total: number; moves: ExplorerMove[] }
 
-/** Nivel y ritmos de los rivales. Provisional: se podrá elegir en Ajustes. */
+/** Nivel y ritmos de los rivales. Sin filtro elegido: todos (se podrá elegir en Ajustes). */
 export interface ExplorerLevel { ratings: number[]; speeds: string[] }
-export const DEFAULT_LEVEL: ExplorerLevel = { ratings: [1800, 2000, 2200], speeds: ['rapid', 'classical'] };
+export const ALL_RATINGS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
+export const ALL_SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
+export const DEFAULT_LEVEL: ExplorerLevel = { ratings: ALL_RATINGS, speeds: ALL_SPEEDS };
 
 /** "1800-2500, rápidas y clásicas": el nivel de los rivales, para decirlo en pantalla. */
 export function levelLabel(l: ExplorerLevel, t: (k: string, o?: Record<string, unknown>) => string): string {
+  if (l.ratings.length === ALL_RATINGS.length && l.speeds.length === ALL_SPEEDS.length) return t('lichess.todos');
   const r = [...l.ratings].sort((a, b) => a - b);
   // Cada nivel de Lichess va hasta el siguiente (2200 = 2200-2499).
   const next = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500, 3200];

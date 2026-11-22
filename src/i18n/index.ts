@@ -34,6 +34,9 @@ function inicial(): Idioma {
  * los textos, así cualquier número que se interpole sale bien.
  */
 export const MILES = '\u202F';
+/** Entero con miniespacio cada tres cifras (desde 4 cifras): 1 414. */
+export const miles = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, MILES);
+
 export function conMiles(texto: string): string {
   return texto.replace(/\d{5,}/g, (m, at: number, s: string) => {
     const before = s[at - 1];
@@ -46,7 +49,15 @@ void i18n.use(initReactI18next).use({ type: 'postProcessor', name: 'miles', proc
   resources: Object.fromEntries(Object.entries(IDIOMAS).map(([k, v]) => [k, { translation: v.recursos }])),
   lng: inicial(),
   fallbackLng: 'es',
-  interpolation: { escapeValue: false }, // React ya escapa
+  interpolation: {
+    escapeValue: false, // React ya escapa
+    // Toda cantidad entera de 4 cifras o más, con miniespacio: 1 414, 74 691 254.
+    // Años, Elo y códigos llevan ", raw" en el diccionario: {{year, raw}}.
+    alwaysFormat: true,
+    // `format` ya no está en los tipos de i18next, pero sigue funcionando: sustituye al formateador interno.
+    ...({ format: (value: unknown, format?: string) =>
+      format !== 'raw' && typeof value === 'number' && Number.isInteger(value) && Math.abs(value) >= 1000 ? miles(value) : value } as object),
+  },
   returnNull: false,
   postProcess: ['miles'],
 });
@@ -65,7 +76,8 @@ export const fecha = (d: Date | string | number, opts?: Intl.DateTimeFormatOptio
 
 /** Número con el formato del idioma actual. */
 export const numero = (n: number, opts?: Intl.NumberFormatOptions) =>
-  new Intl.NumberFormat(locale(), opts).formatToParts(n).map((p) => (p.type === 'group' ? MILES : p.value)).join('');
+  Number.isInteger(n) && !opts ? miles(n)
+    : new Intl.NumberFormat(locale(), opts).formatToParts(n).map((p) => (p.type === 'group' ? MILES : p.value)).join('');
 
 /** Para código fuera de React (mensajes de error, etiquetas en lib/). */
 export const t = i18n.t.bind(i18n);
