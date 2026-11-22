@@ -2,7 +2,7 @@
 --
 -- El explorador pide un token de Lichess en cada petición. El token (uno de
 -- Fer, sin permisos especiales) se guarda en el Vault de Supabase con el
--- nombre 'lichess_token', nunca en el código. La base de datos pide la
+-- nombre 'lichess-token' (ver 20261125000002), nunca en el código. La base de datos pide la
 -- posición a Lichess, guarda el resultado y lo sirve: cada posición se pide
 -- una sola vez para todos los usuarios. Los usuarios solo pueden leer la caché;
 -- solo esta función escribe en ella (así nadie puede meter datos falsos).
