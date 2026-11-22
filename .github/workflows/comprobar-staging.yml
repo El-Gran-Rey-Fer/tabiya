@@ -1,0 +1,35 @@
+# Temporal: prueba del explorador en staging (se quita en el siguiente commit).
+name: Comprobar staging
+on:
+  push:
+    branches: [explorador-lichess]
+permissions:
+  contents: read
+jobs:
+  consulta:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PGPASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase link --project-ref "${{ vars.STAGING_PROJECT_REF }}" --password "$PGPASSWORD"
+      - name: Consultar
+        run: |
+          cat > q.sql <<'SQL'
+          select 'TOKEN', count(*) from vault.decrypted_secrets where name = 'lichess_token';
+          select set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users order by created_at limit 1), 'role','authenticated')::text, false);
+          set role authenticated;
+          select 'FETCH', left(public.explorer_fetch('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -', array[1800,2000,2200], array['rapid','classical'])::text, 600);
+          select 'CACHE', count(*) from public.explorer_cache;
+          SQL
+          psql "$(cat supabase/.temp/pooler-url)" -At -F ' | ' -f q.sql > out.txt 2>&1 || true
+          python3 -c "
+          lines=open('out.txt').read().splitlines(); c=''
+          for l in lines:
+              if len(c)+len(l)>3500: print('::notice::'+c); c=''
+              c+=l+'%0A'
+          print('::notice::'+c)"
