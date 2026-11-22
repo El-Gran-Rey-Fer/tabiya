@@ -347,3 +347,20 @@ export async function failedWith(epd: string, to: string): Promise<{ san: string
     return [];
   }
 }
+
+/**
+ * Jugadas de esta posición en todos tus repertorios de un color (tu libro
+ * global): para saber si una jugada del rival la tienes cubierta en otro.
+ */
+export async function bookMovesAt(epd: string, color: Color): Promise<{ san: string; repertoireId: string; name: string }[]> {
+  try {
+    const { data, error } = await db().from('repertoire_moves')
+      .select('san, repertoire_id, repertoires!inner(name, color)')
+      .eq('from_epd', epd).eq('repertoires.color', color).limit(200);
+    if (error) throw error;
+    return ((data ?? []) as unknown as { san: string; repertoire_id: string; repertoires: { name: string } }[])
+      .map((r) => ({ san: r.san, repertoireId: r.repertoire_id, name: r.repertoires.name }));
+  } catch {
+    return [];
+  }
+}

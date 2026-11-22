@@ -530,5 +530,16 @@
     "ejemploTitulo": "Prueba con un repertorio de ejemplo",
     "ejemploTexto": "Añade «{{name}}» (juegas con {{color}}), sacado de un estudio público de Lichess, y empieza a entrenar ya.",
     "verEstudio": "Ver el estudio"
+  },
+  "lichess": {
+    "titulo_one": "Rivales de tu nivel en Lichess ({{count}} partida)",
+    "titulo_other": "Rivales de tu nivel en Lichess ({{count}} partidas)",
+    "pocas": "Lichess: muy pocas partidas en esta posición.",
+    "enLibro": "en tu libro",
+    "hueco": "no lo tienes",
+    "cargando": "Datos de Lichess: {{done}} de {{total}} posiciones…",
+    "sinToken": "El explorador de Lichess aún no está configurado.",
+    "noResponde": "Lichess no responde ahora; se reintentará la próxima vez.",
+    "enOtro": "en «{{name}}»"
   }
 }

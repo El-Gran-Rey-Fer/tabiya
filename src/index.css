@@ -486,3 +486,18 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 p.small, span.small { font-size: 0.85rem; }
 .sound-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pos-failed { margin: 0; font-size: 0.85rem; }
+
+/* Datos de Lichess */
+.tree-share { margin-left: 3px; font-size: 0.72em; font-weight: 500; color: var(--muted); }
+.lichess-moves { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.lichess-moves ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lichess-moves li { display: grid; grid-template-columns: 4.2em 1fr 3em minmax(6.5em, 40%); align-items: center; gap: 8px; font-size: 0.88rem; }
+.lichess-title { margin: 0; font-size: 0.8rem; color: var(--muted); }
+.lichess-moves .san { font-weight: 600; }
+.lichess-moves .bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.lichess-moves .bar > span { display: block; height: 100%; background: var(--chart); }
+.lichess-moves .pct { text-align: right; font-variant-numeric: tabular-nums; }
+.lichess-moves .tag { font-size: 0.78rem; color: var(--muted); }
+.lichess-moves li.gap .tag { color: var(--bad); font-weight: 600; }
+.lichess-moves li.gap .bar > span { background: var(--bad); }
+.lichess-moves .tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

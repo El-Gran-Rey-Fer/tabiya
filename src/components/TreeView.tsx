@@ -9,13 +9,15 @@ interface Props {
   onSelect: (id: string) => void;
   /** Jugadas provisionales (modo introducir), por moveKey */
   pending?: Set<string>;
+  /** Con datos de Lichess: cuánto se juega cada jugada del rival (0-1) */
+  shareOf?: (n: TreeNode) => number | undefined;
 }
 
 /**
  * Árbol del repertorio como en ChessTempo: cada línea sigue hasta la siguiente
  * bifurcación; las variantes cuelgan debajo, sangradas y plegables.
  */
-export function TreeView({ tree, current, onSelect, pending }: Props) {
+export function TreeView({ tree, current, onSelect, pending, shareOf }: Props) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
@@ -62,6 +64,7 @@ export function TreeView({ tree, current, onSelect, pending }: Props) {
                   >
                     {label}
                     {n.move!.san}
+                    {(() => { const s = !n.move!.ours ? shareOf?.(n) : undefined; return s !== undefined && <span className="tree-share">{Math.round(s * 100)}%</span>; })()}
                   </button>
                   {n.transposedTo !== undefined && (
                     <button

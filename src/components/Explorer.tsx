@@ -6,9 +6,11 @@ import { TreeView } from './TreeView';
 import { Modal } from './Modal';
 import { PositionStats } from './PositionStats';
 import { cardKey, type CardRow } from '../lib/srs';
-import { loadCards } from '../lib/store';
+import { bookMovesAt, loadCards } from '../lib/store';
+import { fetchMissing, gapsAt, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan } from '../lib/study';
 import { boardMove, withMoves, type RepMove, type Repertoire } from '../lib/repertoire';
+import type { Color } from '../lib/repertoire';
 import { Icon } from './Icon';
 import { buildTree, moveKey } from '../lib/tree';
 
@@ -42,6 +44,27 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
       setCardsError(t('explorador.errorRepasos', { error: e instanceof Error ? e.message : String(e) }));
     });
   }, [repertoireId, t]);
+  // Datos de Lichess (qué juegan los rivales): un extra que llega poco a poco.
+  const [lichess, setLichess] = useState<Map<string, ExplorerData>>(new Map());
+  const [lichessState, setLichessState] = useState<{ done: number; total: number; stop?: FetchStop } | null>(null);
+  useEffect(() => {
+    if (!repertoireId) return;
+    const ctrl = new AbortController();
+    // Primero las posiciones más cercanas al principio: son las que más se ven.
+    const byDepth = rivalPositions(rep).map((epd) => ({ epd, ply: plyOf.get(epd) ?? 99 })).sort((a, b) => a.ply - b.ply).map((x) => x.epd);
+    loadCached(byDepth).then((have) => {
+      if (ctrl.signal.aborted) return;
+      setLichess(new Map(have));
+      const missing = byDepth.filter((e) => !have.has(e));
+      setLichessState({ done: have.size, total: byDepth.length });
+      if (!missing.length) return;
+      fetchMissing(missing, (epd, d) => {
+        setLichess((m) => new Map(m).set(epd, d));
+        setLichessState((s) => (s ? { ...s, done: s.done + 1 } : s));
+      }, ctrl.signal).then((stop) => { if (!ctrl.signal.aborted) setLichessState((s) => (s ? { ...s, stop } : s)); });
+    });
+    return () => ctrl.abort();
+  }, [repertoireId, rep]); // eslint-disable-line react-hooks/exhaustive-deps
   const [introducing, setIntroducing] = useState(false);
   const [pending, setPending] = useState<Added[]>([]);
   const [confirm, setConfirm] = useState<Added | null>(null);
@@ -57,6 +80,12 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
   const [notice, setNotice] = useState<string | null>(null);
   const [tick, setTick] = useState(0); // recoloca el tablero tras una jugada fuera de libro
 
+  // Profundidad de cada posición (para pedir antes las de arriba).
+  const plyOf = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const n of tree.byId.values()) if (!m.has(n.epd) || m.get(n.epd)! > n.ply) m.set(n.epd, n.ply);
+    return m;
+  }, [tree]);
   const node = tree.byId.get(current) ?? tree.root;
   // En una transposición, la continuación está en el nodo donde se despliega la posición.
   const base = node.transposedTo !== undefined ? tree.byId.get(node.transposedTo)! : node;
@@ -180,13 +209,18 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
           {/* Los datos son de tu jugada: de la posición desde la que la juegas. */}
           {cardsError && node.move?.ours && <p className="error">{cardsError}</p>}
           {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} epd={node.move.from} to={node.move.to} card={cards.get(cardKey(node.move.from, node.move.to))} />}
+          {repertoireId && base.epd.split(' ')[1] !== (rep.color === 'white' ? 'w' : 'b') && (
+            <LichessMoves data={lichess.get(base.epd)} book={base.children.map((c) => c.move!.san)} epd={base.epd} color={rep.color} repertoireId={repertoireId} />
+          )}
           {onTrainBranch && current && hasCardsBelow && pending.length === 0 && (
             <button className="train-branch with-ico" onClick={() => onTrainBranch(base.id)}><Icon name="play" />{t('explorador.entrenarRama')}</button>
           )}
         </GamePanel>
       </div>
       <aside>
-        <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} />
+        {lichessState && <LichessProgress state={lichessState} />}
+        <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys}
+          shareOf={repertoireId ? (n) => shareOf(lichess.get(n.move!.from), n.move!.san) : undefined} />
 
       </aside>
       {confirm && (
@@ -206,4 +240,55 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
     </main>
     </>
   );
+}
+
+/** Qué juegan los rivales de tu nivel en esta posición (Lichess), y los huecos de tu libro. */
+function LichessMoves({ data, book, epd, color, repertoireId }: {
+  data: ExplorerData | undefined; book: string[]; epd: string; color: Color; repertoireId: string;
+}) {
+  const { t } = useTranslation();
+  // Lo que tienes en tus otros repertorios del mismo color: eso no es un hueco.
+  const [elsewhere, setElsewhere] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    let on = true;
+    setElsewhere(new Map());
+    if (data && data.total >= 20) bookMovesAt(epd, color).then((list) => {
+      if (!on) return;
+      const m = new Map<string, string>();
+      for (const x of list) if (x.repertoireId !== repertoireId && !m.has(x.san)) m.set(x.san, x.name);
+      setElsewhere(m);
+    });
+    return () => { on = false; };
+  }, [epd, color, repertoireId, !!data]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!data) return null;
+  if (data.total < 20) return <p className="muted lichess-moves">{t('lichess.pocas')}</p>;
+  const gaps = new Set(gapsAt(data, [...book, ...elsewhere.keys()]).map((m) => m.san));
+  const top = [...data.moves].sort((a, b) => b.n - a.n).slice(0, 6);
+  return (
+    <div className="lichess-moves">
+      <p className="lichess-title">{t('lichess.titulo', { count: data.total })}</p>
+      <ul>
+        {top.map((m) => {
+          const inBook = book.includes(m.san);
+          const other = !inBook ? elsewhere.get(m.san) : undefined;
+          return (
+            <li key={m.san} className={inBook ? 'in-book' : other ? 'other' : gaps.has(m.san) ? 'gap' : ''} title={other}>
+              <span className="san">{m.san}</span>
+              <span className="bar" aria-hidden="true"><span style={{ width: `${(100 * m.n) / data.total}%` }} /></span>
+              <span className="pct">{Math.round((100 * m.n) / data.total)}%</span>
+              <span className="tag">{inBook ? t('lichess.enLibro') : other ? t('lichess.enOtro', { name: other }) : gaps.has(m.san) ? t('lichess.hueco') : ''}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function LichessProgress({ state }: { state: { done: number; total: number; stop?: FetchStop } }) {
+  const { t } = useTranslation();
+  if (state.stop === 'sin_token') return <p className="muted small">{t('lichess.sinToken')}</p>;
+  if (state.stop === 'lichess') return <p className="muted small">{t('lichess.noResponde')}</p>;
+  if (state.done >= state.total) return null;
+  return <p className="muted small">{t('lichess.cargando', { done: state.done, total: state.total })}</p>;
 }
