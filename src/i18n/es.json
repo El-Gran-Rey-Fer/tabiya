@@ -249,7 +249,8 @@
     "aprendida": "Aprendida",
     "aprendiendo": "Aprendiendo",
     "sinAcertar_one": "Tu jugada {{san}}: aún no la has acertado ({{count}} fallo, por ejemplo en una partida).",
-    "sinAcertar_other": "Tu jugada {{san}}: aún no la has acertado ({{count}} fallos, por ejemplo en partidas)."
+    "sinAcertar_other": "Tu jugada {{san}}: aún no la has acertado ({{count}} fallos, por ejemplo en partidas).",
+    "fallasCon": "Con qué has fallado: {{list}}"
   },
   "grafico": {
     "partidas_one": "{{count}} partida",

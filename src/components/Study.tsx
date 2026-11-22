@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './Board';
 import { GamePanel } from './GamePanel';
 import { boardMove, type RepMove, type Repertoire } from '../lib/repertoire';
-import { grade, previewed, type CardRow } from '../lib/srs';
+import { cardKey, grade, previewed, type CardRow } from '../lib/srs';
 import { loadCards, saveReview } from '../lib/store';
 import { buildPlan, canonical, continueLine, counts, firstNew, nextTarget, reviewAhead, stepDelay, STEP_NORMAL_MS, type Plan } from '../lib/study';
 import { type TreeNode, buildTree, pathTo } from '../lib/tree';
@@ -107,20 +107,25 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   const canForward = !!browse && nextOf(browse) !== browse;
   const ours = here.children.filter((c) => c.move!.ours);
   // Con varias jugadas tuyas, la que toca: la del camino al repaso pendiente,
-  // si no la que tiene algo pendiente debajo, y si no la primera.
-  const guide = useMemo(() => {
-    if (ours.length < 2) return ours[0];
-    const p = plan();
-    return ours.find((o) => o.id === pathRef.current[0])
-      ?? ours.find((o) => p.pendingBelow.has(canonical(tree, o).id))
-      ?? ours[0];
-  }, [here.id, phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  // si no la que vence o es nueva aquí, si no la que tiene algo pendiente debajo, y si no la primera.
+  const guideOf = useCallback((n: TreeNode, p: Plan) => {
+    const own = n.children.filter((c) => c.move!.ours);
+    if (own.length < 2) return own[0];
+    return own.find((o) => o.id === pathRef.current[0])
+      ?? own.find((o) => o.id === p.pendingMove.get(n.id))
+      ?? own.find((o) => p.pendingBelow.has(canonical(tree, o).id))
+      ?? own[0];
+  }, [tree]);
+  const guide = useMemo(() => guideOf(here, plan()), [here.id, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Se pide la jugada si toca, si es nueva, si es el objetivo adelantado o si aún no te la sabes bien.
+  // Se pide la jugada si la que toca vence, es nueva o aún no te la sabes bien, o si es el objetivo adelantado.
   const asksAt = useCallback((n: TreeNode, p: Plan) => {
-    const status = p.statusOf.get(n.id);
-    return status === 'due' || status === 'new' || targetRef.current === n.id || p.weak.has(n.id);
-  }, []);
+    const g = guideOf(n, p);
+    if (!g) return false; // le toca al rival
+    if (targetRef.current === n.id) return true;
+    const info = p.moveInfo.get(g.id);
+    return !!info && (info.status === 'due' || info.status === 'new' || info.weak);
+  }, [guideOf]);
 
   // Cuántas jugadas automáticas quedan después de `next` hasta la siguiente parada
   // (una pregunta o el final de la línea). La velocidad depende de esto, no de lo
@@ -142,11 +147,12 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   // Llega a una posición y decide: pedir jugada, seguir solo o acabar la línea.
   const arrive = useCallback(function arriveAt(id: string, p: Plan) {
     const n = canonical(tree, tree.byId.get(id)!);
-    const status = p.statusOf.get(n.id);
     if (asksAt(n, p)) {
       setAtTarget(targetRef.current === n.id);
       if (targetRef.current === n.id) targetRef.current = null;
-      setPreview(status === 'new');
+      // Con flecha si la jugada que toca es nueva para ti (en cualquier repertorio).
+      const g = guideOf(n, p);
+      setPreview(!!g && p.moveInfo.get(g.id)?.status === 'new');
       setPhase('answer');
       startedAt.current = performance.now();
       return;
@@ -168,7 +174,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     const delay = stepDelay(movesBeforeStop(next, p));
     setAnimMs(Math.min(200, Math.round(delay * 0.7)));
     timers.current.push(window.setTimeout(() => { setNodeId(next.id); arriveAt(next.id, p); }, delay));
-  }, [tree, setNodeId, only, asksAt, movesBeforeStop]);
+  }, [tree, setNodeId, only, asksAt, guideOf, movesBeforeStop]);
 
   const startNext = useCallback(() => {
     clearTimers();
@@ -192,22 +198,26 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   startNextRef.current = startNext;
 
   useEffect(() => {
-    loadCards(repertoireId)
+    loadCards()
       .then((c) => { cardsRef.current = c; setCards(c); startNextRef.current(); })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [repertoireId]);
 
-  function record(correct: boolean, source: 'learn' | 'review') {
+  /** Puntúa la tarjeta de una jugada tuya (`move`: el nodo al que lleva). `played`: lo que jugaste si fallaste. */
+  function record(correct: boolean, source: 'learn' | 'review', move: TreeNode, played?: string) {
     const now = new Date();
-    const row = source === 'learn' ? previewed(here.epd, now, cardsRef.current.get(here.epd)) : grade(cardsRef.current.get(here.epd), here.epd, correct, now);
-    const next = new Map(cardsRef.current).set(here.epd, row);
+    const to = move.move!.to;
+    const k = cardKey(here.epd, to);
+    const prev = cardsRef.current.get(k);
+    const row = source === 'learn' ? previewed(here.epd, now, prev, to) : grade(prev, here.epd, correct, now, to);
+    const next = new Map(cardsRef.current).set(k, row);
     cardsRef.current = next;
     setCards(next);
     // Verla con la flecha no es un repaso: solo sirve para que en esta sesión te la pregunte después.
     // Si sales antes, la próxima vez vuelve a salir como nueva.
     if (source === 'learn') return;
     setSession((s) => (correct ? { ...s, ok: s.ok + 1 } : { ...s, fail: s.fail + 1 }));
-    saveReview(repertoireId, row, { correct, source, responseMs: performance.now() - startedAt.current, log: source === 'review' })
+    saveReview(repertoireId, row, { correct, source, responseMs: performance.now() - startedAt.current, log: source === 'review', played })
       .catch((e) => setError(t('estudio.errorGuardar', { error: e instanceof Error ? e.message : String(e) })));
   }
 
@@ -227,13 +237,15 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
         setFeedback({ ok: false, text: hit ? t('estudio.tambienTuya', { san: hit.move!.san }) : t('estudio.esaNo') });
         return setTick((t) => t + 1);
       }
-      record(true, 'learn');
+      record(true, 'learn', hit);
       setFeedback({ ok: true, text: t('estudio.correcto', { san: hit.move!.san }) });
       return goOn(hit.id);
     }
     if (phase === 'answer') {
       if (!made) return setTick((t) => t + 1);
-      record(!!hit, 'review');
+      // Acierto: cuenta para la jugada tuya que has hecho. Fallo: para la que tocaba, con lo que jugaste.
+      if (hit) record(true, 'review', hit);
+      else if (guide) record(false, 'review', guide, made.move.san);
       if (hit) {
         // Otra jugada tuya válida, pero el repaso pendiente está por la del camino: se sigue por esa.
         const pathNext = pathRef.current[0];

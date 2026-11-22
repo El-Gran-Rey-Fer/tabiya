@@ -46,9 +46,17 @@ export const isLearned = (c: CardRow | undefined) =>
 /** Tras ver una posición nueva con la flecha, vuelve a los 10 minutos para probarla de verdad. */
 export const PREVIEW_MINUTES = 10;
 
-/** Estado de una tarjeta tal y como se guarda en la base de datos. */
+/** Clave de una tarjeta: posición y jugada. */
+export const cardKey = (epd: string, to: string) => `${epd}|${to}`;
+
+/**
+ * Estado de una tarjeta tal y como se guarda en la base de datos. Una tarjeta
+ * es una jugada tuya: la posición desde la que juegas (epd) y la posición a la
+ * que lleva (to). Es común a todos tus repertorios que tienen esa jugada.
+ */
 export interface CardRow {
   epd: string;
+  to: string;
   /** null = el algoritmo aún no la ha puntuado (nunca vista, o solo vista con la flecha) */
   fsrs: Card | null;
   due: string | null;
@@ -69,9 +77,9 @@ export const isDue = (c: CardRow | undefined, now: Date) =>
   !!c && !isNew(c) && new Date(c.fsrs ? c.fsrs.due : c.due!) <= now;
 
 /** Vista por primera vez con la flecha: no se puntúa, solo se programa la prueba. */
-export function previewed(epd: string, now: Date, prev?: CardRow): CardRow {
+export function previewed(epd: string, now: Date, prev?: CardRow, to = prev?.to ?? ''): CardRow {
   return {
-    epd, fsrs: null, due: new Date(now.getTime() + PREVIEW_MINUTES * 60e3).toISOString(),
+    epd, to, fsrs: null, due: new Date(now.getTime() + PREVIEW_MINUTES * 60e3).toISOString(),
     successes: 0, failures: prev?.failures ?? 0, streak: 0, // los fallos anteriores se conservan
   };
 }
@@ -82,11 +90,12 @@ function revive(card: Card): Card {
 }
 
 /** Resultado de responder una posición: la tarjeta nueva y lo que se guarda en el historial. */
-export function grade(prev: CardRow | undefined, epd: string, correct: boolean, now: Date): CardRow {
+export function grade(prev: CardRow | undefined, epd: string, correct: boolean, now: Date, to = prev?.to ?? ''): CardRow {
   const card = prev?.fsrs ? revive(prev.fsrs) : createEmptyCard(now);
   const next = scheduler.next(card, now, correct ? Rating.Good : Rating.Again).card;
   return {
     epd,
+    to,
     fsrs: next,
     due: next.due.toISOString(),
     successes: (prev?.successes ?? 0) + (correct ? 1 : 0),

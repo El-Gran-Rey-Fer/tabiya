@@ -5,7 +5,7 @@ import { t } from '../i18n';
 
 import { supabase } from './supabase';
 import type { Color, RepMove, Repertoire } from './repertoire';
-import { isDue, isLearned, isNew, type CardRow } from './srs';
+import { cardKey, type CardRow } from './srs';
 import { dequeue, enqueue, getLocal, isNetworkError, localUser, putLocal, queued, withQueued } from './local';
 
 /**
@@ -197,28 +197,30 @@ export async function addMoves(repertoireId: string, moves: RepMove[]) {
   await db().from('repertoires').update({ updated_at: new Date().toISOString() }).eq('id', repertoireId);
 }
 
-/** Tarjetas del usuario actual en un repertorio (la RLS solo devuelve las suyas). */
-export async function loadCards(repertoireId: string): Promise<Map<string, CardRow>> {
-  const cards = await cached(`cards:${repertoireId}`, () => fetchCards(repertoireId),
-    (m) => [...m.entries()], (a: [string, CardRow][]) => new Map(a));
+/**
+ * Tus tarjetas, una por jugada tuya y comunes a todos tus repertorios
+ * (clave: cardKey(posición, posición a la que lleva la jugada)).
+ */
+export async function loadCards(): Promise<Map<string, CardRow>> {
+  const cards = await cached('movecards', fetchCards, (m) => [...m.entries()], (a: [string, CardRow][]) => new Map(a));
   // Los repasos aún sin subir son más recientes que lo del servidor.
-  return withQueued(repertoireId, cards);
+  return withQueued(cards);
 }
 
-async function fetchCards(repertoireId: string): Promise<Map<string, CardRow>> {
+async function fetchCards(): Promise<Map<string, CardRow>> {
   const out = new Map<string, CardRow>();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db()
-      .from('cards')
-      .select('epd, fsrs, due, successes, failures, streak')
-      .eq('repertoire_id', repertoireId)
-      .order('epd')
+      .from('move_cards')
+      .select('epd, to_epd, fsrs, due, successes, failures, streak')
+      .order('epd').order('to_epd')
       .range(from, from + 999);
     if (error) throw error;
     for (const r of data ?? []) {
       const fsrs = r.fsrs && Object.keys(r.fsrs).length ? (r.fsrs as CardRow['fsrs']) : null;
       if (onlySeen(fsrs, r)) continue; // vista con la flecha y nunca probada: sigue siendo nueva
-      out.set(r.epd, { ...r, fsrs } as CardRow);
+      const { to_epd, ...rest } = r;
+      out.set(cardKey(r.epd, to_epd), { ...rest, to: to_epd, fsrs } as CardRow);
     }
     if (!data || data.length < 1000) break;
   }
@@ -231,6 +233,8 @@ async function fetchCards(repertoireId: string): Promise<Map<string, CardRow>> {
  */
 export async function saveReview(repertoireId: string, card: CardRow, review: {
   correct: boolean; source: 'learn' | 'review' | 'game'; responseMs: number;
+  /** Lo que jugaste (SAN), si fallaste */
+  played?: string;
   /** false = solo se programó (vista con la flecha), sin entrada en el historial */
   log?: boolean;
   /** Cuándo fue (una partida: su fecha); por defecto, ahora */
@@ -242,13 +246,13 @@ export async function saveReview(repertoireId: string, card: CardRow, review: {
     repertoireId, card, reviewedAt: (review.at ?? new Date()).toISOString(),
     log: review.log === false ? null : {
       id: review.id ?? crypto.randomUUID(), grade: review.correct ? 'good' : 'again',
-      source: review.source, responseMs: Math.round(review.responseMs),
+      source: review.source, responseMs: Math.round(review.responseMs), played: review.played ?? null,
     },
   });
-  const local = await getLocal<[string, CardRow][]>(`cards:${repertoireId}`).catch(() => undefined);
+  const local = await getLocal<[string, CardRow][]>('movecards').catch(() => undefined);
   const m = new Map(local ?? []);
-  m.set(card.epd, card);
-  putLocal(`cards:${repertoireId}`, [...m.entries()]).catch(() => {});
+  m.set(cardKey(card.epd, card.to), card);
+  putLocal('movecards', [...m.entries()]).catch(() => {});
   void flushReviews();
 }
 
@@ -272,7 +276,13 @@ export function flushReviews(): Promise<void> {
   flushing ??= (async () => {
     try {
       for (const q of await queued()) {
-        const { error } = await db().rpc('save_review', {
+        const { error } = q.card.to ? await db().rpc('save_move_review', {
+          p_epd: q.card.epd, p_to: q.card.to, p_fsrs: q.card.fsrs ?? {}, p_due: q.card.due,
+          p_successes: q.card.successes, p_failures: q.card.failures, p_streak: q.card.streak,
+          p_reviewed_at: q.reviewedAt, rep: q.repertoireId,
+          p_log_id: q.log?.id ?? null, p_grade: q.log?.grade ?? null, p_source: q.log?.source ?? null,
+          p_response_ms: q.log?.responseMs ?? null, p_device: q.log ? deviceId() : null, p_played: q.log?.played ?? null,
+        }) : await db().rpc('save_review', { // repaso en cola de antes del cambio: a la tabla antigua
           rep: q.repertoireId, p_epd: q.card.epd, p_fsrs: q.card.fsrs ?? {}, p_due: q.card.due,
           p_successes: q.card.successes, p_failures: q.card.failures, p_streak: q.card.streak,
           p_reviewed_at: q.reviewedAt,
@@ -292,54 +302,48 @@ export function flushReviews(): Promise<void> {
   return flushing;
 }
 
-/** Progreso de cada repertorio, para la lista: por repasar ya, aprendidas y aprendiendo. */
+/** Progreso de cada repertorio, para la lista: por repasar ya, aprendidas y aprendiendo (por jugadas tuyas). */
 export interface Progress { due: number; learned: number; learning: number }
 
-function tallyCards(cards: Iterable<CardRow>, now: Date): Progress {
-  const p = { due: 0, learned: 0, learning: 0 };
-  for (const c of cards) {
-    if (isNew(c)) continue;
-    if (isDue(c, now)) p.due++;
-    if (isLearned(c)) p.learned++;
-    else p.learning++;
+/**
+ * Lo calcula el servidor (rep_progress): así no hay que descargar todos los
+ * repertorios para la lista. Es aproximado: no aplica la profundidad máxima.
+ * Sin conexión, la última copia.
+ */
+export async function loadProgress(): Promise<Map<string, Progress>> {
+  return cached('progress', fetchProgress, (m) => [...m.entries()], (a: [string, Progress][]) => new Map(a));
+}
+
+async function fetchProgress(): Promise<Map<string, Progress>> {
+  if (navigator.onLine === false) throw new Error('Failed to fetch');
+  const { data, error } = await db().rpc('rep_progress', { p_now: new Date().toISOString() });
+  if (error) throw error;
+  const out = new Map<string, Progress>();
+  for (const r of (data ?? []) as { repertoire_id: string; due: number; learned: number; learning: number }[]) {
+    out.set(r.repertoire_id, { due: r.due, learned: r.learned, learning: r.learning });
   }
-  return p;
+  return out;
 }
 
 /**
- * Es aproximado: cuenta las tarjetas que tienes, sin aplicar la profundidad
- * máxima ni mirar si la posición sigue en el libro.
+ * Con qué jugaste cuando fallaste una jugada tuya: en el estudio (desde que se
+ * guarda, nov. 2026) y en tus partidas (donde te saliste del libro). De más a
+ * menos veces. Sin conexión, nada.
  */
-export async function loadProgress(): Promise<Map<string, Progress>> {
-  const now = new Date();
+export async function failedWith(epd: string, to: string): Promise<{ san: string; count: number }[]> {
   try {
-    if (navigator.onLine === false) throw new Error('Failed to fetch');
-    const byRep = new Map<string, CardRow[]>();
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await db().from('cards').select('repertoire_id, epd, fsrs, due, successes, failures, streak')
-        .order('repertoire_id').order('epd').range(from, from + 999);
-      if (error) throw error;
-      for (const r of data ?? []) {
-        const fsrs = r.fsrs && Object.keys(r.fsrs).length ? (r.fsrs as CardRow['fsrs']) : null;
-        if (onlySeen(fsrs, r)) continue;
-        const list = byRep.get(r.repertoire_id) ?? [];
-        list.push({ ...r, fsrs } as CardRow);
-        byRep.set(r.repertoire_id, list);
-      }
-      if (!data || data.length < 1000) break;
+    const { data: u } = await db().auth.getSession();
+    const uid = u.session?.user.id;
+    const [study, games] = await Promise.all([
+      db().from('review_log').select('played').eq('epd', epd).eq('to_epd', to).eq('grade', 'again').not('played', 'is', null).limit(500),
+      db().from('game_deviations').select('played, games!inner(user_id)').eq('epd', epd).eq('kind', 'mine').eq('games.user_id', uid ?? '').limit(500),
+    ]);
+    const n = new Map<string, number>();
+    for (const r of [...(study.data ?? []), ...(games.data ?? [])] as { played: string | null }[]) {
+      if (r.played) n.set(r.played, (n.get(r.played) ?? 0) + 1);
     }
-    // Los repasos aún sin subir cuentan ya.
-    const out = new Map<string, Progress>();
-    for (const [id, list] of byRep) out.set(id, tallyCards((await withQueued(id, new Map(list.map((c) => [c.epd, c])))).values(), now));
-    return out;
-  } catch (e) {
-    if (!isNetworkError(e)) throw e;
-    // Sin conexión: con las copias del dispositivo.
-    const out = new Map<string, Progress>();
-    for (const r of (await getLocal<RepertoireSummary[]>('list')) ?? []) {
-      const cards = await loadCards(r.id).catch(() => new Map<string, CardRow>());
-      out.set(r.id, tallyCards(cards.values(), now));
-    }
-    return out;
+    return [...n].map(([san, count]) => ({ san, count })).sort((a, b) => b.count - a.count);
+  } catch {
+    return [];
   }
 }

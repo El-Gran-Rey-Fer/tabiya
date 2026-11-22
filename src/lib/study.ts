@@ -1,9 +1,10 @@
 // Qué toca repasar y en qué orden.
-// Una tarjeta es una posición donde mueve el dueño y el libro tiene su jugada.
+// Una tarjeta es una jugada tuya en una posición (común a todos tus repertorios
+// que la tienen). Una posición se pregunta si toca alguna de sus jugadas.
 // Se recorre el árbol por líneas (profundidad primero) sin pasar de la
 // profundidad máxima: primero lo que toca repasar hoy, después lo nuevo.
 
-import { isDue, isLearned, isNew, MANUAL_FIRST_SUCCESSES, recentlyCorrect, type CardRow } from './srs';
+import { cardKey, isDue, isLearned, isNew, MANUAL_FIRST_SUCCESSES, recentlyCorrect, type CardRow } from './srs';
 import { moveNumber, pathTo, type Tree, type TreeNode } from './tree';
 
 export type Status = 'due' | 'new' | 'later';
@@ -18,7 +19,13 @@ export interface Plan {
   weak: Set<string>;
   /** Camino (ids desde la raíz) por el que se llega a cada posición del plan; atraviesa transposiciones. */
   routeOf: Map<string, string[]>;
+  /** Estado de cada jugada tuya (por id del nodo al que lleva). */
+  moveInfo: Map<string, MoveInfo>;
+  /** En cada posición del plan, la jugada tuya que toca: la que vence, si no la nueva, si no la que aún afianzas. */
+  pendingMove: Map<string, string>;
 }
+
+export interface MoveInfo { status: Status; weak: boolean; learned: boolean; card: CardRow | undefined }
 
 export interface PlanOptions {
   /** Profundidad máxima en jugadas completas (8 = hasta la jugada 8). Con rama, cuenta desde su primera jugada. */
@@ -49,6 +56,8 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
   const statusOf = new Map<string, Status>();
   const weak = new Set<string>();
   const routeOf = new Map<string, string[]>();
+  const moveInfo = new Map<string, MoveInfo>();
+  const pendingMove = new Map<string, string>();
   const visited = new Set<string>();
   const first = opts.branch ? tree.byId.get(opts.branch) ?? tree.root : tree.root;
   const maxDepth = branchMaxDepth(tree, opts.branch, opts.maxDepth);
@@ -63,16 +72,35 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
     visited.add(n.id);
     routeOf.set(n.id, route);
     if (isCard(n) && depthOf(tree, n) <= maxDepth) {
-      const c = cards.get(n.epd);
-      const real: Status = isNew(c) ? 'new' : isDue(c, opts.now) ? 'due' : 'later';
-      const status: Status = opts.only && real !== opts.only ? 'later' : real;
-      const due = c && !isNew(c) ? new Date(c.fsrs ? c.fsrs.due : c.due!).getTime() : undefined;
-      order.push({ node: n, status, due, learned: isLearned(c), failed: (c?.failures ?? 0) > 0 });
+      // Cada jugada tuya en esta posición tiene su tarjeta; la posición toma lo más urgente.
+      let due: number | undefined;
+      let learned = true, failed = false;
+      let pick: { id: string; rank: number } | undefined;
+      const statuses: Status[] = [];
+      let anyWeak = false;
+      for (const child of n.children) {
+        if (!child.move!.ours) continue;
+        const c = cards.get(cardKey(n.epd, child.move!.to));
+        const real: Status = isNew(c) ? 'new' : isDue(c, opts.now) ? 'due' : 'later';
+        const status: Status = opts.only && real !== opts.only ? 'later' : real;
+        // A mano: siempre hasta los primeros aciertos; luego, si no está aprendida y no la acertaste hace poco.
+        // Una nueva nunca se pide a mano sin haberla visto con la flecha.
+        const firstTimes = (c?.successes ?? 0) < MANUAL_FIRST_SUCCESSES;
+        const weakMove = status === 'later' && !isNew(c) && (firstTimes || (!isLearned(c) && !recentlyCorrect(c, opts.now)));
+        moveInfo.set(child.id, { status, weak: weakMove, learned: isLearned(c), card: c });
+        statuses.push(status);
+        anyWeak ||= weakMove;
+        if (c && !isNew(c)) { const d = new Date(c.fsrs ? c.fsrs.due : c.due!).getTime(); if (due === undefined || d < due) due = d; }
+        learned &&= isLearned(c);
+        failed ||= (c?.failures ?? 0) > 0;
+        const rank = status === 'due' ? 0 : status === 'new' ? 1 : weakMove ? 2 : 3;
+        if (rank < 3 && (!pick || rank < pick.rank)) pick = { id: child.id, rank };
+      }
+      const status: Status = statuses.includes('due') ? 'due' : statuses.includes('new') ? 'new' : 'later';
+      order.push({ node: n, status, due, learned, failed });
       statusOf.set(n.id, status);
-      // A mano: siempre hasta los primeros aciertos; luego, si no está aprendida y no la acertaste hace poco.
-      const firstTimes = (c?.successes ?? 0) < MANUAL_FIRST_SUCCESSES;
-      // Una nueva nunca se pide a mano sin haberla visto con la flecha.
-      if (status === 'later' && !isNew(c) && (firstTimes || (!isLearned(c) && !recentlyCorrect(c, opts.now)))) weak.add(n.id);
+      if (pick) pendingMove.set(n.id, pick.id);
+      if (status === 'later' && anyWeak) weak.add(n.id);
     }
     for (let i = n.children.length - 1; i >= 0; i--) stack.push({ n: n.children[i], route: [...route, n.children[i].id] });
   }
@@ -88,7 +116,7 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
     }
   }
   if (!order.some((o) => o.status !== 'later')) pendingBelow.delete('');
-  return { order, statusOf, pendingBelow, weak, routeOf };
+  return { order, statusOf, pendingBelow, weak, routeOf, moveInfo, pendingMove };
 }
 
 /** Primera nueva: antes las que ya has fallado (p. ej. donde te saliste en una partida). */
@@ -123,11 +151,12 @@ export function continueLine(tree: Tree, plan: Plan, at: TreeNode): TreeNode | u
 /** Contadores: por repasar hoy, y el total repartido en aprendidas, aprendiendo y sin ver. */
 export interface Counts { due: number; learned: number; learning: number; unseen: number }
 export function counts(plan: Plan): Counts {
+  // Por jugadas tuyas (como el total de cada repertorio), no por posiciones.
   const c = { due: 0, learned: 0, learning: 0, unseen: 0 };
-  for (const o of plan.order) {
-    if (o.status === 'due') c.due++;
-    if (o.status === 'new') c.unseen++;
-    else if (o.learned) c.learned++;
+  for (const m of plan.moveInfo.values()) {
+    if (m.status === 'due') c.due++;
+    if (m.status === 'new') c.unseen++;
+    else if (m.learned) c.learned++;
     else c.learning++;
   }
   return c;

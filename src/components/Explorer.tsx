@@ -5,7 +5,7 @@ import { GamePanel } from './GamePanel';
 import { TreeView } from './TreeView';
 import { Modal } from './Modal';
 import { PositionStats } from './PositionStats';
-import type { CardRow } from '../lib/srs';
+import { cardKey, type CardRow } from '../lib/srs';
 import { loadCards } from '../lib/store';
 import { buildPlan } from '../lib/study';
 import { boardMove, withMoves, type RepMove, type Repertoire } from '../lib/repertoire';
@@ -37,7 +37,7 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
   const [cardsError, setCardsError] = useState<string | null>(null);
   useEffect(() => {
     if (!repertoireId) return;
-    loadCards(repertoireId).then(setCards).catch((e) => {
+    loadCards().then(setCards).catch((e) => {
       setCards(null);
       setCardsError(t('explorador.errorRepasos', { error: e instanceof Error ? e.message : String(e) }));
     });
@@ -179,7 +179,7 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
           )}
           {/* Los datos son de tu jugada: de la posición desde la que la juegas. */}
           {cardsError && node.move?.ours && <p className="error">{cardsError}</p>}
-          {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} card={cards.get(node.move.from)} />}
+          {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} epd={node.move.from} to={node.move.to} card={cards.get(cardKey(node.move.from, node.move.to))} />}
           {onTrainBranch && current && hasCardsBelow && pending.length === 0 && (
             <button className="train-branch with-ico" onClick={() => onTrainBranch(base.id)}><Icon name="play" />{t('explorador.entrenarRama')}</button>
           )}

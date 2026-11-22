@@ -15,7 +15,7 @@ export interface QueuedReview {
   card: CardRow;
   reviewedAt: string;
   /** null = solo programar (vista con la flecha), sin entrada en el historial */
-  log: { id: string; grade: 'good' | 'again'; source: 'learn' | 'review' | 'game'; responseMs: number } | null;
+  log: { id: string; grade: 'good' | 'again'; source: 'learn' | 'review' | 'game'; responseMs: number; played?: string | null } | null;
 }
 
 let dbp: Promise<IDBPDatabase> | null = null;
@@ -70,14 +70,15 @@ export async function dequeue(seq: number) {
   changed();
 }
 
-/** Encima de unas tarjetas, los repasos aún sin subir (son más recientes). */
-export async function withQueued(repertoireId: string, cards: Map<string, CardRow>) {
+/** Encima de tus tarjetas, los repasos aún sin subir (son más recientes). */
+export async function withQueued(cards: Map<string, CardRow>) {
   const out = new Map(cards);
   for (const q of await queued()) {
-    if (q.repertoireId !== repertoireId) continue;
+    // Repasos de antes de que las tarjetas fueran por jugada: no tienen jugada.
+    if (!q.card.to) continue;
     // Una vista con la flecha que quedó en cola de antes no cuenta como repaso.
     if (!q.card.fsrs && !q.card.successes && !q.card.failures) continue;
-    out.set(q.card.epd, q.card);
+    out.set(`${q.card.epd}|${q.card.to}`, q.card);
   }
   return out;
 }
