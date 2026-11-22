@@ -315,8 +315,8 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
         <div className="study-ask" aria-live="polite">
           <span className="study-chip">{subtitle ? t('estudio.chip', { subtitle, juegas: t(`color.juegasCon.${rep.color}`) }) : t(`color.juegasCon.${rep.color}`)}</span>
           <h2>{prompt}</h2>
-          {hint && <p className="muted">{hint}</p>}
-          {aheadNote && <p className="muted">{aheadNote}</p>}
+          {/* Siempre presente y de alto fijo en el móvil: que el tablero no se mueva al cambiar el texto. */}
+          <p className="muted study-hint">{[hint, aheadNote].filter(Boolean).join(' ')}</p>
         </div>
 
         <section className="study-panel">
