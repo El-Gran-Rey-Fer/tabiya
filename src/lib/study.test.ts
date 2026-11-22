@@ -175,3 +175,14 @@ describe('ritmo de las jugadas automáticas', () => {
     expect(stepDelay(30)).toBe(STEP_FAST_MS);
   });
 });
+
+describe('profundidad', () => {
+  it('0 = hasta el final de cada línea', async () => {
+    const { branchMaxDepth } = await import('./study');
+    const { tree } = setup();
+    expect(branchMaxDepth(tree, undefined, 0)).toBe(Infinity);
+    const deep = buildPlan(tree, new Map(), { maxDepth: 0, now });
+    const shallow = buildPlan(tree, new Map(), { maxDepth: 1, now });
+    expect(deep.order.length).toBeGreaterThan(shallow.order.length);
+  });
+});

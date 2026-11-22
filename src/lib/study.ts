@@ -38,6 +38,7 @@ const depthOf = (tree: Tree, n: TreeNode) => moveNumber(n.ply + 1, tree.blackSta
 
 /** Profundidad absoluta para una rama: su primera jugada propia + X - 1 (X = 8: ocho jugadas desde ahí). */
 export function branchMaxDepth(tree: Tree, branchId: string | undefined, maxDepth: number) {
+  if (maxDepth <= 0) return Infinity; // 0 = hasta el final de cada línea
   if (!branchId) return maxDepth;
   const start = tree.byId.get(branchId);
   return start ? depthOf(tree, start) + maxDepth - 1 : maxDepth;

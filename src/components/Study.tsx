@@ -91,6 +91,20 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
 
   const node = tree.byId.get(nodeId) ?? tree.root;
   const here = canonical(tree, node);
+  // Al terminar una línea se puede avanzar y retroceder en el tablero para ver cómo sigue.
+  const [browse, setBrowse] = useState<{ line: string[]; at: number } | null>(null);
+  useEffect(() => { setBrowse(phase === 'end' ? { line: lineIds, at: lineIds.length - 1 } : null); }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownId = browse ? (browse.at >= 0 ? browse.line[browse.at] : '') : nodeId;
+  const shown = tree.byId.get(shownId) ?? tree.root;
+  const browseBack = () => setBrowse((b) => (b && b.at >= 0 ? { ...b, at: b.at - 1 } : b));
+  const nextOf = (b: { line: string[]; at: number }) => {
+    if (b.at < b.line.length - 1) return { ...b, at: b.at + 1 };
+    const from = b.at >= 0 ? tree.byId.get(b.line[b.at])! : tree.root;
+    const child = canonical(tree, from).children[0];
+    return child ? { line: [...b.line.slice(0, b.at + 1), child.id], at: b.at + 1 } : b;
+  };
+  const browseForward = () => setBrowse((b) => (b ? nextOf(b) : b));
+  const canForward = !!browse && nextOf(browse) !== browse;
   const ours = here.children.filter((c) => c.move!.ours);
   // Con varias jugadas tuyas, la que toca: la del camino al repaso pendiente,
   // si no la que tiene algo pendiente debajo, y si no la primera.
@@ -234,7 +248,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     () => (showArrows && guide ? [arrowOf(guide.move!)] : detourNote ? [detourNote.arrow] : undefined),
     [showArrows, here.id, detourNote, guide], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const lastMove = node.move ? ([node.move.uci.slice(0, 2), node.move.uci.slice(2, 4)] as [string, string]) : undefined;
+  const lastMove = shown.move ? ([shown.move.uci.slice(0, 2), shown.move.uci.slice(2, 4)] as [string, string]) : undefined;
 
   // Atajos: Espacio o Intro, siguiente línea; A, ver el árbol.
   useEffect(() => {
@@ -242,6 +256,8 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
       const t = e.target as HTMLElement | null;
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
       if ((e.key === ' ' || e.key === 'Enter') && phase === 'end') { e.preventDefault(); startNext(); }
+      if (e.key === 'ArrowLeft' && phase === 'end') { e.preventDefault(); browseBack(); }
+      if (e.key === 'ArrowRight' && phase === 'end') { e.preventDefault(); browseForward(); }
       if ((e.key === 'a' || e.key === 'A') && onShowTree && !e.metaKey && !e.ctrlKey) { clearTimers(); onShowTree(); }
     };
     window.addEventListener('keydown', onKey);
@@ -294,17 +310,18 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
           </div>
           <div className="study-track" aria-hidden="true"><div style={{ width: `${pct}%` }} /></div>
         </div>
+        {onShowTree && <button className="icon study-tree-top" aria-label={t('estudio.verArbol')} title={t('estudio.verArbol')} onClick={() => { clearTimers(); onShowTree(); }}><Icon name="tree" /></button>}
         <button className="icon" aria-label={t('estudio.ajustes')} aria-expanded={showSettings} title={t('estudio.ajustes')} onClick={() => setShowSettings((v) => !v)}><Icon name="gear" /></button>
       </header>
 
       {showSettings && (
         <div className="study-settings">
           <label title={branch ? t('estudio.ramaTitulo') : undefined}>{branch ? t('estudio.desdeRama') : t('estudio.profundidad')}{' '}
-            <input type="number" min={1} max={60} value={settings.maxDepth}
-              onChange={(e) => setSettings({ maxDepth: Math.max(1, Number(e.target.value) || 1) })} />
+            <input type="number" min={0} max={99} value={settings.maxDepth}
+              onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== '' && !Number.isNaN(v)) setSettings({ maxDepth: Math.max(0, Math.round(v)) }); }} />
+            {' '}<span className="muted">{t('estudio.sinLimite')}</span>
           </label>
           <label><input type="checkbox" checked={settings.pauseAtEnd} onChange={(e) => setSettings({ pauseAtEnd: e.target.checked })} /> {t('estudio.pausa')}</label>
-          {c && <span className="muted">{t('estudio.contadores', { learned: c.learned, learning: c.learning, unseen: c.unseen })}</span>}
         </div>
       )}
 
@@ -315,7 +332,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
               <Trans i18nKey="estudio.desvio" values={{ played: detourNote.played, via: detourNote.via }} components={{ strong: <strong /> }} />
             </div>
           )}
-          <Board reset={tick} fen={rep.positions.get(node.epd)!} orientation={rep.color} lastMove={lastMove}
+          <Board reset={tick} fen={rep.positions.get(shown.epd)!} orientation={rep.color} lastMove={lastMove}
             interactive={phase === 'answer' || phase === 'fix'} arrows={arrows} onMove={onMove}
               animationMs={phase === 'auto' ? animMs : 200} />
         </div>
@@ -339,17 +356,28 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
 
           <div className="study-actions">
             {phase === 'end' && <button className="primary" autoFocus onClick={startNext}>{t('estudio.siguiente')}</button>}
-            {onShowTree && <button className="with-ico" onClick={() => { clearTimers(); onShowTree(); }}><Icon name="tree" />{t('estudio.verArbol')}</button>}
+            {phase === 'end' && <>
+              <button className="icon" aria-label={t('estudio.atras')} title={t('estudio.atras')} disabled={!browse || browse.at < 0} onClick={browseBack}><Icon name="prev" /></button>
+              <button className="icon" aria-label={t('estudio.adelante')} title={t('estudio.adelante')} disabled={!canForward} onClick={browseForward}><Icon name="next" /></button>
+            </>}
+            {onShowTree && <button className="with-ico study-tree-btn" onClick={() => { clearTimers(); onShowTree(); }}><Icon name="tree" />{t('estudio.verArbol')}</button>}
           </div>
 
-          <GamePanel tree={tree} current={nodeId} base={here} notice={null} onSelect={() => {}} readOnly
-            line={lineIds.map((id) => tree.byId.get(id)!)} />
+          <GamePanel tree={tree} current={shownId} base={canonical(tree, shown)} notice={null} onSelect={() => {}} readOnly
+            line={(browse ? browse.line : lineIds).map((id) => tree.byId.get(id)!)} />
 
-          <dl className="study-stats">
-            <div><dt>{t('estudio.aciertos')}</dt><dd className="ok">{session.ok}</dd></div>
-            <div><dt>{t('estudio.fallos')}</dt><dd className="bad">{session.fail}</dd></div>
-            <div><dt>{t('estudio.porRepasarCorto')}</dt><dd>{left}</dd></div>
-          </dl>
+          {c && (
+            <div className="study-stats">
+              <p className="study-stats-title">{branch ? t('estudio.enRama') : t('estudio.enRepertorio')}</p>
+              <dl>
+                <div><dt>{t('estudio.porRepasarCorto')}</dt><dd>{c.due}</dd></div>
+                <div><dt>{t('estudio.aprendiendo')}</dt><dd>{c.learning}</dd></div>
+                <div><dt>{t('estudio.aprendidas')}</dt><dd className="ok">{c.learned}</dd></div>
+                <div><dt>{t('estudio.sinVer')}</dt><dd>{c.unseen}</dd></div>
+              </dl>
+              {done > 0 && <p className="muted study-session">{t('estudio.sesion', { ok: session.ok, fail: session.fail })}</p>}
+            </div>
+          )}
           <p className="study-keys muted"><Trans i18nKey="estudio.atajos" components={{ kbd: <kbd /> }} />{onShowTree && <Trans i18nKey="estudio.atajosArbol" components={{ kbd: <kbd /> }} />}</p>
         </section>
       </div>
