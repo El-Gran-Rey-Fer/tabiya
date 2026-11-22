@@ -1,0 +1,39 @@
+# Temporal: comprobación de solo lectura en staging (se quita en el siguiente commit).
+name: Comprobar staging
+on:
+  push:
+    branches: [jugadas-aprendidas]
+permissions:
+  contents: read
+jobs:
+  consulta:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PGPASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase link --project-ref "${{ vars.STAGING_PROJECT_REF }}" --password "$PGPASSWORD"
+      - name: Consultar
+        run: |
+          cat > q.sql <<'SQL'
+          begin transaction read only;
+          select 'TOTAL', (select count(*) from public.cards), (select count(*) from public.move_cards), (select count(*) from public.repertoires), (select count(*) from auth.users);
+          select 'CARDS_SIN_JUGADA', count(*) from public.cards c where not exists (select 1 from public.repertoire_moves m where m.repertoire_id=c.repertoire_id and m.from_epd=c.epd and m.ours);
+          select 'COMPARTIDAS', count(*) from (select epd, to_epd from public.move_cards group by 1,2) x;
+          select set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users order by created_at limit 1), 'role','authenticated')::text, true);
+          set local role authenticated;
+          select 'PROGRESO', r.name, p.due, p.learned, p.learning, (select count(*) from public.repertoire_moves m where m.repertoire_id=r.id and m.ours) as tuyas
+            from public.rep_progress() p join public.repertoires r on r.id = p.repertoire_id order by r.name limit 20;
+          rollback;
+          SQL
+          psql "$(cat supabase/.temp/pooler-url)" -At -F ' | ' -f q.sql > out.txt 2>&1 || true
+          python3 -c "
+          lines=open('out.txt').read().splitlines(); c=''
+          for l in lines:
+              if len(c)+len(l)>3500: print('::notice::'+c); c=''
+              c+=l+'%0A'
+          print('::notice::'+c)"
