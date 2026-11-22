@@ -9,6 +9,7 @@ import { loadCards, saveReview } from '../lib/store';
 import { buildPlan, canonical, continueLine, counts, firstNew, nextTarget, reviewAhead, stepDelay, STEP_NORMAL_MS, type Plan } from '../lib/study';
 import { buildTree, pathTo } from '../lib/tree';
 import { useStudySettings } from '../lib/useStudySettings';
+import { play } from '../lib/sound';
 import { moveNumber } from '../lib/tree';
 import { Icon } from './Icon';
 
@@ -60,6 +61,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   const [animMs, setAnimMs] = useState(200); // animación de las piezas: más corta cuando va deprisa
   const [preview, setPreview] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => { if (feedback) play(feedback.ok ? 'correct' : 'wrong'); }, [feedback]);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0); // recoloca el tablero tras una jugada no válida
   const [clock, setClock] = useState(() => Date.now()); // hora con la que se calculan los contadores

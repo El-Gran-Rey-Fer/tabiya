@@ -4,6 +4,7 @@ import i18n, { cambiarIdioma, IDIOMAS, type Idioma } from './i18n';
 import { Login, signOut } from './components/Auth';
 import { Icon, type IconName } from './components/Icon';
 import { useThemePref, type ThemePref } from './lib/useTheme';
+import { useSoundEnabled } from './lib/sound';
 import type { Session } from '@supabase/supabase-js';
 import { OfflineStatus } from './components/OfflineStatus';
 import { FeedbackModal } from './components/FeedbackModal';
@@ -167,6 +168,22 @@ function ThemePicker() {
   );
 }
 
+/** Sonido de las jugadas, aciertos y fallos: activado o silenciado. */
+function SoundPicker() {
+  const { t } = useTranslation();
+  const [on, setOn] = useSoundEnabled();
+  return (
+    <section>
+      <span className="theme-label" id="sonido">{t('ajustes.sonido')}</span>
+      <div className="theme-pick sound-pick" role="radiogroup" aria-labelledby="sonido">
+        <button role="radio" aria-checked={on} onClick={() => setOn(true)}>{t('ajustes.conSonido')}</button>
+        <button role="radio" aria-checked={!on} onClick={() => setOn(false)}>{t('ajustes.sinSonido')}</button>
+      </div>
+      <p className="muted" style={{ margin: 0 }}>{t('ajustes.sonidoNota')}</p>
+    </section>
+  );
+}
+
 function Settings({ session, onFeedback }: { session: Session; onFeedback: () => void }) {
   const { t } = useTranslation();
   return (
@@ -176,6 +193,7 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
         <ThemePicker />
         <p className="muted" style={{ margin: 0 }}>{t('tema.autoNota')}</p>
       </section>
+      <SoundPicker />
       {Object.keys(IDIOMAS).length > 1 && (
         <section>
           <h3>{t('ajustes.idioma')}</h3>
