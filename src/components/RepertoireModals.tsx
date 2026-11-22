@@ -215,7 +215,7 @@ export function AddRepertoiresModal({ existingNames, start, onClose, onCreated }
   const parsed = entries.map(parse);
   const empty = entries.length === 0;
   const ready = empty
-    ? !!emptyName.trim() && !!emptyColor
+    ? (!!emptyName.trim() && !!emptyColor) || !!url.trim()
     : entries.every((e, i) => e.name.trim() && e.color && parsed[i]?.repertoire?.moves.size);
 
   const update = (key: string, change: Partial<Entry>) =>
@@ -226,18 +226,28 @@ export function AddRepertoiresModal({ existingNames, start, onClose, onCreated }
     setEntries((list) => [...list, ...loaded]);
   }
 
+  const fetchingRef = useRef(false);
   async function loadStudy(link = url) {
     const id = lichessStudyId(link);
     if (!id) return setError(t('modal.nuevo.enlaceMalo'));
+    if (fetchingRef.current) return;
+    fetchingRef.current = true;
     setFetching(true);
     setError(null);
     try {
-      const text = await fetchLichessStudy(id.study, id.chapter);
-      setEntries((list) => [...list, entryFrom('Lichess', text, t('modal.nuevo.estudioLichess'))]);
+      // Siempre el estudio entero: el enlace que se copia de Lichess suele llevar el capítulo
+      // que estabas viendo (a menudo la introducción). Luego se puede separar por capítulos.
+      const text = await fetchLichessStudy(id.study);
+      const entry = entryFrom('Lichess', text, t('modal.nuevo.estudioLichess'));
+      // Si ya habías escrito nombre o color abajo, se respetan.
+      if (entries.length === 0 && emptyName.trim()) entry.name = emptyName.trim();
+      if (entries.length === 0 && emptyColor) entry.color = emptyColor;
+      setEntries((list) => [...list, entry]);
       setUrl('');
     } catch (e) {
       setError(errMsg(e));
     }
+    fetchingRef.current = false;
     setFetching(false);
   }
 
@@ -265,6 +275,8 @@ export function AddRepertoiresModal({ existingNames, start, onClose, onCreated }
 
   async function create() {
     setError(null);
+    // Con un enlace pegado y sin traer, "Crear" no hace un repertorio vacío: primero trae el estudio.
+    if (empty && url.trim()) return loadStudy();
     if (empty) {
       setBusy(t('modal.nuevo.creando'));
       try {
@@ -316,7 +328,7 @@ export function AddRepertoiresModal({ existingNames, start, onClose, onCreated }
       </button>
       <div className="study-link">
         <input ref={link} type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" placeholder={t('modal.nuevo.enlace')} title={t('modal.nuevo.enlaceTitulo')} value={url} disabled={!!busy || fetching}
-          onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) loadStudy(); }} />
+          onChange={(e) => { setUrl(e.target.value); if (lichessStudyId(e.target.value)) loadStudy(e.target.value); }} onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) loadStudy(); }} />
         {canPaste && !url.trim()
           ? <button disabled={!!busy || fetching} onClick={pasteLink}>{fetching ? t('modal.nuevo.trayendo') : t('modal.nuevo.pegar')}</button>
           : <button disabled={!url.trim() || !!busy || fetching} onClick={() => loadStudy()}>{fetching ? t('modal.nuevo.trayendo') : t('modal.nuevo.traer')}</button>}
