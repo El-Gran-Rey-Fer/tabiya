@@ -9,6 +9,7 @@ import '@lichess-org/chessground/assets/chessground.base.css';
 import '@lichess-org/chessground/assets/chessground.brown.css';
 import '@lichess-org/chessground/assets/chessground.cburnett.css';
 import '../board.css';
+import { moveSound, play } from '../lib/sound';
 
 interface Props {
   fen: string;
@@ -27,6 +28,7 @@ interface Props {
 export function Board({ fen, orientation, lastMove, onMove, interactive = true, arrows, reset }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
+  const prevFen = useRef<string | null>(null);
   const onMoveRef = useRef(onMove);
   onMoveRef.current = onMove;
 
@@ -66,6 +68,9 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
 
   useEffect(() => {
     const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
+    // Sonido solo cuando hay una jugada nueva en el tablero (no al redibujar flechas, etc.).
+    if (prevFen.current && prevFen.current !== fen && lastMove) play(moveSound(prevFen.current, fen, pos.isCheck()));
+    prevFen.current = fen;
     api.current?.set({
       fen,
       orientation,

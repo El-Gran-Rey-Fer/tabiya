@@ -30,7 +30,11 @@
     "titulo": "Ajustes",
     "cuenta": "Cuenta",
     "idioma": "Idioma",
-    "version": "Versión de la app: {{version}}"
+    "version": "Versión de la app: {{version}}",
+    "sonido": "Sonido",
+    "conSonido": "Con sonido",
+    "sinSonido": "Silenciado",
+    "sonidoNota": "Jugadas, capturas, jaques, aciertos y fallos. Se guarda en este dispositivo."
   },
   "repertorio": {
     "misRepertorios": "Mis repertorios",
