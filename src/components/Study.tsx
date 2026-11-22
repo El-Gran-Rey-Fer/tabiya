@@ -6,7 +6,7 @@ import { GamePanel } from './GamePanel';
 import { boardMove, type RepMove, type Repertoire } from '../lib/repertoire';
 import { grade, previewed, type CardRow } from '../lib/srs';
 import { loadCards, saveReview } from '../lib/store';
-import { buildPlan, canonical, continueLine, counts, firstNew, nextTarget, reviewAhead, type Plan } from '../lib/study';
+import { buildPlan, canonical, continueLine, counts, firstNew, nextTarget, reviewAhead, stepDelay, STEP_NORMAL_MS, type Plan } from '../lib/study';
 import { buildTree, pathTo } from '../lib/tree';
 import { useStudySettings } from '../lib/useStudySettings';
 import { moveNumber } from '../lib/tree';
@@ -14,7 +14,6 @@ import { Icon } from './Icon';
 
 type Phase = 'loading' | 'auto' | 'answer' | 'fix' | 'end' | 'done';
 
-const STEP_MS = 450; // ritmo de las jugadas automáticas
 
 /** Flecha de una jugada (el enroque se dibuja hasta la casilla final del rey). */
 function arrowOf(m: RepMove) {
@@ -58,6 +57,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     });
   }, []);
   const [phase, setPhase] = useState<Phase>('loading');
+  const [animMs, setAnimMs] = useState(200); // animación de las piezas: más corta cuando va deprisa
   const [preview, setPreview] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -127,7 +127,9 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
       return;
     }
     setPhase('auto');
-    timers.current.push(window.setTimeout(() => { setNodeId(next.id); arriveAt(next.id, p); }, STEP_MS));
+    const delay = stepDelay(pathRef.current.length);
+    setAnimMs(Math.min(200, Math.round(delay * 0.7)));
+    timers.current.push(window.setTimeout(() => { setNodeId(next.id); arriveAt(next.id, p); }, delay));
   }, [tree, setNodeId, only]);
 
   const startNext = useCallback(() => {
@@ -146,7 +148,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     pathRef.current = p.routeOf.get(target.id) ?? pathTo(tree, target.id).map((n) => n.id);
     setNodeId('');
     setPhase('auto');
-    timers.current.push(window.setTimeout(() => arrive('', p), STEP_MS));
+    timers.current.push(window.setTimeout(() => arrive('', p), STEP_NORMAL_MS));
   }, [plan, tree, arrive, setNodeId, only]);
   const startNextRef = useRef(startNext);
   startNextRef.current = startNext;
@@ -176,7 +178,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     if (pathRef.current[0] === childId) pathRef.current.shift();
     else { pathRef.current = []; targetRef.current = null; }
     setNodeId(childId);
-    timers.current.push(window.setTimeout(() => arrive(childId, plan()), STEP_MS));
+    timers.current.push(window.setTimeout(() => arrive(childId, plan()), STEP_NORMAL_MS));
   }
 
   function onMove(orig: string, dest: string) {
@@ -309,7 +311,8 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
             </div>
           )}
           <Board reset={tick} fen={rep.positions.get(node.epd)!} orientation={rep.color} lastMove={lastMove}
-            interactive={phase === 'answer' || phase === 'fix'} arrows={arrows} onMove={onMove} />
+            interactive={phase === 'answer' || phase === 'fix'} arrows={arrows} onMove={onMove}
+              animationMs={phase === 'auto' ? animMs : 200} />
         </div>
 
         <div className="study-ask" aria-live="polite">

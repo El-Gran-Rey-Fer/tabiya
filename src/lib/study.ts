@@ -131,3 +131,17 @@ export function counts(plan: Plan): Counts {
   }
   return c;
 }
+
+/**
+ * Pausa antes de cada jugada automática camino de la posición que toca: cuanto
+ * más lejos queda, más rápido (no hace falta ver despacio 15 jugadas que ya
+ * conoces), y las últimas a ritmo normal para situarte.
+ * remaining = jugadas que quedan del camino después de esta.
+ */
+export const STEP_NORMAL_MS = 450;
+export const STEP_FAST_MS = 110;
+const NEAR = 3;
+export function stepDelay(remaining: number): number {
+  if (remaining <= NEAR) return STEP_NORMAL_MS;
+  return Math.max(STEP_FAST_MS, STEP_NORMAL_MS - (remaining - NEAR) * 60);
+}

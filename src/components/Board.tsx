@@ -21,10 +21,12 @@ interface Props {
   arrows?: { orig: string; dest: string; brush?: 'green' | 'red' | 'blue' }[];
   /** Al cambiar, el tablero vuelve a la posición fen (deshace una jugada rechazada) sin rehacerse */
   reset?: number;
+  /** Duración de la animación de las piezas (ms); más corta cuando la app juega deprisa */
+  animationMs?: number;
 }
 
 /** Tablero de Lichess (chessground) con jugadas legales calculadas por chessops. */
-export function Board({ fen, orientation, lastMove, onMove, interactive = true, arrows, reset }: Props) {
+export function Board({ fen, orientation, lastMove, onMove, interactive = true, arrows, reset, animationMs = 200 }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const onMoveRef = useRef(onMove);
@@ -67,6 +69,7 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
   useEffect(() => {
     const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
     api.current?.set({
+      animation: { enabled: true, duration: animationMs },
       fen,
       orientation,
       turnColor: pos.turn,
@@ -82,7 +85,7 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
         autoShapes: (arrows ?? []).map((a) => ({ orig: a.orig as Key, dest: a.dest as Key, brush: a.brush ?? 'green' })),
       },
     });
-  }, [fen, orientation, lastMove, interactive, arrows, reset]);
+  }, [fen, orientation, lastMove, interactive, arrows, reset, animationMs]);
 
   return <div className="board" ref={el} />;
 }
