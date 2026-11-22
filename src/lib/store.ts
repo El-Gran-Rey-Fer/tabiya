@@ -42,7 +42,7 @@ export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toSto
 const same = <T,>(v: T) => v;
 
 /** Tarjetas antiguas de "vista con la flecha" sin ningún intento: no cuentan como repaso. */
-export const onlySeen = (fsrs: unknown, r: { successes: number; failures: number }) => !fsrs && !r.successes && !r.failures;
+export const onlySeen = (fsrs: unknown, r: { successes: number; failures: number; seen_at?: string | null }) => !fsrs && !r.successes && !r.failures && !r.seen_at;
 
 export interface RepertoireSummary {
   id: string;
@@ -212,15 +212,15 @@ async function fetchCards(): Promise<Map<string, CardRow>> {
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db()
       .from('move_cards')
-      .select('epd, to_epd, fsrs, due, successes, failures, streak')
+      .select('epd, to_epd, fsrs, due, successes, failures, streak, seen_at')
       .order('epd').order('to_epd')
       .range(from, from + 999);
     if (error) throw error;
     for (const r of data ?? []) {
       const fsrs = r.fsrs && Object.keys(r.fsrs).length ? (r.fsrs as CardRow['fsrs']) : null;
-      if (onlySeen(fsrs, r)) continue; // vista con la flecha y nunca probada: sigue siendo nueva
-      const { to_epd, ...rest } = r;
-      out.set(cardKey(r.epd, to_epd), { ...rest, to: to_epd, fsrs } as CardRow);
+      if (onlySeen(fsrs, r)) continue; // vista con la flecha antes de que se guardara cuándo: sigue siendo nueva
+      const { to_epd, seen_at, ...rest } = r;
+      out.set(cardKey(r.epd, to_epd), { ...rest, to: to_epd, fsrs, seen: seen_at } as CardRow);
     }
     if (!data || data.length < 1000) break;
   }
@@ -282,6 +282,7 @@ export function flushReviews(): Promise<void> {
           p_reviewed_at: q.reviewedAt, rep: q.repertoireId,
           p_log_id: q.log?.id ?? null, p_grade: q.log?.grade ?? null, p_source: q.log?.source ?? null,
           p_response_ms: q.log?.responseMs ?? null, p_device: q.log ? deviceId() : null, p_played: q.log?.played ?? null,
+          p_seen_at: q.card.seen ?? null,
         }) : await db().rpc('save_review', { // repaso en cola de antes del cambio: a la tabla antigua
           rep: q.repertoireId, p_epd: q.card.epd, p_fsrs: q.card.fsrs ?? {}, p_due: q.card.due,
           p_successes: q.card.successes, p_failures: q.card.failures, p_streak: q.card.streak,

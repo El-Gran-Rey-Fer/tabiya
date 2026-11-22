@@ -4,7 +4,7 @@
 // Se recorre el árbol por líneas (profundidad primero) sin pasar de la
 // profundidad máxima: primero lo que toca repasar hoy, después lo nuevo.
 
-import { cardKey, isDue, isLearned, isNew, MANUAL_FIRST_SUCCESSES, recentlyCorrect, type CardRow } from './srs';
+import { cardKey, dueOf, isDue, isLearned, isNew, MANUAL_FIRST_SUCCESSES, recentlyCorrect, type CardRow } from './srs';
 import { moveNumber, pathTo, type Tree, type TreeNode } from './tree';
 
 export type Status = 'due' | 'new' | 'later';
@@ -90,7 +90,7 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
         moveInfo.set(child.id, { status, weak: weakMove, learned: isLearned(c), card: c });
         statuses.push(status);
         anyWeak ||= weakMove;
-        if (c && !isNew(c)) { const d = new Date(c.fsrs ? c.fsrs.due : c.due!).getTime(); if (due === undefined || d < due) due = d; }
+        if (c && !isNew(c)) { const d = dueOf(c).getTime(); if (due === undefined || d < due) due = d; }
         learned &&= isLearned(c);
         failed ||= (c?.failures ?? 0) > 0;
         const rank = status === 'due' ? 0 : status === 'new' ? 1 : weakMove ? 2 : 3;

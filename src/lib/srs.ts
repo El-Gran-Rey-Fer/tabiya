@@ -43,8 +43,11 @@ export const recentlyCorrect = (c: CardRow | undefined, now: Date) =>
 export const isLearned = (c: CardRow | undefined) =>
   !!c?.fsrs && c.fsrs.state === State.Review && c.fsrs.scheduled_days >= LEARNED_DAYS;
 
-/** Tras ver una posición nueva con la flecha, vuelve a los 10 minutos para probarla de verdad. */
-export const PREVIEW_MINUTES = 10;
+/**
+ * Tras ver una jugada nueva con la flecha, se pregunta sin flecha en cuanto
+ * acaba la línea (no a los 10 minutos: en el móvil, las sesiones son cortas).
+ */
+export const PREVIEW_MINUTES = 0;
 
 /** Clave de una tarjeta: posición y jugada. */
 export const cardKey = (epd: string, to: string) => `${epd}|${to}`;
@@ -63,6 +66,8 @@ export interface CardRow {
   successes: number;
   failures: number;
   streak: number;
+  /** Cuándo la viste con la flecha estudiando (ISO). Ver no la da por aprendida, pero ya no es nueva. */
+  seen?: string | null;
 }
 
 /**
@@ -71,16 +76,33 @@ export interface CardRow {
  * aún no te la sabes: preguntártela sin flecha no tiene sentido.
  */
 export const isNew = (c: CardRow | undefined) =>
-  !c || (!c.fsrs && !c.due) || c.fsrs?.state === State.New || (!!c.fsrs && !c.successes);
+  !c || (!c.fsrs && !c.due) || ((c.fsrs?.state === State.New || (!!c.fsrs && !c.successes)) && !seenSinceGraded(c));
+
+/**
+ * La viste con la flecha después de su último intento (o sin ninguno): toca
+ * probarla sin flecha. Si después la fallas, vuelve a salir con flecha.
+ */
+export const seenSinceGraded = (c: CardRow) =>
+  !!c.seen && (!c.fsrs?.last_review || new Date(c.seen).getTime() >= new Date(c.fsrs.last_review).getTime());
+
+/** Cuándo toca: la vista con la flecha, en su plazo; si no, lo que diga el algoritmo. */
+export const dueOf = (c: CardRow) => new Date(c.fsrs && !seenSinceGraded(c) ? c.fsrs.due : c.due!);
+
 /** Toca repasarla ya (incluida una vista con la flecha cuyo plazo ha pasado). */
 export const isDue = (c: CardRow | undefined, now: Date) =>
-  !!c && !isNew(c) && new Date(c.fsrs ? c.fsrs.due : c.due!) <= now;
+  !!c && !isNew(c) && dueOf(c) <= now;
 
-/** Vista por primera vez con la flecha: no se puntúa, solo se programa la prueba. */
+/**
+ * Vista con la flecha estudiando: no se puntúa (no cuenta como acierto), pero
+ * se guarda que la has visto y se programa la prueba sin flecha. Lo anterior
+ * (fallos, historial del algoritmo) se conserva.
+ */
 export function previewed(epd: string, now: Date, prev?: CardRow, to = prev?.to ?? ''): CardRow {
   return {
-    epd, to, fsrs: null, due: new Date(now.getTime() + PREVIEW_MINUTES * 60e3).toISOString(),
-    successes: 0, failures: prev?.failures ?? 0, streak: 0, // los fallos anteriores se conservan
+    epd, to, fsrs: prev?.fsrs ?? null,
+    due: new Date(now.getTime() + PREVIEW_MINUTES * 60e3).toISOString(),
+    successes: prev?.successes ?? 0, failures: prev?.failures ?? 0, streak: 0,
+    seen: now.toISOString(),
   };
 }
 
@@ -101,5 +123,6 @@ export function grade(prev: CardRow | undefined, epd: string, correct: boolean, 
     successes: (prev?.successes ?? 0) + (correct ? 1 : 0),
     failures: (prev?.failures ?? 0) + (correct ? 0 : 1),
     streak: correct ? (prev?.streak ?? 0) + 1 : 0,
+    seen: prev?.seen ?? null,
   };
 }
