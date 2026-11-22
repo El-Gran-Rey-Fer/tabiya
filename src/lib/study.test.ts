@@ -164,3 +164,14 @@ describe('posiciones nunca acertadas', () => {
     expect(target?.epd).toBe(before.epd);
   });
 });
+
+describe('ritmo de las jugadas automáticas', () => {
+  it('cuanto más lejos, más rápido; las últimas a ritmo normal', async () => {
+    const { stepDelay, STEP_NORMAL_MS, STEP_FAST_MS } = await import('./study');
+    expect(stepDelay(0)).toBe(STEP_NORMAL_MS);
+    expect(stepDelay(3)).toBe(STEP_NORMAL_MS);
+    expect(stepDelay(5)).toBeLessThan(STEP_NORMAL_MS);
+    expect(stepDelay(5)).toBeGreaterThan(stepDelay(8));
+    expect(stepDelay(30)).toBe(STEP_FAST_MS);
+  });
+});
