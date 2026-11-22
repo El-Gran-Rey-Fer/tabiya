@@ -329,9 +329,10 @@ export function AddRepertoiresModal({ existingNames, start, onClose, onCreated }
       <div className="study-link">
         <input ref={link} type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" placeholder={t('modal.nuevo.enlace')} title={t('modal.nuevo.enlaceTitulo')} value={url} disabled={!!busy || fetching}
           onChange={(e) => { setUrl(e.target.value); if (lichessStudyId(e.target.value)) loadStudy(e.target.value); }} onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) loadStudy(); }} />
-        {canPaste && !url.trim()
-          ? <button disabled={!!busy || fetching} onClick={pasteLink}>{fetching ? t('modal.nuevo.trayendo') : t('modal.nuevo.pegar')}</button>
-          : <button disabled={!url.trim() || !!busy || fetching} onClick={() => loadStudy()}>{fetching ? t('modal.nuevo.trayendo') : t('modal.nuevo.traer')}</button>}
+        {/* El estudio se trae solo al pegar el enlace: no hace falta botón "Traer". */}
+        {fetching
+          ? <span className="muted">{t('modal.nuevo.trayendo')}</span>
+          : canPaste && !url.trim() && <button disabled={!!busy} onClick={pasteLink}>{t('modal.nuevo.pegar')}</button>}
       </div>
 
       {empty ? (

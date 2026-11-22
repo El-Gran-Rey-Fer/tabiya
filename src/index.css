@@ -427,6 +427,7 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 .batch-info { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.85rem; }
 .study-link { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .study-link input { min-width: 0; }
+.study-link > span { align-self: center; font-size: 0.9rem; }
 
 /* Hoy */
 .today { display: grid; gap: 26px; max-width: 980px; }
