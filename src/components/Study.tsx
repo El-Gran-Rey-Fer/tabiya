@@ -265,6 +265,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   // Varias jugadas tuyas en la misma posición: cualquiera vale.
   const options = new Set(ours.map((c) => c.move!.san)).size;
   const several = options > 1 ? t('estudio.varias', { count: options }) : null;
+  const chip = subtitle ? t('estudio.chip', { subtitle, juegas: t(`color.juegasCon.${rep.color}`) }) : t(`color.juegasCon.${rep.color}`);
   let prompt: string = '', hint: string | null = null;
   if (phase === 'loading') prompt = t('comun.cargando');
   if (phase === 'auto') { prompt = t('estudio.miraLinea'); hint = t('estudio.miraLineaHint'); }
@@ -284,7 +285,9 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
         <button className="with-ico study-exit" title={t('estudio.terminar')} onClick={exit}><Icon name="back" />{t('estudio.salir')}</button>
         <div className="study-progress">
           <div className="study-progress-row">
-            <span>{title}</span>
+            <span className="study-title">{title}</span>
+            {/* En el móvil, arriba va el repertorio (y la etiqueta de debajo se oculta): una línea menos. */}
+            <span className="study-title-mobile">{chip}</span>
             {c && <span className="muted">{done > 0 ? t('estudio.hechas', { count: done }) : ''}{t('estudio.porRepasar', { count: left })}</span>}
           </div>
           <div className="study-track" aria-hidden="true"><div style={{ width: `${pct}%` }} /></div>
@@ -316,7 +319,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
         </div>
 
         <div className="study-ask" aria-live="polite">
-          <span className="study-chip">{subtitle ? t('estudio.chip', { subtitle, juegas: t(`color.juegasCon.${rep.color}`) }) : t(`color.juegasCon.${rep.color}`)}</span>
+          <span className="study-chip">{chip}</span>
           <h2>{prompt}</h2>
           {/* Siempre presente y de alto fijo en el móvil: que el tablero no se mueva al cambiar el texto. */}
           <p className="muted study-hint">{[hint, aheadNote].filter(Boolean).join(' ')}</p>
