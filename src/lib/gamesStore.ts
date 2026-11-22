@@ -252,10 +252,11 @@ export interface StoredGame {
 }
 
 /** Tus partidas (no las de alumnos que te dejen verlas), más recientes primero. Sin conexión, la copia del dispositivo. */
-export async function listGames(): Promise<StoredGame[]> {
-  return cached('games', fetchGames, (v) => v, (v) => v);
+/** Tus partidas, sin el PGN. `onProgress`: cuántas van descargadas (vienen de mil en mil). */
+export async function listGames(onProgress?: (n: number) => void): Promise<StoredGame[]> {
+  return cached('games', () => fetchGames(onProgress), (v) => v, (v) => v);
 }
-async function fetchGames(): Promise<StoredGame[]> {
+async function fetchGames(onProgress?: (n: number) => void): Promise<StoredGame[]> {
   const { data: u } = await db().auth.getSession();
   const uid = u.session?.user.id;
   const out: StoredGame[] = [];
@@ -280,6 +281,7 @@ async function fetchGames(): Promise<StoredGame[]> {
       });
     }
     if (!data || data.length < 1000) break;
+    onProgress?.(out.length);
   }
   return out;
 }

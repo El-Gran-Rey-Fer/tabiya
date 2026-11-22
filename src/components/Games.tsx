@@ -57,11 +57,12 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
   const [shown, setShown] = useState(100);
   const [toReview, setToReview] = useState(() => { try { return localStorage.getItem(TO_REVIEW_KEY) !== '0'; } catch { return true; } });
 
+  const [loaded, setLoaded] = useState(0); // partidas descargadas mientras carga la lista
   const refresh = useCallback(async () => {
-    try {
-      const [a, g, r] = await Promise.all([listAccounts(), listGames(), listRepertoires()]);
-      setAccounts(a); setGames(g); setReps(r);
-    } catch (e) { setError(msg(e)); }
+    // Las cuentas y los repertorios llegan enseguida; las partidas, que pueden ser miles, aparte.
+    const rest = Promise.all([listAccounts(), listRepertoires()]).then(([a, r]) => { setAccounts(a); setReps(r); });
+    const g = listGames(setLoaded).then(setGames);
+    try { await Promise.all([rest, g]); } catch (e) { setError(msg(e)); }
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -144,7 +145,6 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
     <section className="games">
       <h2>{t('partidas.titulo')}</h2>
       {error && <p className="error">{error}</p>}
-      {accounts === null && !error && <p className="muted">{t('comun.cargando')}</p>}
 
       <div className="games-accounts">
         <h3>{t('partidas.cuentas')}</h3>
@@ -226,6 +226,12 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
           </ul>
           {filtered.length > shown && <button onClick={() => setShown(shown + 200)}>{t('partidas.verMas', { count: filtered.length - shown })}</button>}
         </>
+      )}
+      {games === null && !error && (
+        <div className="games-loading" aria-busy="true">
+          <p className="muted">{loaded ? t('partidas.cargandoN', { count: loaded }) : t('partidas.cargando')}</p>
+          <ul className="games-list">{Array.from({ length: 6 }, (_, i) => <li key={i} className="game-row skeleton" />)}</ul>
+        </div>
       )}
       {games && games.length === 0 && !busy && <p className="muted">{t('partidas.vacio')}</p>}
 

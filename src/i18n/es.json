@@ -392,6 +392,8 @@
     "verEnRepertorio": "ver en el repertorio",
     "lichessEnlace": "Lichess ↗",
     "verMas": "Ver más ({{count}})",
+    "cargando": "Cargando tus partidas…",
+    "cargandoN": "Cargando tus partidas… {{count}}",
     "vacio": "Aún no tienes partidas. Añade tu usuario de Lichess y pulsa \"Descargar partidas\", o sube un PGN.",
     "usuarioLichess": "Usuario de Lichess",
     "nombrePgn": "Nombre en mis PGN",

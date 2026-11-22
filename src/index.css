@@ -383,6 +383,9 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 .games-summary { margin: 6px 0 10px; }
 .games-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .game-row { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-size: 0.9rem; }
+.game-row.skeleton { height: 42px; background: linear-gradient(90deg, var(--surface) 30%, var(--line) 50%, var(--surface) 70%) 0 0 / 300% 100%; animation: skeleton 1.4s ease-in-out infinite; }
+@keyframes skeleton { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .game-row.skeleton { animation: none; } }
 .game-opp { font-weight: 600; min-width: 9em; }
 .game-dev { flex: 1 1 260px; font-weight: 500; }
 .game-dev.mine { color: var(--bad); }
