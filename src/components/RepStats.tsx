@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { numero } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { moveLabel } from './Games';
 import { speedLabel, type Speed } from '../lib/games';
@@ -78,14 +79,14 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
         <p className="muted">{speed || year ? t('stats.sinPartidasFiltro') : t('stats.sinPartidas')}</p>
       ) : (
         <dl className="stats-cards">
-          <div><dt>{t('stats.partidas')}</dt><dd>{n}</dd></div>
+          <div><dt>{t('stats.partidas')}</dt><dd>{numero(n)}</dd></div>
           <div><dt>{t('stats.resultado')}</dt><dd>{res(s.total)} · {score(s.total) ?? t('comun.sinDato')} %</dd></div>
           <div><dt>{t('stats.eloRival')}</dt><dd>{avgElo(s.total) ?? t('comun.sinDato')}</dd></div>
           <div><dt>{t('stats.enLibro')}</dt><dd>{t('stats.enLibroValor', { value: s.bookMovesAvg?.toFixed(1) ?? t('comun.sinDato') })}</dd></div>
-          <div><dt>{t('stats.teSaliste')}</dt><dd>{s.kinds.mine} ({pct(s.kinds.mine, n)})</dd></div>
-          <div><dt>{t('stats.seSalio')}</dt><dd>{s.kinds.gap} ({pct(s.kinds.gap, n)})</dd></div>
-          <div><dt>{t('stats.finPrep')}</dt><dd>{s.kinds.end} ({pct(s.kinds.end, n)})</dd></div>
-          <div><dt>{t('stats.dentro')}</dt><dd>{s.kinds.inside} ({pct(s.kinds.inside, n)})</dd></div>
+          <div><dt>{t('stats.teSaliste')}</dt><dd>{numero(s.kinds.mine)} ({pct(s.kinds.mine, n)})</dd></div>
+          <div><dt>{t('stats.seSalio')}</dt><dd>{numero(s.kinds.gap)} ({pct(s.kinds.gap, n)})</dd></div>
+          <div><dt>{t('stats.finPrep')}</dt><dd>{numero(s.kinds.end)} ({pct(s.kinds.end, n)})</dd></div>
+          <div><dt>{t('stats.dentro')}</dt><dd>{numero(s.kinds.inside)} ({pct(s.kinds.inside, n)})</dd></div>
         </dl>
       )}
 
@@ -131,7 +132,7 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
             <thead><tr><th>{t('stats.apertura')}</th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.puntuacion')}</th><th>{t('stats.eloRival')}</th></tr></thead>
             <tbody>
               {s.openings.map((o) => (
-                <tr key={o.name}><td>{o.name}</td><td>{o.tally.games}</td><td>{res(o.tally)}</td><td>{score(o.tally) ?? t('comun.sinDato')} %</td><td>{avgElo(o.tally) ?? t('comun.sinDato')}</td></tr>
+                <tr key={o.name}><td>{o.name}</td><td>{numero(o.tally.games)}</td><td>{res(o.tally)}</td><td>{score(o.tally) ?? t('comun.sinDato')} %</td><td>{avgElo(o.tally) ?? t('comun.sinDato')}</td></tr>
               ))}
             </tbody>
           </table>
@@ -145,7 +146,7 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
           <tbody>
             {hard.map(({ card, attempts }) => (
               <tr key={card.epd}>
-                <td>{lineOf(card.epd)} → <strong>{sanOf(card.epd, card.to)}</strong></td><td>{card.failures} ({pct(card.failures, attempts)})</td><td>{attempts}</td>
+                <td>{lineOf(card.epd)} → <strong>{sanOf(card.epd, card.to)}</strong></td><td>{numero(card.failures)} ({pct(card.failures, attempts)})</td><td>{numero(attempts)}</td>
                 <td><button className="link" onClick={() => onOpenAt(card.epd)}>{t('stats.ver')}</button></td>
               </tr>
             ))}
@@ -171,7 +172,7 @@ function SpotTable({ title, hint, spots, what, onOpenAt }: {
         <tbody>
           {list.map((x) => (
             <tr key={x.epd + [...x.played.keys()].join()}>
-              <td>{x.tally.games}</td><td>{what(x)}</td><td>{res(x.tally)}</td><td className="muted">{x.lastDate ?? t('comun.sinDato')}</td>
+              <td>{numero(x.tally.games)}</td><td>{what(x)}</td><td>{res(x.tally)}</td><td className="muted">{x.lastDate ?? t('comun.sinDato')}</td>
               <td><button className="link" onClick={() => onOpenAt(x.epd)}>{t('stats.verArbol')}</button></td>
             </tr>
           ))}

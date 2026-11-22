@@ -43,7 +43,7 @@ export function GamePanel({ tree, current, base, notice, onSelect, pending, chil
         <button title={t('panel.inicio')} aria-label={t('panel.inicio')} disabled={!current} onClick={() => onSelect('')}>⏮</button>
         <button title={t('panel.atrasTecla')} disabled={!current} onClick={() => onSelect(parent)} aria-label={t('panel.atras')}><Icon name="prev" /></button>
         <button title={t('panel.adelanteTecla')} disabled={!next} onClick={() => next && onSelect(next.id)} aria-label={t('panel.adelante')}><Icon name="next" /></button>
-        {base.children.length > 1 && <span className="muted">{base.children.length} continuaciones: elige en el tablero o en el árbol</span>}
+        {base.children.length > 1 && <span className="muted">{t('panel.continuaciones', { count: base.children.length })}</span>}
         {notice && <span className="error">{notice}</span>}
       </div>}
       {children}

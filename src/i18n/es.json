@@ -223,7 +223,8 @@
     "desplegar": "Desplegar",
     "plegar": "Plegar",
     "transposicion": "Transposición: esta posición sigue en otra rama",
-    "variantes": " ({{count}} variantes)"
+    "variantes": " ({{count}} variantes)",
+    "porcentajeLichess": "Cuánto se juega esta rama en Lichess"
   },
   "panel": {
     "sinNombre": "Apertura sin nombre",
@@ -234,7 +235,9 @@
     "atras": "Atrás",
     "atrasTecla": "Atrás (←)",
     "adelante": "Adelante",
-    "adelanteTecla": "Adelante (→)"
+    "adelanteTecla": "Adelante (→)",
+    "continuaciones_one": "{{count}} continuación: elige en el tablero o en el árbol",
+    "continuaciones_other": "{{count}} continuaciones: elige en el tablero o en el árbol"
   },
   "posicion": {
     "sinEstudiar": "Tu jugada {{san}}: sin estudiar todavía.",
@@ -311,7 +314,8 @@
     "blitz": "Blitz",
     "rapid": "Rápidas",
     "classical": "Clásicas",
-    "correspondence": "Por correspondencia"
+    "correspondence": "Por correspondencia",
+    "ultraBullet": "Ultrabala"
   },
   "periodo": {
     "quarter": "Por trimestre",
@@ -461,7 +465,7 @@
     "verMenos": "ver menos",
     "verTodas": "ver las {{count}}",
     "sinNombre": "Sin nombre",
-    "trimestre": "{{year}} T{{q}}"
+    "trimestre": "{{year, raw}} T{{q}}"
   },
   "tiempo": {
     "haceMomento": "hace un momento",
@@ -474,7 +478,7 @@
     "lichessConexion": "No se pudo conectar con Lichess. Si sigue fallando, descarga tus partidas desde Lichess en PGN y súbelas aquí.",
     "lichessUsuario": "Lichess no conoce al usuario \"{{username}}\".",
     "lichessEspera": "Lichess pide esperar un minuto antes de descargar más partidas.",
-    "lichessError": "Lichess respondió con un error ({{status}}).",
+    "lichessError": "Lichess respondió con un error ({{status, raw}}).",
     "estudioConexion": "No se pudo conectar con Lichess. Si sigue fallando, descarga el estudio en PGN desde Lichess y súbelo aquí.",
     "estudioNoEncontrado": "No se encuentra el estudio. Si es privado, ponlo como público o no listado, o descárgalo en PGN y súbelo.",
     "lichessEsperaReintento": "Lichess pide esperar un minuto antes de volver a intentarlo.",
@@ -530,5 +534,21 @@
     "ejemploTitulo": "Prueba con un repertorio de ejemplo",
     "ejemploTexto": "Añade «{{name}}» (juegas con {{color}}), sacado de un estudio público de Lichess, y empieza a entrenar ya.",
     "verEstudio": "Ver el estudio"
+  },
+  "lichess": {
+    "titulo_one": "Rivales de {{nivel}} en Lichess ({{count}} partida)",
+    "titulo_other": "Rivales de {{nivel}} en Lichess ({{count}} partidas)",
+    "pocas": "Lichess: muy pocas partidas en esta posición.",
+    "enLibro": "en tu libro",
+    "hueco": "no lo tienes",
+    "cargando": "Datos de Lichess: {{done}} de {{total}} posiciones…",
+    "sinToken": "El explorador de Lichess aún no está configurado.",
+    "noResponde": "Lichess no responde ahora; se reintentará la próxima vez.",
+    "enOtro": "en «{{name}}»",
+    "nivel": "{{desde, raw}}-{{hasta, raw}}, {{ritmos}}",
+    "y": " y ",
+    "porcentajes": "% de Lichess",
+    "porcentajesTitulo": "Mostrar en el árbol cuánto juegan los rivales cada jugada (solo donde tu libro tiene varias)",
+    "todos": "todos los niveles y ritmos"
   }
 }

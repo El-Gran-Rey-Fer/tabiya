@@ -9,13 +9,15 @@ interface Props {
   onSelect: (id: string) => void;
   /** Jugadas provisionales (modo introducir), por moveKey */
   pending?: Set<string>;
+  /** Con datos de Lichess: cuánto se juega cada jugada del rival (0-1) */
+  shareOf?: (n: TreeNode) => number | undefined;
 }
 
 /**
  * Árbol del repertorio como en ChessTempo: cada línea sigue hasta la siguiente
  * bifurcación; las variantes cuelgan debajo, sangradas y plegables.
  */
-export function TreeView({ tree, current, onSelect, pending }: Props) {
+export function TreeView({ tree, current, onSelect, pending, shareOf }: Props) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
@@ -54,8 +56,11 @@ export function TreeView({ tree, current, onSelect, pending }: Props) {
             {nodes.map((n, i) => {
               const { number, white } = moveNumber(n.ply, tree.blackStarts);
               const label = white ? `${number}.` : i === 0 ? `${number}...` : '';
+              // Al principio de cada rama del rival, cuánto la juegan en Lichess.
+              const share = i === 0 && !n.move!.ours ? shareOf?.(n) : undefined;
               return (
                 <Fragment key={n.id}>
+                  {share !== undefined && <span className="tree-share" title={t('arbol.porcentajeLichess')}>{Math.round(share * 100)}%</span>}
                   <button
                     className={moveClass(n, current, pending)}
                     onClick={() => onSelect(n.id)}
