@@ -10,6 +10,7 @@ import {
 import { listRepertoires, type RepertoireSummary } from '../lib/store';
 import { supabase } from '../lib/supabase';
 import { needsOnline, useOnline } from '../lib/useOnline';
+import { fmtSan } from '../lib/notation';
 
 const kindText = (k: 'mine' | 'gap' | 'end' | 'inside') => tr(`partidas.tipo.${k}`);
 const outcomeLabel = (o: 'win' | 'draw' | 'loss') => tr(`partidas.resultado.${o}`);
@@ -27,7 +28,7 @@ function readOpts(u: string): LichessOptions | null {
 function saveOpts(u: string, o: LichessOptions) { try { localStorage.setItem(optsKey(u), JSON.stringify(o)); } catch { /* */ } }
 
 /** "7.Bg5" o "7...Bh4" a partir del número de medio movimiento. */
-export const moveLabel = (ply: number, san: string) => `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '...'}${san}`;
+export const moveLabel = (ply: number, san: string) => `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '...'}${fmtSan(san)}`;
 
 export function deviationText(d: StoredGame['deviation']): string {
   if (!d) return tr('partidas.sinRepertorio');

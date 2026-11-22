@@ -34,7 +34,12 @@
     "sonido": "Sonido",
     "conSonido": "Con sonido",
     "sinSonido": "Silenciado",
-    "sonidoNota": "Jugadas, capturas, jaques, aciertos y fallos. Se guarda en este dispositivo."
+    "sonidoNota": "Jugadas, capturas, jaques, aciertos y fallos. Se guarda en este dispositivo.",
+    "notacion": "Notación de las piezas",
+    "notacion_en": "Inglesa",
+    "notacion_es": "Española",
+    "notacion_fig": "Figuras",
+    "notacionNota": "Cómo se escriben las jugadas en toda la app. Los PGN que exportas siguen en inglés, que es el estándar. Se guarda en este dispositivo."
   },
   "repertorio": {
     "misRepertorios": "Mis repertorios",

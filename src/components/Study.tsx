@@ -12,6 +12,7 @@ import { useStudySettings } from '../lib/useStudySettings';
 import { play } from '../lib/sound';
 import { moveNumber } from '../lib/tree';
 import { Icon } from './Icon';
+import { fmtSan } from '../lib/notation';
 
 type Phase = 'loading' | 'auto' | 'answer' | 'fix' | 'end' | 'done';
 
@@ -234,11 +235,11 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     const hit = made && ours.find((c) => c.move!.to === made.move.to);
     if (phase === 'answer' && preview) {
       if (!hit || (guide && hit.id !== guide.id)) { // en una posición nueva hay que jugar la de la flecha
-        setFeedback({ ok: false, text: hit ? t('estudio.tambienTuya', { san: hit.move!.san }) : t('estudio.esaNo') });
+        setFeedback({ ok: false, text: hit ? t('estudio.tambienTuya', { san: fmtSan(hit.move!.san) }) : t('estudio.esaNo') });
         return setTick((t) => t + 1);
       }
       record(true, 'learn', hit);
-      setFeedback({ ok: true, text: t('estudio.correcto', { san: hit.move!.san }) });
+      setFeedback({ ok: true, text: t('estudio.correcto', { san: fmtSan(hit.move!.san) }) });
       return goOn(hit.id);
     }
     if (phase === 'answer') {
@@ -256,16 +257,16 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
           setFeedback(null);
           setPhase('auto');
           setNodeId(hit.id);
-          setDetourNote({ played: made!.move.san, via: detour.move!.san, arrow: { ...arrowOf(detour.move!), brush: 'blue' as const } });
+          setDetourNote({ played: fmtSan(made!.move.san), via: fmtSan(detour.move!.san), arrow: { ...arrowOf(detour.move!), brush: 'blue' as const } });
           timers.current.push(window.setTimeout(() => setNodeId(parentId), 1400));
           timers.current.push(window.setTimeout(() => goOn(detour.id), 2400));
           timers.current.push(window.setTimeout(() => setDetourNote(null), 4200));
           return;
         }
-        setFeedback({ ok: true, text: t('estudio.correcto', { san: hit.move!.san }) });
+        setFeedback({ ok: true, text: t('estudio.correcto', { san: fmtSan(hit.move!.san) }) });
         return goOn(hit.id);
       }
-      setFeedback({ ok: false, text: t('estudio.era', { moves: [...new Set(ours.map((c) => c.move!.san))].join(t('estudio.o')) }) });
+      setFeedback({ ok: false, text: t('estudio.era', { moves: [...new Set(ours.map((c) => fmtSan(c.move!.san)))].join(t('estudio.o')) }) });
       setPhase('fix');
       return setTick((t) => t + 1);
     }
@@ -308,7 +309,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   const rivalMove = node.move && !node.move.ours ? node.move : undefined;
   const rivalLabel = rivalMove && (() => {
     const m = moveNumber(node.ply, tree.blackStarts);
-    return `${m.number}${m.white ? '.' : '...'}${rivalMove.san}`;
+    return `${m.number}${m.white ? '.' : '...'}${fmtSan(rivalMove.san)}`;
   })();
   const done = session.ok + session.fail;
   const left = c?.due ?? 0;

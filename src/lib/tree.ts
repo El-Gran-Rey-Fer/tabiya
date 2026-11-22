@@ -5,6 +5,7 @@
 // y apuntan a la primera, para no repetir la misma continuación.
 
 import type { RepMove, Repertoire } from './repertoire';
+import { fmtSan } from './notation';
 
 export interface TreeNode {
   /** Camino desde la raíz: jugadas UCI separadas por espacios ("" = raíz). */
@@ -96,6 +97,6 @@ export function moveClass(n: TreeNode, current: string, pending?: Set<string>) {
 export function lineText(tree: Tree, id: string): string {
   return pathTo(tree, id).map((n, i) => {
     const { number, white } = moveNumber(n.ply, tree.blackStarts);
-    return (white ? `${number}.` : i === 0 ? `${number}...` : '') + n.move!.san;
+    return (white ? `${number}.` : i === 0 ? `${number}...` : '') + fmtSan(n.move!.san);
   }).join(' ');
 }

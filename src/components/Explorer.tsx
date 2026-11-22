@@ -14,6 +14,7 @@ import { boardMove, withMoves, type RepMove, type Repertoire } from '../lib/repe
 import type { Color } from '../lib/repertoire';
 import { Icon } from './Icon';
 import { buildTree, moveKey, type TreeNode } from '../lib/tree';
+import { fmtSan } from '../lib/notation';
 
 type Added = NonNullable<ReturnType<typeof boardMove>>;
 
@@ -247,7 +248,7 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
           </>}
         >
           <p>
-            {t('explorador.yaJuegas', { moves: base.children.filter((c) => c.move!.ours).map((c) => c.move!.san).join(', '), move: confirm.move.san })}
+            {t('explorador.yaJuegas', { moves: base.children.filter((c) => c.move!.ours).map((c) => fmtSan(c.move!.san)).join(', '), move: fmtSan(confirm.move.san) })}
           </p>
         </Modal>
       )}
@@ -287,7 +288,7 @@ function LichessMoves({ data, book, epd, color, repertoireId }: {
           const other = !inBook ? elsewhere.get(m.san) : undefined;
           return (
             <li key={m.san} className={inBook ? 'in-book' : other ? 'other' : gaps.has(m.san) ? 'gap' : ''} title={other}>
-              <span className="san">{m.san}</span>
+              <span className="san">{fmtSan(m.san)}</span>
               <span className="bar" aria-hidden="true"><span style={{ width: `${(100 * m.n) / data.total}%` }} /></span>
               <span className="n">{numero(m.n)}</span>
               <span className="pct">{Math.round((100 * m.n) / data.total)}%</span>

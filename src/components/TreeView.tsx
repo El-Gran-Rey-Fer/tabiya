@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { moveClass, moveNumber, segment, type Tree, type TreeNode } from '../lib/tree';
+import { fmtSan } from '../lib/notation';
 
 interface Props {
   tree: Tree;
@@ -66,7 +67,7 @@ export function TreeView({ tree, current, onSelect, pending, shareOf }: Props) {
                     onClick={() => onSelect(n.id)}
                   >
                     {label}
-                    {n.move!.san}
+                    {fmtSan(n.move!.san)}
                   </button>
                   {n.transposedTo !== undefined && (
                     <button
