@@ -35,33 +35,62 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
-/** Golpe de madera: un ruido corto filtrado y un tono grave que se apaga deprisa. */
-function knock(a: AudioContext, t: number, { freq, gain, len }: { freq: number; gain: number; len: number }) {
-  const noise = a.createBuffer(1, Math.ceil(a.sampleRate * len), a.sampleRate);
-  const data = noise.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
-  const src = a.createBufferSource();
-  src.buffer = noise;
-  const band = a.createBiquadFilter();
-  band.type = 'bandpass';
-  band.frequency.value = freq * 6;
-  band.Q.value = 1.2;
-  const g = a.createGain();
-  g.gain.setValueAtTime(gain, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + len);
-  src.connect(band).connect(g).connect(a.destination);
-  src.start(t);
+/**
+ * Pieza de mármol que choca contra el tablero, en tres capas:
+ * - el chasquido del contacto: ruido de 3 ms, solo agudos;
+ * - el cuerpo de la piedra: parciales inarmónicos que se apagan deprisa;
+ * - el tablero: un golpe grave y apagado.
+ * Cada golpe varía un poco de tono para que no suene a máquina.
+ */
+const STONE = [1, 2.32, 4.25, 6.63]; // proporciones de los modos de una piedra (inarmónicas)
+function marble(a: AudioContext, t: number, { pitch = 1, gain = 1 }: { pitch?: number; gain?: number } = {}) {
+  const jitter = 1 + (Math.random() - 0.5) * 0.08;
+  const base = 1150 * pitch * jitter;
+  const out = a.createGain();
+  out.gain.value = 0.55 * gain;
+  out.connect(a.destination);
 
-  const osc = a.createOscillator();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(freq, t);
-  osc.frequency.exponentialRampToValueAtTime(freq * 0.6, t + len);
-  const og = a.createGain();
-  og.gain.setValueAtTime(gain * 0.8, t);
-  og.gain.exponentialRampToValueAtTime(0.001, t + len);
-  osc.connect(og).connect(a.destination);
-  osc.start(t);
-  osc.stop(t + len);
+  // Chasquido
+  const len = Math.ceil(a.sampleRate * 0.004);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+  const click = a.createBufferSource();
+  click.buffer = buf;
+  const hp = a.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 3500;
+  const cg = a.createGain();
+  cg.gain.value = 0.9;
+  click.connect(hp).connect(cg).connect(out);
+  click.start(t);
+
+  // Cuerpo de piedra
+  STONE.forEach((ratio, i) => {
+    const osc = a.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = base * ratio;
+    const g = a.createGain();
+    const peak = 0.32 / (i + 1);
+    const decay = 0.07 / (1 + i * 0.6); // los agudos se apagan antes
+    g.gain.setValueAtTime(peak, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    osc.connect(g).connect(out);
+    osc.start(t);
+    osc.stop(t + decay + 0.01);
+  });
+
+  // Tablero
+  const thud = a.createOscillator();
+  thud.type = 'sine';
+  thud.frequency.setValueAtTime(170 * jitter, t);
+  thud.frequency.exponentialRampToValueAtTime(110, t + 0.06);
+  const tg = a.createGain();
+  tg.gain.setValueAtTime(0.45, t);
+  tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+  thud.connect(tg).connect(out);
+  thud.start(t);
+  thud.stop(t + 0.08);
 }
 
 /** Nota suave (para acierto y fallo). */
@@ -84,9 +113,11 @@ export function play(kind: SoundKind) {
   if (!a) return;
   const t = a.currentTime + 0.01;
   switch (kind) {
-    case 'move': knock(a, t, { freq: 220, gain: 0.35, len: 0.07 }); break;
-    case 'capture': knock(a, t, { freq: 160, gain: 0.5, len: 0.1 }); knock(a, t + 0.03, { freq: 260, gain: 0.25, len: 0.06 }); break;
-    case 'check': knock(a, t, { freq: 220, gain: 0.35, len: 0.07 }); tone(a, t + 0.04, 880, 0.12, 'triangle', 0.08); break;
+    case 'move': marble(a, t); break;
+    // Captura: la pieza golpea a la otra (más agudo y flojo) y luego se apoya, más fuerte.
+    case 'capture': marble(a, t, { pitch: 1.35, gain: 0.55 }); marble(a, t + 0.045, { pitch: 0.92, gain: 1.15 }); break;
+    // Jaque: el golpe normal, un poco más firme y grave; sin pitidos.
+    case 'check': marble(a, t, { pitch: 0.85, gain: 1.25 }); break;
     // Acierto: dos notas que suben (mi y la). Fallo: dos que bajan, graves y suaves.
     case 'correct': tone(a, t + 0.08, 659, 0.12, 'sine', 0.12); tone(a, t + 0.18, 880, 0.18, 'sine', 0.12); break;
     case 'wrong': tone(a, t + 0.05, 220, 0.16, 'triangle', 0.14); tone(a, t + 0.17, 175, 0.24, 'triangle', 0.14); break;
