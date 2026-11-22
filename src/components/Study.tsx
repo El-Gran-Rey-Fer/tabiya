@@ -7,7 +7,7 @@ import { boardMove, type RepMove, type Repertoire } from '../lib/repertoire';
 import { grade, previewed, type CardRow } from '../lib/srs';
 import { loadCards, saveReview } from '../lib/store';
 import { buildPlan, canonical, continueLine, counts, firstNew, nextTarget, reviewAhead, stepDelay, STEP_NORMAL_MS, type Plan } from '../lib/study';
-import { buildTree, pathTo } from '../lib/tree';
+import { type TreeNode, buildTree, pathTo } from '../lib/tree';
 import { useStudySettings } from '../lib/useStudySettings';
 import { play } from '../lib/sound';
 import { moveNumber } from '../lib/tree';
@@ -116,12 +116,34 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
       ?? ours[0];
   }, [here.id, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Se pide la jugada si toca, si es nueva, si es el objetivo adelantado o si aún no te la sabes bien.
+  const asksAt = useCallback((n: TreeNode, p: Plan) => {
+    const status = p.statusOf.get(n.id);
+    return status === 'due' || status === 'new' || targetRef.current === n.id || p.weak.has(n.id);
+  }, []);
+
+  // Cuántas jugadas automáticas quedan después de `next` hasta la siguiente parada
+  // (una pregunta o el final de la línea). La velocidad depende de esto, no de lo
+  // que falte hasta el objetivo: por el camino puede haber paradas antes.
+  const movesBeforeStop = useCallback((next: TreeNode, p: Plan) => {
+    const path = [...pathRef.current];
+    let cur = next;
+    for (let count = 0; count < 60; count++) {
+      const c = canonical(tree, cur);
+      if (asksAt(c, p)) return count;
+      const nid = path.shift();
+      const nn = nid !== undefined ? tree.byId.get(nid) : continueLine(tree, p, c);
+      if (!nn) return count;
+      cur = nn;
+    }
+    return 60;
+  }, [tree, asksAt]);
+
   // Llega a una posición y decide: pedir jugada, seguir solo o acabar la línea.
   const arrive = useCallback(function arriveAt(id: string, p: Plan) {
     const n = canonical(tree, tree.byId.get(id)!);
     const status = p.statusOf.get(n.id);
-    // Se pide la jugada si toca, si es nueva, si es el objetivo adelantado o si aún no te la sabes bien.
-    if (status === 'due' || status === 'new' || targetRef.current === n.id || p.weak.has(n.id)) {
+    if (asksAt(n, p)) {
       setAtTarget(targetRef.current === n.id);
       if (targetRef.current === n.id) targetRef.current = null;
       setPreview(status === 'new');
@@ -143,10 +165,10 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
       return;
     }
     setPhase('auto');
-    const delay = stepDelay(pathRef.current.length);
+    const delay = stepDelay(movesBeforeStop(next, p));
     setAnimMs(Math.min(200, Math.round(delay * 0.7)));
     timers.current.push(window.setTimeout(() => { setNodeId(next.id); arriveAt(next.id, p); }, delay));
-  }, [tree, setNodeId, only]);
+  }, [tree, setNodeId, only, asksAt, movesBeforeStop]);
 
   const startNext = useCallback(() => {
     clearTimers();
