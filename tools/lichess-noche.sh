@@ -16,8 +16,9 @@ hechas=0; errores=0; esperas=0
 while IFS=$'\t' read -r epd r s; do
   [ "$(date +%s)" -ge "$fin" ] && { echo "Tiempo agotado"; break; }
   for intento in 1 2 3; do
-    res=$(psql "$URL" -At -v epd="$epd" -v r="$r" -v s="$s" \
-      -c "select public.explorer_fetch(:'epd', :'r'::int[], :'s'::text[])::text" 2>&1) || res="error: $res"
+    # Por la entrada estándar: con -c, psql no sustituye las variables (:'epd').
+    res=$(psql "$URL" -At -v epd="$epd" -v r="$r" -v s="$s" 2>&1 \
+      <<< "select public.explorer_fetch(:'epd', :'r'::int[], :'s'::text[])::text;") || res="error: $res"
     case "$res" in
       *'"error": "rate"'*) esperas=$((esperas + 1)); sleep 60 ;;
       *'"error": "sin_token"'*) echo "::error::Falta el token de Lichess en el Vault"; exit 1 ;;
