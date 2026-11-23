@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { Icon, type IconName } from './Icon';
 import { moveClass, moveNumber, segment, type Tree, type TreeNode } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
 
@@ -12,16 +13,35 @@ interface Props {
   pending?: Set<string>;
   /** Con datos de Lichess: cuánto se juega cada jugada del rival (0-1) */
   shareOf?: (n: TreeNode) => number | undefined;
+  /** Menú de cada jugada (clic derecho o mantener pulsado) */
+  menuOf?: (n: TreeNode) => MoveMenuItem[];
 }
+
+export interface MoveMenuItem { label: string; icon: IconName; onClick: () => void; danger?: boolean }
+
+/** Mantener pulsado en el móvil (iOS no avisa con el menú contextual). */
+const LONG_PRESS_MS = 500;
 
 /**
  * Árbol del repertorio como en ChessTempo: cada línea sigue hasta la siguiente
  * bifurcación; las variantes cuelgan debajo, sangradas y plegables.
  */
-export function TreeView({ tree, current, onSelect, pending, shareOf }: Props) {
+export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf }: Props) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<{ node: TreeNode; x: number; y: number } | null>(null);
+  const press = useRef<{ timer: number; fired: boolean } | null>(null);
+  const openMenu = (node: TreeNode, x: number, y: number) => { if (menuOf) setMenu({ node, x, y }); };
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
+  }, [menu]);
 
   const toggle = (id: string) =>
     setCollapsed((s) => {
@@ -64,7 +84,15 @@ export function TreeView({ tree, current, onSelect, pending, shareOf }: Props) {
                   {share !== undefined && <span className="tree-share" title={t('arbol.porcentajeLichess')}>{Math.round(share * 100)}%</span>}
                   <button
                     className={moveClass(n, current, pending)}
-                    onClick={() => onSelect(n.id)}
+                    onClick={() => { if (press.current?.fired) { press.current = null; return; } onSelect(n.id); }}
+                    onContextMenu={menuOf ? (e) => { e.preventDefault(); openMenu(n, e.clientX, e.clientY); } : undefined}
+                    onPointerDown={menuOf ? (e) => {
+                      if (e.pointerType !== 'touch') return;
+                      const { clientX, clientY } = e;
+                      press.current = { fired: false, timer: window.setTimeout(() => { press.current!.fired = true; openMenu(n, clientX, clientY); }, LONG_PRESS_MS) };
+                    } : undefined}
+                    onPointerUp={() => { if (press.current && !press.current.fired) { clearTimeout(press.current.timer); press.current = null; } }}
+                    onPointerMove={(e) => { if (press.current && !press.current.fired && (Math.abs(e.movementX) + Math.abs(e.movementY) > 6)) { clearTimeout(press.current.timer); press.current = null; } }}
                   >
                     {label}
                     {fmtSan(n.move!.san)}
@@ -89,9 +117,31 @@ export function TreeView({ tree, current, onSelect, pending, shareOf }: Props) {
     );
   };
 
+  const items = menu && menuOf ? menuOf(menu.node) : [];
   return (
     <div className="tree" ref={box}>
       {tree.root.children.map(renderBlock)}
+      {menu && items.length > 0 && (
+        <>
+          <div className="move-menu-backdrop" onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }} />
+          <div className="move-menu" role="menu" style={menuPosition(menu.x, menu.y, items.length)}>
+            <p className="move-menu-title">{(() => { const { number, white } = moveNumber(menu.node.ply, tree.blackStarts); return `${number}${white ? '.' : '...'}${fmtSan(menu.node.move!.san)}`; })()}</p>
+            {items.map((it) => (
+              <button key={it.label} role="menuitem" className={it.danger ? 'danger' : ''} onClick={() => { setMenu(null); it.onClick(); }}>
+                <Icon name={it.icon} />{it.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
+}
+
+/** Que el menú quepa en la pantalla: junto al dedo o al ratón, sin salirse. */
+function menuPosition(x: number, y: number, n: number): React.CSSProperties {
+  const w = 240, h = 44 + n * 44;
+  const left = Math.max(8, Math.min(x, window.innerWidth - w - 8));
+  const top = y + h + 8 > window.innerHeight ? Math.max(8, y - h) : y;
+  return { left, top, width: w };
 }

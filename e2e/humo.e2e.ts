@@ -38,6 +38,28 @@ test('abre un repertorio con su árbol y su tablero', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('cada jugada del árbol tiene su menú (promover, borrar, copiar)', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await openFirstRepertoire(page);
+  // Sin tocar nada: se abre y se cierra.
+  const move = page.locator('.tree .tree-move').nth(1);
+  if (test.info().project.name === 'movil') {
+    // Mantener pulsado con el dedo.
+    const box = (await move.boundingBox())!;
+    await move.dispatchEvent('pointerdown', { pointerType: 'touch', clientX: box.x + 5, clientY: box.y + 5, isPrimary: true });
+    await page.waitForTimeout(800);
+  } else {
+    await move.click({ button: 'right' });
+  }
+  await expect(page.locator('.move-menu')).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Copiar línea' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Borrar desde esta jugada' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.move-menu')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('el estudio arranca y pide una jugada', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
