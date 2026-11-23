@@ -50,4 +50,5 @@ jobs:
       - name: Descargar lo que falta
         env:
           LIMITE: ${{ github.event_name == 'push' && '40' || '6000' }}
+          PRUEBA: ${{ github.event_name == 'push' && '1' || '0' }}
         run: ./tools/lichess-noche.sh

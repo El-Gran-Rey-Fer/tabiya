@@ -12,6 +12,9 @@ with niveles as (
          (select array_agg(x order by x) from jsonb_array_elements_text(n->'speeds') x)
     from (select (data->>'tabiya-nivel-lichess')::jsonb as n from public.user_settings
            where data ? 'tabiya-nivel-lichess') u
+  union
+  -- Para probar el script: un nivel que nadie usa (solo con PRUEBA=1).
+  select '{2500}'::int[], '{classical}'::text[] where :'prueba' = '1'
 ), posiciones as (
   select epd, count(distinct repertoire_id) as reps from (
     select from_epd as epd, repertoire_id from public.repertoire_moves where not ours

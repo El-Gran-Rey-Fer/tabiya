@@ -9,7 +9,7 @@ LIMITE=${LIMITE:-6000}
 MAX_MINUTOS=${MAX_MINUTOS:-150}
 fin=$(( $(date +%s) + MAX_MINUTOS * 60 ))
 
-psql "$URL" -v ON_ERROR_STOP=1 -v limite="$LIMITE" -At -F $'\t' -f "$(dirname "$0")/lichess-pendientes.sql" > pendientes.tsv
+psql "$URL" -v ON_ERROR_STOP=1 -v limite="$LIMITE" -v prueba="${PRUEBA:-0}" -At -F $'\t' -f "$(dirname "$0")/lichess-pendientes.sql" > pendientes.tsv
 total=$(wc -l < pendientes.tsv)
 echo "Pendientes: $total"
 hechas=0; errores=0; esperas=0
