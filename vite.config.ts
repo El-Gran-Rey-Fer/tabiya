@@ -26,6 +26,14 @@ export default defineConfig({
   define: { __TEST_LOGIN__: JSON.stringify(testLogin), __APP_VERSION__: JSON.stringify(version) },
   plugins: [
     react(),
+    // version.json con el commit publicado: las pruebas automáticas esperan a que
+    // la vista previa sirva este commit antes de empezar.
+    {
+      name: 'version-json',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ sha: env.VERCEL_GIT_COMMIT_SHA ?? null, version }) })
+      },
+    },
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false, // se registra en main.tsx
