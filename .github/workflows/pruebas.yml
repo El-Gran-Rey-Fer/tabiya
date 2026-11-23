@@ -1,0 +1,59 @@
+# Pruebas automáticas, para que lo que ya funcionaba no se rompa sin querer.
+# - En cada PR y en main: tipos, tests y lint.
+# - En cada vista previa de Vercel ya publicada: pruebas de humo en un
+#   navegador de verdad (ordenador y móvil) contra la base de datos de pruebas
+#   (e2e/humo.e2e.ts). Si alguna falla, la PR lo enseña.
+name: Pruebas
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    if: github.event_name != 'deployment_status'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npm test
+      - run: npm run lint
+
+  navegador:
+    # Solo vistas previas (base de datos de pruebas), nunca producción.
+    if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment != 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Pruebas de humo
+        env:
+          E2E_BASE_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+          VERCEL_BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          echo "Probando $E2E_BASE_URL"
+          npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trazas
+          path: test-results/
+          retention-days: 7

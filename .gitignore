@@ -30,3 +30,7 @@ dist-ssr
 
 # Supabase local
 supabase/.temp
+
+# Pruebas en el navegador
+test-results/
+playwright-report/
