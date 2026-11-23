@@ -11,10 +11,10 @@ import { listRepertoires, type RepertoireSummary } from '../lib/store';
 import { supabase } from '../lib/supabase';
 import { needsOnline, useOnline } from '../lib/useOnline';
 import { fmtSan } from '../lib/notation';
+import { onSettingsPulled, readSetting, saveSetting } from '../lib/settingsSync';
 
 const kindText = (k: 'mine' | 'gap' | 'end' | 'inside') => tr(`partidas.tipo.${k}`);
 const outcomeLabel = (o: 'win' | 'draw' | 'loss') => tr(`partidas.resultado.${o}`);
-const TO_REVIEW_KEY = 'tabiya-desviaciones-al-repaso';
 const optsKey = (u: string) => `tabiya-lichess-${u.toLowerCase()}`;
 function readOpts(u: string): LichessOptions | null {
   try {
@@ -55,7 +55,8 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
   const [dlFor, setDlFor] = useState<Account | null>(null);
   const [filters, setFilters] = useState<Filters>(ALL);
   const [shown, setShown] = useState(100);
-  const [toReview, setToReview] = useState(() => { try { return localStorage.getItem(TO_REVIEW_KEY) !== '0'; } catch { return true; } });
+  const [toReview, setToReview] = useState(() => readSetting('tabiya-desviaciones-al-repaso') !== '0');
+  useEffect(() => onSettingsPulled(() => setToReview(readSetting('tabiya-desviaciones-al-repaso') !== '0')), []);
 
   const [loaded, setLoaded] = useState(0); // partidas descargadas mientras carga la lista
   const refresh = useCallback(async () => {
@@ -172,7 +173,7 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
           <input type="file" accept=".pgn,text/plain" hidden disabled={!online || !!busy}
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
         </label>
-        <label className="muted"><input type="checkbox" checked={toReview} onChange={(e) => { setToReview(e.target.checked); try { localStorage.setItem(TO_REVIEW_KEY, e.target.checked ? '1' : '0'); } catch { /* */ } }} /> {t('partidas.alRepaso')}</label>
+        <label className="muted"><input type="checkbox" checked={toReview} onChange={(e) => { setToReview(e.target.checked); saveSetting('tabiya-desviaciones-al-repaso', e.target.checked ? '1' : '0'); }} /> {t('partidas.alRepaso')}</label>
         <button disabled={!online || !!busy || !games?.length} title={offline ?? t('partidas.recalcularTitulo')}
           onClick={() => run(t('partidas.recalculando'), async () => recomputeDeviations(await loadAllRepertoires(reps), (done, total) => setBusy(t('partidas.recalculandoN', { done, total }))))}>
           {t('partidas.recalcular')}
