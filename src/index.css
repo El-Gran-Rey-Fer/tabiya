@@ -542,5 +542,6 @@ p.small, span.small { font-size: 0.85rem; }
 .tree-mark.star { color: #c99a2e; }
 .tree-mark.off { color: var(--muted); }
 .tree-move.no-study { opacity: 0.45; }
-/* Lo importante (lo que cuelga de una ⭐): subrayado dorado, se ve de un vistazo sin tapar la jugada */
-.tree-move.important { text-decoration: underline; text-decoration-color: rgba(201, 154, 46, 0.85); text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
+/* Lo importante (lo que cuelga de una ⭐): resaltado dorado suave, de seguido entre jugadas */
+.tree-run { background: rgba(201, 154, 46, 0.22); border-radius: 6px; padding: 2px 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.tree-run .tree-move:last-child { margin-right: 0; }
