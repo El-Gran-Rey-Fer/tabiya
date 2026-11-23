@@ -13,6 +13,10 @@ import { ProgressChart } from './ProgressChart';
 import { loadCards } from '../lib/store';
 import { buildTree, lineText } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
+import { bookMovesAt } from '../lib/store';
+import { uncoveredLines, type Uncovered } from '../lib/explorer';
+import { useLichessData } from '../lib/useLichessData';
+import { reachOf } from '../lib/study';
 
 const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)} %` : tr('comun.sinDato'));
 const res = (t: Tally) => `+${t.win} =${t.draw} −${t.loss}`;
@@ -126,6 +130,8 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
           what={(x) => t('stats.luegoSeJugo', { played: topPlayed(x).map(([san, c]) => `${moveLabel(x.ply, san)}${c > 1 ? ` (${c})` : ''}`).join(', ') })} />
       )}
 
+      <UncoveredTable rep={rep} repertoireId={repertoireId} tree={tree} onOpenAt={onOpenAt} />
+
       {s.openings.length > 0 && (
         <>
           <h3>{t('stats.porApertura')}</h3>
@@ -180,6 +186,64 @@ function SpotTable({ title, hint, spots, what, onOpenAt }: {
         </tbody>
       </table>
       {spots.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? t('stats.verMenos') : t('stats.verTodas', { count: spots.length })}</button>}
+    </>
+  );
+}
+
+/**
+ * Lo que más te puede salir y tu libro no tiene, según Lichess: jugadas del
+ * rival pesadas por lo a menudo que llegas a la posición. Si la tienes en otro
+ * repertorio del mismo color, se dice (no es un hueco de verdad).
+ */
+function UncoveredTable({ rep, repertoireId, tree, onOpenAt }: { rep: Repertoire; repertoireId: string; tree: ReturnType<typeof buildTree>; onOpenAt: (epd: string) => void }) {
+  const { t } = useTranslation();
+  const { data, state } = useLichessData(rep, tree);
+  const rival = rep.color === 'white' ? 'b' : 'w';
+  const list = useMemo(() => {
+    if (!data.size) return [];
+    const reach = reachOf(tree, (epd) => data.get(epd));
+    const nodes = [...tree.byId.values()]
+      .filter((n) => n.transposedTo === undefined && n.epd.split(' ')[1] === rival)
+      .map((n) => ({ id: n.id, epd: n.epd, book: n.children.map((c) => c.move!.san) }));
+    return uncoveredLines(nodes, (epd) => data.get(epd), (id) => reach.get(id));
+  }, [data, tree, rival]);
+  // ¿Lo tienes en otro repertorio? Solo se pregunta por las de la lista.
+  const [elsewhere, setElsewhere] = useState<Map<string, string>>(new Map());
+  const keyOf = (u: Uncovered) => `${u.epd}|${u.move.san}`;
+  useEffect(() => {
+    let live = true;
+    Promise.all(list.map(async (u) => {
+      const other = (await bookMovesAt(u.epd, rep.color)).find((m) => m.san === u.move.san && m.repertoireId !== repertoireId);
+      return other ? ([keyOf(u), other.name] as const) : null;
+    })).then((r) => { if (live) setElsewhere(new Map(r.filter((x) => x !== null))); });
+    return () => { live = false; };
+  }, [list, rep.color, repertoireId]);
+  const loading = state && !state.stop;
+  if (!list.length && !loading) return null;
+  return (
+    <>
+      <h3>{t('stats.noCubres')}</h3>
+      <p className="muted">{t('stats.noCubresHint')}</p>
+      {loading && <p className="muted small">{t('lichess.cargando', { done: state.done, total: state.total })}</p>}
+      {list.length > 0 && (
+        <table className="stats-table">
+          <thead><tr><th>{t('stats.posicion')}</th><th>{t('stats.frecuencia')}</th><th></th></tr></thead>
+          <tbody>
+            {list.map((u) => {
+              const node = tree.byId.get(u.nodeId)!;
+              const other = elsewhere.get(keyOf(u));
+              return (
+                <tr key={keyOf(u)} className={other ? 'muted' : ''}>
+                  <td>{node.id === '' ? '' : `${lineText(tree, node.id)} `}<strong>{moveLabel(node.ply + 1, u.move.san)}</strong>
+                    {other && <span className="muted"> · {t('lichess.enOtro', { name: other })}</span>}</td>
+                  <td>{numero(u.freq * 100, { maximumFractionDigits: u.freq < 0.1 ? 1 : 0 })} %</td>
+                  <td><button className="link" onClick={() => onOpenAt(u.epd)}>{t('stats.verArbol')}</button></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </>
   );
 }
