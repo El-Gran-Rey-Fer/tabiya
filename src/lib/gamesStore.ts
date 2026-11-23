@@ -251,6 +251,49 @@ export interface StoredGame {
   deviation: (GameDeviation & { repertoire_id: string }) | null;
 }
 
+/** Filtros de la lista de partidas (vacío = todos). rep: id, o '-' = sin repertorio. since: fecha ISO. */
+export interface GameFilters { account?: string; speed?: string; year?: string; rep?: string; result?: string; kind?: string; since?: string }
+export interface GamesSum { win: number; draw: number; loss: number; mine: number; gap: number; end: number; inside: number }
+export interface GamesPage { total: number; sum: GamesSum; rows: StoredGame[] }
+
+type PageRow = Omit<StoredGame, 'deviation'> & {
+  repertoire_id: string | null; kind: GameDeviation['kind'] | null; ply: number | null; epd: string | null;
+  expected: string[] | null; played: string | null; book_plies: number | null;
+};
+const toGame = (r: PageRow): StoredGame => ({
+  id: r.id, played_at: r.played_at, played_ts: r.played_ts, speed: r.speed, user_color: r.user_color, account: r.account,
+  opponent: r.opponent, opponent_elo: r.opponent_elo, result: r.result, source: r.source, source_id: r.source_id,
+  deviation: r.repertoire_id && r.kind ? {
+    repertoire_id: r.repertoire_id, kind: r.kind, ply: r.ply ?? 0, epd: r.epd ?? '',
+    expected: r.expected ?? [], played: r.played ?? null, bookPlies: r.book_plies ?? 0,
+  } : null,
+});
+
+/**
+ * Una página de tus partidas, filtrada y con el resumen, calculada en el
+ * servidor (sin descargar todas). Sin conexión, la última copia de esa misma página.
+ */
+export async function gamesPage(filters: GameFilters, offset = 0, limit = 100): Promise<GamesPage> {
+  const clean = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
+  return cached(`games:${JSON.stringify(clean)}:${offset}:${limit}`, async () => {
+    if (navigator.onLine === false) throw new Error('Failed to fetch');
+    const { data, error } = await db().rpc('games_page', { p_filters: clean, p_offset: offset, p_limit: limit });
+    if (error) throw error;
+    const d = data as { total: number; sum: GamesSum; rows: PageRow[] };
+    return { total: d.total, sum: d.sum, rows: d.rows.map(toGame) };
+  }, (v) => v, (v) => v);
+}
+
+/** Cuentas, ritmos y años con partidas, para los filtros. */
+export async function gamesFacets(): Promise<{ accounts: string[]; speeds: Speed[]; years: string[] }> {
+  return cached('games:facets', async () => {
+    if (navigator.onLine === false) throw new Error('Failed to fetch');
+    const { data, error } = await db().rpc('games_facets');
+    if (error) throw error;
+    return data as { accounts: string[]; speeds: Speed[]; years: string[] };
+  }, (v) => v, (v) => v);
+}
+
 /** Tus partidas (no las de alumnos que te dejen verlas), más recientes primero. Sin conexión, la copia del dispositivo. */
 /** Tus partidas, sin el PGN. `onProgress`: cuántas van descargadas (vienen de mil en mil). */
 export async function listGames(onProgress?: (n: number) => void): Promise<StoredGame[]> {
