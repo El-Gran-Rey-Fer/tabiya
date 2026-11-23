@@ -358,6 +358,25 @@ export async function failedWith(epd: string, to: string): Promise<{ san: string
  * Jugadas de esta posición en todos tus repertorios de un color (tu libro
  * global): para saber si una jugada del rival la tienes cubierta en otro.
  */
+/**
+ * Jugadas que tienes en tus otros repertorios del mismo color en estas
+ * posiciones (clave "epd|san"). Para no contar como hueco lo que ya cubres en otro.
+ */
+export async function otherBookMoves(epds: string[], color: Color, exceptRepertoire: string): Promise<Set<string>> {
+  const out = new Set<string>();
+  try {
+    for (let i = 0; i < epds.length; i += 60) {
+      const { data, error } = await db().from('repertoire_moves')
+        .select('from_epd, san, repertoire_id, repertoires!inner(color)')
+        .eq('repertoires.color', color).neq('repertoire_id', exceptRepertoire)
+        .in('from_epd', epds.slice(i, i + 60)).limit(5000);
+      if (error) throw error;
+      for (const r of (data ?? []) as { from_epd: string; san: string }[]) out.add(`${r.from_epd}|${r.san}`);
+    }
+  } catch { /* sin conexión: se enseña todo */ }
+  return out;
+}
+
 export async function bookMovesAt(epd: string, color: Color): Promise<{ san: string; repertoireId: string; name: string }[]> {
   try {
     const { data, error } = await db().from('repertoire_moves')
