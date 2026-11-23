@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isLearned, isNew, type CardRow } from '../lib/srs';
+import { dueOf, isLearned, isNew, type CardRow } from '../lib/srs';
 import { relative } from '../lib/format';
 import { failedWith } from '../lib/store';
 import { numero } from '../i18n';
@@ -22,7 +22,7 @@ export function PositionStats({ card, san, epd, to }: { card: CardRow | undefine
   const total = card.successes + card.failures;
   const pct = total ? Math.round((card.successes / total) * 100) : 0;
   const last = card.fsrs?.last_review ? new Date(card.fsrs.last_review) : undefined;
-  const next = new Date(card.fsrs ? card.fsrs.due : card.due!);
+  const next = dueOf(card);
   return (<>
     <dl className="pos-stats">
       <div className="pos-stats-title"><dt>{t('posicion.tuJugada')}</dt><dd><strong>{fmtSan(san)}</strong></dd></div>
