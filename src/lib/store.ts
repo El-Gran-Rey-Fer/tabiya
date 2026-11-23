@@ -4,7 +4,7 @@ import { t } from '../i18n';
 // cada consulta devuelve solo lo que el usuario actual puede ver.
 
 import { supabase } from './supabase';
-import type { Color, RepMove, Repertoire } from './repertoire';
+import { promotedPriority, pruneFrom, type Color, type RepMove, type Repertoire } from './repertoire';
 import { cardKey, type CardRow } from './srs';
 import { dequeue, enqueue, getLocal, isNetworkError, localUser, putLocal, queued, withQueued } from './local';
 
@@ -60,6 +60,8 @@ interface MoveRow {
   san: string;
   to_epd: string;
   ours: boolean;
+  /** Orden entre jugadas de una misma posición (la de más, primero) */
+  priority?: number;
 }
 
 /** Un EPD no lleva contadores de jugadas; para pintar el tablero bastan unos cualquiera. */
@@ -68,8 +70,11 @@ export const epdToFen = (epd: string) => `${epd} 0 1`;
 export function toRows(repertoireId: string, rep: Repertoire): MoveRow[] {
   const rows: MoveRow[] = [];
   for (const list of rep.moves.values())
-    for (const m of list)
-      rows.push({ repertoire_id: repertoireId, from_epd: m.from, uci: m.uci, san: m.san, to_epd: m.to, ours: m.ours });
+    // El orden del PGN se guarda: la primera de cada posición, la de más prioridad.
+    list.forEach((m, i) => rows.push({
+      repertoire_id: repertoireId, from_epd: m.from, uci: m.uci, san: m.san, to_epd: m.to, ours: m.ours,
+      priority: m.priority ?? list.length - i,
+    }));
   return rows;
 }
 
@@ -82,9 +87,11 @@ export function fromRows(color: Color, root: string, rows: Omit<MoveRow, 'repert
     const list = moves.get(r.from_epd) ?? [];
     // El enroque puede venir guardado como e1g1 o e1h1: es la misma jugada si llega a la misma posición.
     if (list.some((m) => m.to === r.to_epd)) continue;
-    list.push({ from: r.from_epd, to: r.to_epd, san: r.san, uci: r.uci, ours: r.ours });
+    list.push({ from: r.from_epd, to: r.to_epd, san: r.san, uci: r.uci, ours: r.ours, priority: r.priority ?? 0 });
     moves.set(r.from_epd, list);
   }
+  // La principal primero; a igualdad, como venían (estable).
+  for (const list of moves.values()) list.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
   return { color, root, positions, moves };
 }
 
@@ -151,7 +158,7 @@ async function fetchRepRows(id: string): Promise<StoredRep> {
   for (let from = 0; ; from += 1000) {
     const { data, error: e } = await db()
       .from('repertoire_moves')
-      .select('from_epd, uci, san, to_epd, ours')
+      .select('from_epd, uci, san, to_epd, ours, priority')
       .eq('repertoire_id', id)
       // Sin un orden fijo, Postgres puede repetir o saltarse filas entre páginas.
       .order('from_epd').order('uci')
@@ -182,10 +189,23 @@ export async function deleteRepertoire(id: string) {
   if (error) throw error;
 }
 
-/** Añade jugadas a un repertorio existente; las que ya estuvieran se ignoran. */
-export async function addMoves(repertoireId: string, moves: RepMove[]) {
+/**
+ * Añade jugadas a un repertorio existente; las que ya estuvieran se ignoran.
+ * Con `rep` (cómo está ahora), las nuevas van detrás de las que ya había en
+ * cada posición, en el orden en que llegan. Si traen su orden (al deshacer un
+ * borrado), se respeta.
+ */
+export async function addMoves(repertoireId: string, moves: RepMove[], rep?: Repertoire) {
+  const next = new Map<string, number>();
+  const priorityOf = (m: RepMove) => {
+    if (m.priority !== undefined) return m.priority;
+    if (!rep) return 0;
+    const have = next.get(m.from) ?? Math.min(1, ...(rep.moves.get(m.from) ?? []).map((x) => x.priority ?? 0));
+    next.set(m.from, have - 1);
+    return have - 1;
+  };
   const rows: MoveRow[] = moves.map((m) => ({
-    repertoire_id: repertoireId, from_epd: m.from, uci: m.uci, san: m.san, to_epd: m.to, ours: m.ours,
+    repertoire_id: repertoireId, from_epd: m.from, uci: m.uci, san: m.san, to_epd: m.to, ours: m.ours, priority: priorityOf(m),
   }));
   for (let i = 0; i < rows.length; i += CHUNK) {
     const { error } = await db()
@@ -195,6 +215,34 @@ export async function addMoves(repertoireId: string, moves: RepMove[]) {
   }
   // Marca el repertorio como modificado para la lista.
   await db().from('repertoires').update({ updated_at: new Date().toISOString() }).eq('id', repertoireId);
+}
+
+/**
+ * Borra una jugada y lo que solo cuelga de ella (pruneFrom). Devuelve lo
+ * borrado, con su orden, para poder deshacerlo con addMoves.
+ */
+export async function deleteFrom(repertoireId: string, rep: Repertoire, move: RepMove): Promise<RepMove[]> {
+  const gone = pruneFrom(rep, move);
+  // La jugada en sí (por posición de llegada: el enroque puede estar guardado como e1g1 y e1h1).
+  const { error } = await db().from('repertoire_moves').delete()
+    .eq('repertoire_id', repertoireId).eq('from_epd', move.from).eq('to_epd', move.to);
+  if (error) throw error;
+  // Y todo lo que sale de posiciones a las que ya no se llega.
+  const froms = [...new Set(gone.filter((m) => m.from !== move.from || m.to !== move.to).map((m) => m.from))];
+  for (let i = 0; i < froms.length; i += 100) {
+    const { error: e } = await db().from('repertoire_moves').delete()
+      .eq('repertoire_id', repertoireId).in('from_epd', froms.slice(i, i + 100));
+    if (e) throw e;
+  }
+  await db().from('repertoires').update({ updated_at: new Date().toISOString() }).eq('id', repertoireId);
+  return gone;
+}
+
+/** Esta jugada pasa a ser la principal de su posición. */
+export async function promoteMove(repertoireId: string, rep: Repertoire, move: RepMove) {
+  const { error } = await db().from('repertoire_moves').update({ priority: promotedPriority(rep, move) })
+    .eq('repertoire_id', repertoireId).eq('from_epd', move.from).eq('to_epd', move.to);
+  if (error) throw error;
 }
 
 /**

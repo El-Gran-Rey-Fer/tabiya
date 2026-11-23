@@ -21,6 +21,8 @@ const PATHS = {
   check: 'M5 12.5l4.5 4.5L19 7',
   message: 'M4 5h16v11H10l-6 4z',
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
+  promote: 'M12 20V9M7 14l5-5 5 5M5 4h14',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
 } as const;
 
 export type IconName = keyof typeof PATHS;

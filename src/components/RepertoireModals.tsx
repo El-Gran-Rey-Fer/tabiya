@@ -54,7 +54,7 @@ export function AddPgnModal({ id, name, rep, onClose, onAdded }: {
     setBusy(true);
     setError(null);
     try {
-      await addMoves(id, fresh);
+      await addMoves(id, fresh, rep);
       onAdded();
     } catch (e) {
       setError(errMsg(e));

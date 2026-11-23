@@ -19,6 +19,8 @@ export interface RepMove {
   uci: string;
   /** true si la jugada la hace el dueño del repertorio */
   ours: boolean;
+  /** Orden entre las jugadas de una misma posición: la de más va primero (la principal). */
+  priority?: number;
 }
 
 export interface Repertoire {
@@ -252,4 +254,33 @@ export function chaptersColor(chapters: PgnChapter[]): Color | undefined {
 export function lichessStudyId(url: string): { study: string; chapter?: string } | undefined {
   const m = url.trim().match(/lichess\.org\/study\/([A-Za-z0-9]{8})(?:\/([A-Za-z0-9]{8}))?/);
   return m ? { study: m[1], chapter: m[2] } : undefined;
+}
+
+/**
+ * Lo que se va al borrar una jugada: ella y todo lo que solo se alcanza a
+ * través de ella. Lo que también se alcanza por otro camino (transposición)
+ * se queda.
+ */
+export function pruneFrom(rep: Repertoire, move: RepMove): RepMove[] {
+  const without = (m: RepMove) => m.from === move.from && m.to === move.to;
+  // Posiciones a las que se sigue llegando desde el principio sin esa jugada.
+  const reach = new Set<string>([rep.root]);
+  const stack = [rep.root];
+  while (stack.length) {
+    const at = stack.pop()!;
+    for (const m of rep.moves.get(at) ?? []) {
+      if (without(m) || reach.has(m.to)) continue;
+      reach.add(m.to);
+      stack.push(m.to);
+    }
+  }
+  const out: RepMove[] = [];
+  for (const [from, list] of rep.moves) for (const m of list) if (without(m) || !reach.has(from)) out.push(m);
+  return out;
+}
+
+/** Orden de prioridad para que esta jugada pase a ser la principal de su posición. */
+export function promotedPriority(rep: Repertoire, move: RepMove): number {
+  const siblings = rep.moves.get(move.from) ?? [];
+  return Math.max(0, ...siblings.filter((m) => m.to !== move.to).map((m) => m.priority ?? 0)) + 1;
 }

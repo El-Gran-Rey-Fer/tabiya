@@ -10,10 +10,10 @@ import { cardKey, type CardRow } from '../lib/srs';
 import { bookMovesAt, loadCards } from '../lib/store';
 import { fetchMissing, gapsAt, levelLabel, loadCached, rivalPositions, shareOf, useLichessLevel, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan } from '../lib/study';
-import { boardMove, withMoves, type RepMove, type Repertoire } from '../lib/repertoire';
+import { boardMove, pruneFrom, withMoves, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
 import { Icon } from './Icon';
-import { buildTree, moveKey, type TreeNode } from '../lib/tree';
+import { buildTree, lineText, moveKey, type TreeNode } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
 import { onSettingsPulled, readSetting, saveSetting } from '../lib/settingsSync';
 
@@ -26,8 +26,14 @@ const parentId = (id: string) => id.split(' ').slice(0, -1).join(' ');
  * Con onSave se puede activar el modo introducir: las jugadas que no están en el
  * libro se añaden como provisionales hasta que se guardan o se descartan.
  */
-export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = true, startAt }: {
+export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, repertoireId, onTrainBranch, canEdit = true, startAt }: {
   rep: Repertoire; onSave?: (moves: RepMove[]) => Promise<void>;
+  /** Borrar una jugada y lo que cuelga de ella; devuelve lo borrado (para deshacer) */
+  onDelete?: (move: RepMove) => Promise<RepMove[]>;
+  /** Volver a poner lo borrado */
+  onRestore?: (moves: RepMove[]) => Promise<void>;
+  /** Hacer principal una jugada */
+  onPromote?: (move: RepMove) => Promise<void>;
   /** Con repertorio guardado: se cargan tus datos de repaso de cada posición */
   repertoireId?: string;
   /** Entrenar solo la rama de la posición actual */
@@ -103,6 +109,46 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
   function select(id: string) {
     setNotice(null);
     setCurrent(id);
+  }
+
+  // Menú de cada jugada del árbol: promover, borrar (con deshacer) y copiar la línea.
+  const [toDelete, setToDelete] = useState<{ node: TreeNode; ours: number; rival: number } | null>(null);
+  const [undo, setUndo] = useState<{ moves: RepMove[]; ours: number; rival: number } | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = window.setTimeout(() => setUndo(null), 15_000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+  const editable = (n: TreeNode) => canEdit && !introducing && !pendingKeys.has(moveKey(n.move!));
+  const menuOf = (n: TreeNode) => {
+    const items: { label: string; icon: 'promote' | 'trash' | 'copy'; onClick: () => void; danger?: boolean }[] = [];
+    const siblings = canonicalOf(tree.byId.get(parentId(n.id)) ?? tree.root).children;
+    if (onPromote && editable(n) && siblings[0]?.id !== n.id) {
+      items.push({ label: t('arbol.promover'), icon: 'promote', onClick: () => run(() => onPromote(n.move!)) });
+    }
+    if (onDelete && editable(n)) {
+      items.push({ label: t('arbol.borrarDesde'), icon: 'trash', danger: true, onClick: () => {
+        const gone = pruneFrom(rep, n.move!);
+        setToDelete({ node: n, ours: gone.filter((m) => m.ours).length, rival: gone.filter((m) => !m.ours).length });
+      } });
+    }
+    items.push({ label: t('arbol.copiarLinea'), icon: 'copy', onClick: () => {
+      navigator.clipboard?.writeText(lineText(tree, n.id)).then(() => setNotice(t('arbol.lineaCopiada')), () => setNotice(lineText(tree, n.id)));
+    } });
+    return items;
+  };
+  async function run(fn: () => Promise<void>) {
+    setEditError(null);
+    try { await fn(); } catch (e) { setEditError(t('arbol.errorEditar', { error: e instanceof Error ? e.message : String(e) })); }
+  }
+  async function confirmDelete() {
+    if (!toDelete || !onDelete) return;
+    const { node, ours, rival } = toDelete;
+    setToDelete(null);
+    // Si estabas dentro de lo que se borra, al principio de lo borrado.
+    if (current === node.id || current.startsWith(`${node.id} `)) select(parentId(node.id));
+    await run(async () => { const moves = await onDelete(node.move!); setUndo({ moves, ours, rival }); });
   }
 
   // Una línea nueva no puede quedarse en una jugada del rival: falta nuestra respuesta.
@@ -243,15 +289,34 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
             <input type="checkbox" checked={showShares} onChange={(e) => setShowShares(e.target.checked)} /> {t('lichess.porcentajes')}
           </label>
         )}
-        <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys}
+        <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} menuOf={menuOf}
           shareOf={repertoireId && showShares ? (n) => {
             // Solo donde el rival tiene varias jugadas en tu libro: ahí es donde importa.
             const parent = tree.byId.get(n.id.split(' ').slice(0, -1).join(' ')) ?? tree.root;
             if (canonicalOf(parent).children.filter((c) => !c.move!.ours).length < 2) return undefined;
             return shareOf(lichess.get(n.move!.from), n.move!.san);
           } : undefined} />
-
+        {editError && <p className="error small">{editError}</p>}
+        {undo && (
+          <div className="undo-bar" role="status">
+            <span>{t('arbol.borradas', { ours: undo.ours, rival: undo.rival })}</span>
+            <button className="link" onClick={() => { const moves = undo.moves; setUndo(null); if (onRestore) void run(() => onRestore(moves)); }}>{t('arbol.deshacer')}</button>
+          </div>
+        )}
       </aside>
+      {toDelete && (
+        <Modal
+          title={t('arbol.borrarTitulo')}
+          onClose={() => setToDelete(null)}
+          footer={<>
+            <button onClick={() => setToDelete(null)}>{t('comun.cancelar')}</button>
+            <button className="danger" onClick={() => void confirmDelete()}>{t('arbol.borrar')}</button>
+          </>}
+        >
+          <p>{t('arbol.borrarTexto', { line: lineText(tree, toDelete.node.id), ours: toDelete.ours, rival: toDelete.rival })}</p>
+          <p className="muted small">{t('arbol.borrarNota')}</p>
+        </Modal>
+      )}
       {confirm && (
         <Modal
           title={t('explorador.alternativa')}

@@ -237,7 +237,18 @@
     "plegar": "Plegar",
     "transposicion": "Transposición: esta posición sigue en otra rama",
     "variantes": " ({{count}} variantes)",
-    "porcentajeLichess": "Cuánto se juega esta rama en Lichess"
+    "porcentajeLichess": "Cuánto se juega esta rama en Lichess",
+    "promover": "Promover jugada",
+    "borrarDesde": "Borrar desde esta jugada",
+    "copiarLinea": "Copiar línea",
+    "lineaCopiada": "Línea copiada.",
+    "borrarTitulo": "Borrar desde esta jugada",
+    "borrarTexto": "Se borra {{line}} y todo lo que cuelga de ella: {{ours}} jugadas tuyas y {{rival}} del rival.",
+    "borrarNota": "Lo que también se alcanza por otro orden de jugadas se queda. Lo que ya habías aprendido no se pierde: si vuelves a añadir estas jugadas, siguen con su progreso.",
+    "borrar": "Borrar",
+    "borradas": "Borradas {{ours}} jugadas tuyas y {{rival}} del rival.",
+    "deshacer": "Deshacer",
+    "errorEditar": "No se pudo cambiar el repertorio: {{error}}"
   },
   "panel": {
     "sinNombre": "Apertura sin nombre",
