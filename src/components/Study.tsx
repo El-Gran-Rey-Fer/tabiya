@@ -9,7 +9,7 @@ import { loadCards, saveReview } from '../lib/store';
 import { buildPlan, canonical, continueLine, counts, firstNew, nextTarget, reachOf, reviewAhead, stepDelay, STEP_NORMAL_MS, type Plan, type PlanOptions } from '../lib/study';
 import { type TreeNode, buildTree, pathTo } from '../lib/tree';
 import { MIN_SHARE_OPTIONS, useStudySettings, type StudyLimit } from '../lib/useStudySettings';
-import { fetchMissing, loadCached, rivalPositions, type ExplorerData, type FetchStop } from '../lib/explorer';
+import { fetchMissing, loadCached, rivalPositions, useLichessLevel, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { play } from '../lib/sound';
 import { moveNumber } from '../lib/tree';
 import { Icon } from './Icon';
@@ -91,6 +91,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   // La primera línea espera a lo que ya hay guardado de Lichess (rápido); lo que falta llega mientras estudias.
   const lichessReadyRef = useRef<Promise<unknown>>(Promise.resolve());
   const reachRef = useRef<Map<string, number> | undefined>(undefined);
+  const [level] = useLichessLevel();
   useEffect(() => {
     if (!wantsLichess) return;
     const ctrl = new AbortController();
@@ -98,7 +99,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     const plyOf = new Map<string, number>();
     for (const n of tree.byId.values()) if (!plyOf.has(n.epd)) plyOf.set(n.epd, n.ply);
     const epds = rivalPositions(rep).sort((a, b) => (plyOf.get(a) ?? 99) - (plyOf.get(b) ?? 99));
-    lichessReadyRef.current = loadCached(epds).then((have) => {
+    lichessReadyRef.current = loadCached(epds, level).then((have) => {
       if (ctrl.signal.aborted) return;
       reachRef.current = reachOf(tree, (epd) => have.get(epd));
       setLichess(new Map(have));
@@ -112,14 +113,14 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
         batch.set(epd, d);
         if (batch.size >= 20) flush();
         setLichessState((s) => (s ? { ...s, done: s.done + 1 } : s));
-      }, ctrl.signal).then((stop) => {
+      }, ctrl.signal, level).then((stop) => {
         if (ctrl.signal.aborted) return;
         flush();
         setLichessState((s) => (s && stop !== 'hecho' ? { ...s, stop } : null));
       });
     });
     return () => ctrl.abort();
-  }, [wantsLichess, rep, tree]);
+  }, [wantsLichess, rep, tree, level]);
   const reach = useMemo(() => (wantsLichess && lichess.size ? reachOf(tree, (epd) => lichess.get(epd)) : undefined), [wantsLichess, lichess, tree]);
   if (reach || !wantsLichess) reachRef.current = reach;
   const planOpts = (s: typeof settings, now: Date): PlanOptions => ({

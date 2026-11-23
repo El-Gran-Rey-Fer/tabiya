@@ -7,6 +7,7 @@
 import { supabase } from './supabase';
 import { getLocal, isNetworkError, putLocal } from './local';
 import type { Repertoire } from './repertoire';
+import { useSyncExternalStore } from 'react';
 
 export interface ExplorerMove { uci: string; san: string; n: number }
 export interface ExplorerData { total: number; moves: ExplorerMove[] }
@@ -16,6 +17,33 @@ export interface ExplorerLevel { ratings: number[]; speeds: string[] }
 export const ALL_RATINGS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
 export const ALL_SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
 export const DEFAULT_LEVEL: ExplorerLevel = { ratings: ALL_RATINGS, speeds: ALL_SPEEDS };
+/** Hasta dónde llega cada tramo de Elo de Lichess (2200 = 2200-2499); el último, sin límite. */
+export const RATING_TOPS = [1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500, 3200];
+
+// Nivel y ritmos elegidos en Ajustes (en este dispositivo). Sin elegir: todos.
+const LEVEL_KEY = 'tabiya-nivel-lichess';
+const levelListeners = new Set<() => void>();
+function readLevel(): ExplorerLevel {
+  try {
+    const v = JSON.parse(localStorage.getItem(LEVEL_KEY) ?? 'null') as ExplorerLevel | null;
+    const ratings = v?.ratings?.filter((r) => ALL_RATINGS.includes(r)) ?? [];
+    const speeds = v?.speeds?.filter((s) => ALL_SPEEDS.includes(s)) ?? [];
+    return ratings.length && speeds.length ? { ratings, speeds } : DEFAULT_LEVEL;
+  } catch { return DEFAULT_LEVEL; }
+}
+let level = readLevel();
+/** El nivel de los rivales que cuenta: el elegido en Ajustes. */
+export const currentLevel = () => level;
+export function setLevel(l: ExplorerLevel) {
+  if (!l.ratings.length || !l.speeds.length) return; // hace falta al menos un tramo y un ritmo
+  level = { ratings: [...l.ratings].sort((a, b) => a - b), speeds: ALL_SPEEDS.filter((s) => l.speeds.includes(s)) };
+  try { localStorage.setItem(LEVEL_KEY, JSON.stringify(level)); } catch { /* vale para esta sesión */ }
+  levelListeners.forEach((fn) => fn());
+}
+export function useLichessLevel(): [ExplorerLevel, (l: ExplorerLevel) => void] {
+  const l = useSyncExternalStore((fn) => { levelListeners.add(fn); return () => levelListeners.delete(fn); }, () => level);
+  return [l, setLevel];
+}
 
 /** "1800-2500, rápidas y clásicas": el nivel de los rivales, para decirlo en pantalla. */
 export function levelLabel(l: ExplorerLevel, t: (k: string, o?: Record<string, unknown>) => string): string {
@@ -25,7 +53,10 @@ export function levelLabel(l: ExplorerLevel, t: (k: string, o?: Record<string, u
   const next = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500, 3200];
   const top = next[next.indexOf(r[r.length - 1]) + 1] ?? 3200;
   const speeds = l.speeds.map((s) => t(`ritmo.${s}`).toLowerCase());
-  const ritmos = speeds.length > 1 ? `${speeds.slice(0, -1).join(', ')}${t('lichess.y')}${speeds[speeds.length - 1]}` : speeds[0];
+  const ritmos = l.speeds.length === ALL_SPEEDS.length ? t('lichess.todosRitmos')
+    : speeds.length > 1 ? `${speeds.slice(0, -1).join(', ')}${t('lichess.y')}${speeds[speeds.length - 1]}` : speeds[0];
+  if (l.ratings.length === ALL_RATINGS.length) return t('lichess.nivelTodos', { ritmos });
+  if (top === 3200) return t('lichess.nivelDesde', { desde: r[0], ritmos });
   return t('lichess.nivel', { desde: r[0], hasta: top, ritmos });
 }
 
@@ -46,7 +77,7 @@ const memory = new Map<string, ExplorerData>(); // clave: bucket + epd
 const k = (bucket: string, epd: string) => `${bucket} ${epd}`;
 
 /** Lo que ya hay (en el dispositivo o en la caché común) para estas posiciones. */
-export async function loadCached(epds: string[], level = DEFAULT_LEVEL): Promise<Map<string, ExplorerData>> {
+export async function loadCached(epds: string[], level = currentLevel()): Promise<Map<string, ExplorerData>> {
   const bucket = bucketOf(level);
   const out = new Map<string, ExplorerData>();
   const local = (await getLocal<[string, ExplorerData][]>(`explorer:${bucket}`).catch(() => undefined)) ?? [];
@@ -91,7 +122,7 @@ export type FetchStop = 'hecho' | 'sin_token' | 'lichess' | 'sin_conexion' | 'ca
  * Se para con `signal` (p. ej. al salir del repertorio).
  */
 export async function fetchMissing(epds: string[], onData: (epd: string, d: ExplorerData) => void, signal: AbortSignal,
-  level = DEFAULT_LEVEL): Promise<FetchStop> {
+  level = currentLevel()): Promise<FetchStop> {
   if (!supabase) return 'sin_conexion';
   const bucket = bucketOf(level);
   let sinceSave = 0;
