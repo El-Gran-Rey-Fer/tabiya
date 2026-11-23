@@ -12,11 +12,12 @@
 import i18n, { type FormatterModule } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import es from './es.json';
+import { onSettingsPulled, readSetting, saveSetting } from '../lib/settingsSync';
 
 export const IDIOMAS = { es: { nombre: 'Español', locale: 'es-ES', recursos: es } } as const;
 export type Idioma = keyof typeof IDIOMAS;
 
-const KEY = 'tabiya-idioma';
+const KEY = 'tabiya-idioma' as const;
 
 function inicial(): Idioma {
   try {
@@ -73,10 +74,15 @@ void i18n.use(initReactI18next).use(formateador).use({ type: 'postProcessor', na
 });
 
 export function cambiarIdioma(idioma: Idioma) {
-  try { localStorage.setItem(KEY, idioma); } catch { /* sin almacenamiento */ }
+  saveSetting(KEY, idioma);
   void i18n.changeLanguage(idioma);
   document.documentElement.lang = idioma;
 }
+// El idioma elegido en otro dispositivo llega con los ajustes de la cuenta.
+if (typeof window !== 'undefined') onSettingsPulled(() => {
+  const v = readSetting(KEY);
+  if (v && v in IDIOMAS && v !== i18n.language) { void i18n.changeLanguage(v); document.documentElement.lang = v; }
+});
 
 const locale = () => IDIOMAS[(i18n.language as Idioma) in IDIOMAS ? (i18n.language as Idioma) : 'es'].locale;
 

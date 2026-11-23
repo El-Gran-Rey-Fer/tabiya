@@ -8,6 +8,7 @@ import { supabase } from './supabase';
 import { getLocal, isNetworkError, putLocal } from './local';
 import type { Repertoire } from './repertoire';
 import { useSyncExternalStore } from 'react';
+import { onSettingsPulled, readSetting, saveSetting } from './settingsSync';
 
 export interface ExplorerMove { uci: string; san: string; n: number }
 export interface ExplorerData { total: number; moves: ExplorerMove[] }
@@ -21,23 +22,23 @@ export const DEFAULT_LEVEL: ExplorerLevel = { ratings: ALL_RATINGS, speeds: ALL_
 export const RATING_TOPS = [1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500, 3200];
 
 // Nivel y ritmos elegidos en Ajustes (en este dispositivo). Sin elegir: todos.
-const LEVEL_KEY = 'tabiya-nivel-lichess';
 const levelListeners = new Set<() => void>();
 function readLevel(): ExplorerLevel {
   try {
-    const v = JSON.parse(localStorage.getItem(LEVEL_KEY) ?? 'null') as ExplorerLevel | null;
+    const v = JSON.parse(readSetting('tabiya-nivel-lichess') ?? 'null') as ExplorerLevel | null;
     const ratings = v?.ratings?.filter((r) => ALL_RATINGS.includes(r)) ?? [];
     const speeds = v?.speeds?.filter((s) => ALL_SPEEDS.includes(s)) ?? [];
     return ratings.length && speeds.length ? { ratings, speeds } : DEFAULT_LEVEL;
   } catch { return DEFAULT_LEVEL; }
 }
 let level = readLevel();
+if (typeof window !== 'undefined') onSettingsPulled(() => { level = readLevel(); levelListeners.forEach((fn) => fn()); });
 /** El nivel de los rivales que cuenta: el elegido en Ajustes. */
 export const currentLevel = () => level;
 export function setLevel(l: ExplorerLevel) {
   if (!l.ratings.length || !l.speeds.length) return; // hace falta al menos un tramo y un ritmo
   level = { ratings: [...l.ratings].sort((a, b) => a - b), speeds: ALL_SPEEDS.filter((s) => l.speeds.includes(s)) };
-  try { localStorage.setItem(LEVEL_KEY, JSON.stringify(level)); } catch { /* vale para esta sesión */ }
+  saveSetting('tabiya-nivel-lichess', JSON.stringify(level));
   levelListeners.forEach((fn) => fn());
 }
 export function useLichessLevel(): [ExplorerLevel, (l: ExplorerLevel) => void] {

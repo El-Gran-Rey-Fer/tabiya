@@ -15,6 +15,7 @@ import type { Color } from '../lib/repertoire';
 import { Icon } from './Icon';
 import { buildTree, moveKey, type TreeNode } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
+import { onSettingsPulled, readSetting, saveSetting } from '../lib/settingsSync';
 
 type Added = NonNullable<ReturnType<typeof boardMove>>;
 
@@ -68,8 +69,9 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
     });
     return () => ctrl.abort();
   }, [repertoireId, rep, level]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [showShares, setShowShares] = useState(() => { try { return localStorage.getItem('tabiya-porcentajes') !== '0'; } catch { return true; } });
-  useEffect(() => { try { localStorage.setItem('tabiya-porcentajes', showShares ? '1' : '0'); } catch { /* */ } }, [showShares]);
+  const [showShares, setShowSharesRaw] = useState(() => readSetting('tabiya-porcentajes') !== '0');
+  useEffect(() => onSettingsPulled(() => setShowSharesRaw(readSetting('tabiya-porcentajes') !== '0')), []);
+  const setShowShares = (v: boolean) => { setShowSharesRaw(v); saveSetting('tabiya-porcentajes', v ? '1' : '0'); };
   const canonicalOf = (n: TreeNode) => (n.transposedTo !== undefined ? tree.byId.get(n.transposedTo)! : n);
   const [introducing, setIntroducing] = useState(false);
   const [pending, setPending] = useState<Added[]>([]);

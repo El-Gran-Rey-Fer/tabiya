@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { isNetworkError, setLocalUser } from './local';
 import { flushReviews } from './store';
+import { pullSettings } from './settingsSync';
 
 /** Si se pulsa Salir en una vista previa, no se vuelve a entrar sola en esa pestaña. */
 export const NO_AUTO = 'tabiya-sin-entrada-automatica';
@@ -37,6 +38,7 @@ export function useSession(): Session | null | undefined {
         setLocalUser(s.user.id);
         setSessionRaw(s);
         void flushReviews();
+        void pullSettings();
         return;
       }
       const last = readLast();
