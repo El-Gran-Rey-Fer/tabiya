@@ -6,9 +6,10 @@ import { GamePanel } from './GamePanel';
 import { boardMove, type RepMove, type Repertoire } from '../lib/repertoire';
 import { cardKey, grade, previewed, type CardRow } from '../lib/srs';
 import { loadCards, saveReview } from '../lib/store';
-import { buildPlan, canonical, continueLine, counts, firstNew, nextTarget, reviewAhead, stepDelay, STEP_NORMAL_MS, type Plan } from '../lib/study';
+import { buildPlan, canonical, continueLine, counts, firstNew, nextTarget, reachOf, reviewAhead, stepDelay, STEP_NORMAL_MS, type Plan, type PlanOptions } from '../lib/study';
 import { type TreeNode, buildTree, pathTo } from '../lib/tree';
-import { useStudySettings } from '../lib/useStudySettings';
+import { MIN_SHARE_OPTIONS, useStudySettings, type StudyLimit } from '../lib/useStudySettings';
+import { fetchMissing, loadCached, rivalPositions, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { play } from '../lib/sound';
 import { moveNumber } from '../lib/tree';
 import { Icon } from './Icon';
@@ -83,9 +84,53 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
+  // Datos de Lichess (qué juegan los rivales) si se ordena por frecuencia o se pone un mínimo.
+  const wantsLichess = settings.order === 'frequent' || settings.limit === 'freq';
+  const [lichess, setLichess] = useState<Map<string, ExplorerData>>(new Map());
+  const [lichessState, setLichessState] = useState<{ done: number; total: number; stop?: FetchStop } | null>(null);
+  // La primera línea espera a lo que ya hay guardado de Lichess (rápido); lo que falta llega mientras estudias.
+  const lichessReadyRef = useRef<Promise<unknown>>(Promise.resolve());
+  const reachRef = useRef<Map<string, number> | undefined>(undefined);
+  useEffect(() => {
+    if (!wantsLichess) return;
+    const ctrl = new AbortController();
+    // Primero las posiciones más cercanas al principio: son las que más pesan.
+    const plyOf = new Map<string, number>();
+    for (const n of tree.byId.values()) if (!plyOf.has(n.epd)) plyOf.set(n.epd, n.ply);
+    const epds = rivalPositions(rep).sort((a, b) => (plyOf.get(a) ?? 99) - (plyOf.get(b) ?? 99));
+    lichessReadyRef.current = loadCached(epds).then((have) => {
+      if (ctrl.signal.aborted) return;
+      reachRef.current = reachOf(tree, (epd) => have.get(epd));
+      setLichess(new Map(have));
+      const missing = epds.filter((e) => !have.has(e));
+      setLichessState(missing.length ? { done: have.size, total: epds.length } : null);
+      if (!missing.length) return;
+      // Se van guardando y el orden se recalcula de vez en cuando, no con cada posición.
+      let batch = new Map<string, ExplorerData>();
+      const flush = () => { const b = batch; batch = new Map(); setLichess((m) => new Map([...m, ...b])); };
+      fetchMissing(missing, (epd, d) => {
+        batch.set(epd, d);
+        if (batch.size >= 20) flush();
+        setLichessState((s) => (s ? { ...s, done: s.done + 1 } : s));
+      }, ctrl.signal).then((stop) => {
+        if (ctrl.signal.aborted) return;
+        flush();
+        setLichessState((s) => (s && stop !== 'hecho' ? { ...s, stop } : null));
+      });
+    });
+    return () => ctrl.abort();
+  }, [wantsLichess, rep, tree]);
+  const reach = useMemo(() => (wantsLichess && lichess.size ? reachOf(tree, (epd) => lichess.get(epd)) : undefined), [wantsLichess, lichess, tree]);
+  if (reach || !wantsLichess) reachRef.current = reach;
+  const planOpts = (s: typeof settings, now: Date): PlanOptions => ({
+    maxDepth: s.limit === 'depth' ? s.maxDepth : 0, now, branch, only, reach: reachRef.current,
+    byFrequency: s.order === 'frequent', minShare: s.limit === 'freq' ? s.minSharePct / 100 : 0,
+  });
+  const planOptsRef = useRef(planOpts);
+  planOptsRef.current = planOpts;
   const plan = useCallback(
-    (c = cardsRef.current): Plan => buildPlan(tree, c, { maxDepth: settingsRef.current.maxDepth, now: new Date(), branch, only }),
-    [tree, branch, only],
+    (c = cardsRef.current): Plan => buildPlan(tree, c, planOptsRef.current(settingsRef.current, new Date())),
+    [tree],
   );
   const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
   useEffect(() => clearTimers, []);
@@ -199,8 +244,8 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   startNextRef.current = startNext;
 
   useEffect(() => {
-    loadCards()
-      .then((c) => { cardsRef.current = c; setCards(c); startNextRef.current(); })
+    Promise.all([loadCards(), lichessReadyRef.current])
+      .then(([c]) => { cardsRef.current = c; setCards(c); startNextRef.current(); })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [repertoireId]);
 
@@ -281,7 +326,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     }
   }
 
-  const c = useMemo(() => (cards ? counts(buildPlan(tree, cards, { maxDepth: settings.maxDepth, now: new Date(Math.max(clock, Date.now())), branch })) : null), [cards, tree, settings.maxDepth, clock, branch]);
+  const c = useMemo(() => (cards ? counts(buildPlan(tree, cards, { ...planOpts(settings, new Date(Math.max(clock, Date.now()))), only: undefined })) : null), [cards, tree, settings, clock, branch, reach]); // eslint-disable-line react-hooks/exhaustive-deps
   const showArrows = (phase === 'answer' && preview) || phase === 'fix';
   const arrows = useMemo(
     () => (showArrows && guide ? [arrowOf(guide.move!)] : detourNote ? [detourNote.arrow] : undefined),
@@ -355,12 +400,36 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
 
       {showSettings && (
         <div className="study-settings">
-          <label title={branch ? t('estudio.ramaTitulo') : undefined}>{branch ? t('estudio.desdeRama') : t('estudio.profundidad')}{' '}
-            <input type="number" min={0} max={99} value={settings.maxDepth}
-              onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== '' && !Number.isNaN(v)) setSettings({ maxDepth: Math.max(0, Math.round(v)) }); }} />
-            {' '}<span className="muted">{t('estudio.sinLimite')}</span>
+          <span className="study-limit">
+            <label>{t('estudio.hastaDonde')}{' '}
+              <select value={settings.limit} onChange={(e) => setSettings({ limit: e.target.value as StudyLimit })}>
+                <option value="end">{t('estudio.hastaFinal')}</option>
+                <option value="depth">{branch ? t('estudio.hastaJugadasRama') : t('estudio.hastaJugada')}</option>
+                <option value="freq">{t('estudio.hastaFrecuente')}</option>
+              </select>
+            </label>
+            {settings.limit === 'depth' && (
+              <input type="number" min={1} max={99} value={settings.maxDepth} aria-label={t('estudio.profundidad')} title={branch ? t('estudio.ramaTitulo') : undefined}
+                onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== '' && !Number.isNaN(v)) setSettings({ maxDepth: Math.max(1, Math.round(v)) }); }} />
+            )}
+            {settings.limit === 'freq' && (
+              <select value={settings.minSharePct} aria-label={t('estudio.minimo')} title={t('estudio.minimoTitulo')} onChange={(e) => setSettings({ minSharePct: Number(e.target.value) })}>
+                {MIN_SHARE_OPTIONS.map((p) => <option key={p} value={p}>{t('estudio.minimoPct', { pct: numero(p) })}</option>)}
+              </select>
+            )}
+          </span>
+          {settings.limit === 'freq' && <p className="muted small study-limit-note">{branch ? t('estudio.minimoRama') : t('estudio.minimoNota')}</p>}
+          <label>{t('estudio.orden')}{' '}
+            <select value={settings.order} onChange={(e) => setSettings({ order: e.target.value as 'book' | 'frequent' })}>
+              <option value="book">{t('estudio.ordenLibro')}</option>
+              <option value="frequent">{t('estudio.ordenFrecuente')}</option>
+            </select>
           </label>
           <label><input type="checkbox" checked={settings.pauseAtEnd} onChange={(e) => setSettings({ pauseAtEnd: e.target.checked })} /> {t('estudio.pausa')}</label>
+          {lichessState && (
+            <p className="muted small">{lichessState.stop === 'sin_token' ? t('lichess.sinToken') : lichessState.stop ? t('lichess.noResponde')
+              : t('lichess.cargando', { done: lichessState.done, total: lichessState.total })}</p>
+          )}
         </div>
       )}
 
