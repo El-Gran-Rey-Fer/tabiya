@@ -210,12 +210,13 @@ function NotationPicker() {
 function LichessLevelPicker() {
   const { t } = useTranslation();
   const [level, setLevel] = useLichessLevel();
-  const from = level.ratings[0];
-  const to = RATING_TOPS[ALL_RATINGS.indexOf(level.ratings[level.ratings.length - 1])];
-  const setRange = (f: number, tp: number) => {
-    const ratings = ALL_RATINGS.filter((r) => r >= f && r < tp);
-    if (ratings.length) setLevel({ ...level, ratings });
-  };
+  // Topes de los tramos de Lichess: el tramo i va de STOPS[i] a STOPS[i + 1]. El último, sin tope.
+  const STOPS = [ALL_RATINGS[0], ...RATING_TOPS];
+  const lo = ALL_RATINGS.indexOf(level.ratings[0]);
+  const hi = ALL_RATINGS.indexOf(level.ratings[level.ratings.length - 1]) + 1;
+  const setRange = (l: number, h: number) => { if (l < h) setLevel({ ...level, ratings: ALL_RATINGS.slice(l, h) }); };
+  const label = (i: number) => (i === STOPS.length - 1 ? t('ajustes.sinTope') : String(STOPS[i]));
+  const pct = (i: number) => `${(i / (STOPS.length - 1)) * 100}%`;
   const toggleSpeed = (s: string) => {
     const speeds = level.speeds.includes(s) ? level.speeds.filter((x) => x !== s) : [...level.speeds, s];
     if (speeds.length) setLevel({ ...level, speeds });
@@ -223,21 +224,20 @@ function LichessLevelPicker() {
   return (
     <section className="lichess-level">
       <span className="theme-label">{t('ajustes.nivelLichess')}</span>
-      <div className="level-range">
-        <label>{t('ajustes.eloDesde')}{' '}
-          <select value={from} onChange={(e) => { const f = Number(e.target.value); setRange(f, to > f ? to : RATING_TOPS.find((x) => x > f)!); }}>
-            {ALL_RATINGS.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
-        </label>
-        <label>{t('ajustes.eloHasta')}{' '}
-          <select value={to} onChange={(e) => { const tp = Number(e.target.value); setRange(from < tp ? from : Math.max(...ALL_RATINGS.filter((r) => r < tp)), tp); }}>
-            {RATING_TOPS.map((r) => <option key={r} value={r}>{r === 3200 ? t('ajustes.sinTope') : r}</option>)}
-          </select>
-        </label>
+      <p className="level-value">{hi === STOPS.length - 1 ? (lo === 0 ? t('ajustes.eloTodos') : t('ajustes.eloDesdeN', { desde: label(lo) })) : t('ajustes.eloRango', { desde: label(lo), hasta: label(hi) })}</p>
+      <div className="range2">
+        <div className="range2-track"><div style={{ left: pct(lo), right: `calc(100% - ${pct(hi)})` }} /></div>
+        <input type="range" min={0} max={STOPS.length - 1} step={1} value={lo} aria-label={t('ajustes.eloDesde')} aria-valuetext={label(lo)}
+          onChange={(e) => setRange(Math.min(Number(e.target.value), hi - 1), hi)} />
+        <input type="range" min={0} max={STOPS.length - 1} step={1} value={hi} aria-label={t('ajustes.eloHasta')} aria-valuetext={label(hi)}
+          onChange={(e) => setRange(lo, Math.max(Number(e.target.value), lo + 1))} />
       </div>
-      <div className="level-speeds">
+      <div className="range2-ticks" aria-hidden="true">
+        {STOPS.map((_, i) => <span key={i} style={{ left: pct(i) }} className={i >= lo && i <= hi ? 'in' : ''}>{i === STOPS.length - 1 ? '∞' : STOPS[i]}</span>)}
+      </div>
+      <div className="level-speeds" role="group" aria-label={t('ajustes.ritmos')}>
         {ALL_SPEEDS.map((s) => (
-          <label key={s}><input type="checkbox" checked={level.speeds.includes(s)} onChange={() => toggleSpeed(s)} /> {t(`ritmo.${s}` as never)}</label>
+          <button key={s} className="chip-toggle" aria-pressed={level.speeds.includes(s)} onClick={() => toggleSpeed(s)}>{t(`ritmo.${s}` as never)}</button>
         ))}
       </div>
       <p className="muted" style={{ margin: 0 }}>{t('ajustes.nivelNota', { nivel: levelLabel(level, t as never) })}</p>
