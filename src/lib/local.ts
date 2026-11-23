@@ -76,8 +76,8 @@ export async function withQueued(cards: Map<string, CardRow>) {
   for (const q of await queued()) {
     // Repasos de antes de que las tarjetas fueran por jugada: no tienen jugada.
     if (!q.card.to) continue;
-    // Una vista con la flecha que quedó en cola de antes no cuenta como repaso.
-    if (!q.card.fsrs && !q.card.successes && !q.card.failures) continue;
+    // Una vista con la flecha que quedó en cola de antes (sin fecha de vista) no cuenta.
+    if (!q.card.fsrs && !q.card.successes && !q.card.failures && !q.card.seen) continue;
     out.set(`${q.card.epd}|${q.card.to}`, q.card);
   }
   return out;

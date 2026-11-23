@@ -214,9 +214,13 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     const next = new Map(cardsRef.current).set(k, row);
     cardsRef.current = next;
     setCards(next);
-    // Verla con la flecha no es un repaso: solo sirve para que en esta sesión te la pregunte después.
-    // Si sales antes, la próxima vez vuelve a salir como nueva.
-    if (source === 'learn') return;
+    // Verla con la flecha no es un acierto ni va al historial, pero se guarda que la has visto:
+    // a los 10 minutos (aquí o en otro dispositivo) te la pregunta sin flecha.
+    if (source === 'learn') {
+      saveReview(repertoireId, row, { correct: true, source, responseMs: 0, log: false })
+        .catch((e) => setError(t('estudio.errorGuardar', { error: e instanceof Error ? e.message : String(e) })));
+      return;
+    }
     setSession((s) => (correct ? { ...s, ok: s.ok + 1 } : { ...s, fail: s.fail + 1 }));
     saveReview(repertoireId, row, { correct, source, responseMs: performance.now() - startedAt.current, log: source === 'review', played })
       .catch((e) => setError(t('estudio.errorGuardar', { error: e instanceof Error ? e.message : String(e) })));
