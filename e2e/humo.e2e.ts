@@ -46,7 +46,7 @@ test('el estudio arranca y pide una jugada', async ({ page }) => {
   // Sin jugar nada: no cambia el progreso de la cuenta de prueba.
   await expect(page.locator('.study-ask')).toBeVisible();
   await expect(page.locator('.study .cg-wrap')).toBeVisible();
-  await page.getByRole('button', { name: /Salir/ }).click();
+  await page.locator('.study-exit').click(); // no el "Salir" de la cuenta
   await expect(page.locator('.tree')).toBeVisible();
   expect(errors).toEqual([]);
 });
