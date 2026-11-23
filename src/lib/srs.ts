@@ -19,11 +19,14 @@ export const SRS_PARAMS = generatorParameters({
 const scheduler = fsrs(SRS_PARAMS);
 
 /**
- * Una posición está aprendida cuando su próximo repaso está a estos días o más
- * (con los plazos de arriba, unos 4 aciertos seguidos). Mientras no lo esté, la
- * juegas tú aunque vayas camino de otra; si fallas una aprendida, deja de estarlo.
+ * Una posición está aprendida cuando su próximo repaso está a estos días o más:
+ * con los plazos de arriba, al tercer acierto seguido en días distintos (los
+ * repasos tocan al día siguiente, a los 2 días y a los 5). Antes eran 7 días
+ * (cuatro aciertos, más de una semana) y todo parecía sin aprender. Mientras no
+ * lo esté, la juegas tú aunque vayas camino de otra; si la fallas, deja de estarlo.
+ * Misma regla en rep_progress (supabase/migrations).
  */
-export const LEARNED_DAYS = 7;
+export const LEARNED_DAYS = 5;
 
 /** Las primeras veces una posición se juega siempre a mano, hasta llevar estos aciertos. */
 export const MANUAL_FIRST_SUCCESSES = 3;

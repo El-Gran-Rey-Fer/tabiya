@@ -19,3 +19,13 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(156,
 .cg-wrap coords coord { color: #2b1d1a !important; opacity: 0.85; text-shadow: 0 0 2px #f3ecd4, 0 0 2px #f3ecd4; }
 /* Flechas: halo crema para que se lean igual sobre casilla clara y oscura */
 .cg-wrap .cg-shapes { filter: drop-shadow(0 0 1.5px #f3ecd4) drop-shadow(0 0 1px #f3ecd4); opacity: 0.92; }
+/*
+ * Coordenadas dentro del tablero, como en Lichess: la columna abajo a la
+ * derecha de cada casilla de la última fila y la fila arriba a la izquierda de
+ * cada casilla de la primera columna. Las de chessground van con desplazamientos
+ * fijos en píxeles pensados para ir fuera del tablero y se descolocan.
+ */
+.cg-wrap coords.files { left: 0; bottom: 0; width: 100%; height: auto; text-transform: none; text-align: right; }
+.cg-wrap coords.files coord { flex: 1 1 0; padding: 0 3px 1px 0; line-height: 1.2; }
+.cg-wrap coords.ranks, .cg-wrap coords.ranks.left { left: 0; top: 0; width: auto; height: 100%; align-items: flex-start; }
+.cg-wrap coords.ranks coord { flex: 1 1 0; transform: none; padding: 1px 0 0 3px; line-height: 1.2; }
