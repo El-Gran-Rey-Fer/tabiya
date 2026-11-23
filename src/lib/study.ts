@@ -142,6 +142,10 @@ function mostFrequent<T>(items: T[], reachOf: (x: T) => number | undefined): T |
  * cuentan entero: las eliges tú). Sin datos suficientes en una posición, se
  * hereda la de la anterior. Una posición a la que se llega por varios caminos
  * (transposición) toma el más frecuente. Clave: id del nodo.
+ *
+ * Se cuenta sobre las partidas que llegan a tu repertorio: el tronco (lo que
+ * es común a todas sus líneas, p. ej. hasta 5...a6 en una Najdorf) vale 1. Así
+ * "6.Ag5: 24 %" es el 24 % de tus Najdorf, no de todas tus partidas con negras.
  */
 export function reachOf(tree: Tree, dataOf: (epd: string) => ExplorerData | undefined): Map<string, number> {
   const own = new Map<string, number>();
@@ -168,8 +172,16 @@ export function reachOf(tree: Tree, dataOf: (epd: string) => ExplorerData | unde
     }
     if (!changed) break;
   }
+  // Fin del tronco: hasta la primera posición con más de una jugada en el libro.
+  let trunk = tree.root;
+  for (let i = 0; i < 200; i++) {
+    const base = canonical(tree, trunk);
+    if (base.children.length !== 1) break;
+    trunk = base.children[0];
+  }
+  const base = eff(canonical(tree, trunk)) || 1;
   const out = new Map<string, number>();
-  for (const n of tree.byId.values()) out.set(n.id, eff(n));
+  for (const n of tree.byId.values()) out.set(n.id, Math.min(1, eff(n) / base));
   return out;
 }
 

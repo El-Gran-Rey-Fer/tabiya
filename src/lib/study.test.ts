@@ -271,6 +271,22 @@ describe('orden por frecuencia (datos de Lichess)', () => {
     expect(reach.get('e2e4 c7c5 d2d4 c5d4')).toBeCloseTo(0.4);
   });
 
+  it('se cuenta sobre las partidas que llegan al repertorio (el tronco vale 1)', () => {
+    // Siciliana: 1.e4 (50 %) c5 2.Nf3 (60 %) y ahí se abre: 2...d6 o 2...Nc6. La frecuencia es sobre las partidas tras 2.Nf3.
+    const rep = importPgn('1. e4 c5 2. Nf3 d6 (2... Nc6 3. d4) 3. d4 *', 'black').repertoire!;
+    const tree = buildTree(rep);
+    const after = (id: string) => tree.byId.get(id)!.epd;
+    const data = new Map([
+      [tree.root.epd, { total: 100, moves: [{ uci: 'e2e4', san: 'e4', n: 50 }, { uci: 'd2d4', san: 'd4', n: 50 }] }],
+      [after('e2e4 c7c5'), { total: 100, moves: [{ uci: 'g1f3', san: 'Nf3', n: 60 }, { uci: 'b1c3', san: 'Nc3', n: 40 }] }],
+      [after('e2e4 c7c5 g1f3 d7d6'), { total: 100, moves: [{ uci: 'd2d4', san: 'd4', n: 70 }, { uci: 'f1b5', san: 'Bb5', n: 30 }] }],
+    ]);
+    const reach = reachOf(tree, (epd) => data.get(epd));
+    expect(reach.get('e2e4 c7c5 g1f3')).toBe(1);
+    expect(reach.get('e2e4 c7c5 g1f3 d7d6 d2d4')).toBeCloseTo(0.7);
+    expect(reach.get('e2e4')).toBe(1); // antes del tronco, tope 1
+  });
+
   it('lo nuevo empieza por la línea más frecuente y sigue por la respuesta más habitual', () => {
     const { tree } = setup();
     const reach = lichess(tree);

@@ -12,7 +12,7 @@ export interface StudySettings {
 }
 
 const KEY = 'tabiya-ajustes-estudio';
-const DEFAULTS: StudySettings = { maxDepth: 0, pauseAtEnd: true, order: 'book', minSharePct: 0 };
+const DEFAULTS: StudySettings = { maxDepth: 0, pauseAtEnd: true, order: 'frequent', minSharePct: 0 };
 /** Opciones de frecuencia mínima, en %. */
 export const MIN_SHARE_OPTIONS = [0, 0.5, 1, 2, 5];
 
