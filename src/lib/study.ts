@@ -58,7 +58,9 @@ export interface PlanOptions {
  * - toward: posiciones que cuelgan de una ⭐ o que están en el camino hacia una (hay que jugarlas
  *   para llegar), salvo lo que no se estudia.
  */
-export interface Marks { toward: Set<string>; noStudy: Set<string>; any: boolean }
+export interface Marks { toward: Set<string>; noStudy: Set<string>; any: boolean
+  /** Solo lo que cuelga de una ⭐ (sin el camino hasta ella): lo que se subraya en el árbol. */
+  important: Set<string> }
 
 export function marksOf(tree: Tree): Marks {
   const canon = (n: TreeNode) => n.transposedTo ?? n.id;
@@ -78,6 +80,7 @@ export function marksOf(tree: Tree): Marks {
   };
   const noStudy = inherited((n) => !!n.move!.noStudy);
   const toward = inherited((n) => !!n.move!.important);
+  const important = new Set([...toward].filter((id) => !noStudy.has(id)));
   // El camino hasta cada ⭐.
   for (const n of tree.byId.values()) {
     if (!n.move?.important || noStudy.has(canon(n))) continue; // una ⭐ dentro de lo que no se estudia no cuenta
@@ -86,7 +89,7 @@ export function marksOf(tree: Tree): Marks {
   for (const id of noStudy) toward.delete(id);
   let any = false;
   for (const n of tree.byId.values()) if (n.move?.important) { any = true; break; }
-  return { toward, noStudy, any };
+  return { toward, noStudy, any, important };
 }
 
 /** El nodo donde se despliega una posición (las transposiciones apuntan a él). */

@@ -86,7 +86,7 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
                 <Fragment key={n.id}>
                   {share !== undefined && <span className="tree-share" title={t('arbol.porcentajeLichess')}>{Math.round(share * 100)}%</span>}
                   <button
-                    className={`${moveClass(n, current, pending)}${marks?.noStudy.has(n.transposedTo ?? n.id) ? ' no-study' : ''}`}
+                    className={`${moveClass(n, current, pending)}${marks?.noStudy.has(n.transposedTo ?? n.id) ? ' no-study' : marks?.important.has(n.transposedTo ?? n.id) ? ' important' : ''}`}
                     onClick={() => { if (press.current?.fired) { press.current = null; return; } onSelect(n.id); }}
                     onContextMenu={menuOf ? (e) => { e.preventDefault(); openMenu(n, e.clientX, e.clientY); } : undefined}
                     onPointerDown={menuOf ? (e) => {
