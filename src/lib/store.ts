@@ -62,6 +62,8 @@ interface MoveRow {
   ours: boolean;
   /** Orden entre jugadas de una misma posición (la de más, primero) */
   priority?: number;
+  important?: boolean;
+  no_study?: boolean;
 }
 
 /** Un EPD no lleva contadores de jugadas; para pintar el tablero bastan unos cualquiera. */
@@ -73,7 +75,7 @@ export function toRows(repertoireId: string, rep: Repertoire): MoveRow[] {
     // El orden del PGN se guarda: la primera de cada posición, la de más prioridad.
     list.forEach((m, i) => rows.push({
       repertoire_id: repertoireId, from_epd: m.from, uci: m.uci, san: m.san, to_epd: m.to, ours: m.ours,
-      priority: m.priority ?? list.length - i,
+      priority: m.priority ?? list.length - i, important: !!m.important, no_study: !!m.noStudy,
     }));
   return rows;
 }
@@ -87,7 +89,7 @@ export function fromRows(color: Color, root: string, rows: Omit<MoveRow, 'repert
     const list = moves.get(r.from_epd) ?? [];
     // El enroque puede venir guardado como e1g1 o e1h1: es la misma jugada si llega a la misma posición.
     if (list.some((m) => m.to === r.to_epd)) continue;
-    list.push({ from: r.from_epd, to: r.to_epd, san: r.san, uci: r.uci, ours: r.ours, priority: r.priority ?? 0 });
+    list.push({ from: r.from_epd, to: r.to_epd, san: r.san, uci: r.uci, ours: r.ours, priority: r.priority ?? 0, important: !!r.important, noStudy: !!r.no_study });
     moves.set(r.from_epd, list);
   }
   // La principal primero; a igualdad, como venían (estable).
@@ -158,7 +160,7 @@ async function fetchRepRows(id: string): Promise<StoredRep> {
   for (let from = 0; ; from += 1000) {
     const { data, error: e } = await db()
       .from('repertoire_moves')
-      .select('from_epd, uci, san, to_epd, ours, priority')
+      .select('from_epd, uci, san, to_epd, ours, priority, important, no_study')
       .eq('repertoire_id', id)
       // Sin un orden fijo, Postgres puede repetir o saltarse filas entre páginas.
       .order('from_epd').order('uci')
@@ -206,6 +208,7 @@ export async function addMoves(repertoireId: string, moves: RepMove[], rep?: Rep
   };
   const rows: MoveRow[] = moves.map((m) => ({
     repertoire_id: repertoireId, from_epd: m.from, uci: m.uci, san: m.san, to_epd: m.to, ours: m.ours, priority: priorityOf(m),
+    important: !!m.important, no_study: !!m.noStudy,
   }));
   for (let i = 0; i < rows.length; i += CHUNK) {
     const { error } = await db()
@@ -236,6 +239,16 @@ export async function deleteFrom(repertoireId: string, rep: Repertoire, move: Re
   }
   await db().from('repertoires').update({ updated_at: new Date().toISOString() }).eq('id', repertoireId);
   return gone;
+}
+
+/** Marca o desmarca una jugada como ⭐ importante o sin estudiar (heredan hacia abajo). */
+export async function markMove(repertoireId: string, move: RepMove, mark: { important?: boolean; noStudy?: boolean }) {
+  const patch: Record<string, boolean> = {};
+  if (mark.important !== undefined) patch.important = mark.important;
+  if (mark.noStudy !== undefined) patch.no_study = mark.noStudy;
+  const { error } = await db().from('repertoire_moves').update(patch)
+    .eq('repertoire_id', repertoireId).eq('from_epd', move.from).eq('to_epd', move.to);
+  if (error) throw error;
 }
 
 /** Esta jugada pasa a ser la principal de su posición. */

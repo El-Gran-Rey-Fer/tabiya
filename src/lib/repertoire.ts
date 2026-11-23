@@ -21,6 +21,10 @@ export interface RepMove {
   ours: boolean;
   /** Orden entre las jugadas de una misma posición: la de más va primero (la principal). */
   priority?: number;
+  /** ⭐ Importante (hereda hacia abajo): se estudia antes y forma el resumen */
+  important?: boolean;
+  /** Sin estudiar (hereda hacia abajo): se queda en el libro, el estudio no lo pide */
+  noStudy?: boolean;
 }
 
 export interface Repertoire {

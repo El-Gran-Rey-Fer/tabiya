@@ -38,7 +38,7 @@ test('abre un repertorio con su árbol y su tablero', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('cada jugada del árbol tiene su menú (promover, borrar, copiar)', async ({ page }) => {
+test('cada jugada del árbol tiene su menú (promover, ⭐, sin estudiar, borrar, copiar)', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
   await openFirstRepertoire(page);
@@ -55,6 +55,8 @@ test('cada jugada del árbol tiene su menú (promover, borrar, copiar)', async (
   await expect(page.locator('.move-menu')).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Copiar línea' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Borrar desde esta jugada' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /importante/ })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /estudiar esta rama/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.move-menu')).toHaveCount(0);
   expect(errors).toEqual([]);

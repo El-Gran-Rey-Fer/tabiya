@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './Icon';
 import { moveClass, moveNumber, segment, type Tree, type TreeNode } from '../lib/tree';
+import type { Marks } from '../lib/study';
 import { fmtSan } from '../lib/notation';
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   shareOf?: (n: TreeNode) => number | undefined;
   /** Menú de cada jugada (clic derecho o mantener pulsado) */
   menuOf?: (n: TreeNode) => MoveMenuItem[];
+  /** ⭐ y sin estudiar: se ven en el árbol (lo que no se estudia, apagado) */
+  marks?: Marks;
 }
 
 export interface MoveMenuItem { label: string; icon: IconName; onClick: () => void; danger?: boolean }
@@ -26,7 +29,7 @@ const LONG_PRESS_MS = 500;
  * Árbol del repertorio como en ChessTempo: cada línea sigue hasta la siguiente
  * bifurcación; las variantes cuelgan debajo, sangradas y plegables.
  */
-export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf }: Props) {
+export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, marks }: Props) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
@@ -63,27 +66,13 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf }: 
     const last = nodes.at(-1)!;
     const branches = last.transposedTo ? [] : last.children;
     const isCollapsed = collapsed.has(last.id);
-    return (
-      <div className="tree-block" key={start.id}>
-        <div className="tree-line">
-          {branches.length > 1 ? (
-            <button className="tree-toggle" aria-label={isCollapsed ? t('arbol.desplegar') : t('arbol.plegar')} onClick={() => toggle(last.id)}>
-              {isCollapsed ? '+' : '−'}
-            </button>
-          ) : (
-            <span className="tree-toggle-space" />
-          )}
-          <span className="tree-moves">
-            {nodes.map((n, i) => {
+    const renderMove = (n: TreeNode, i: number) => {
               const { number, white } = moveNumber(n.ply, tree.blackStarts);
               const label = white ? `${number}.` : i === 0 ? `${number}...` : '';
-              // Al principio de cada rama del rival, cuánto la juegan en Lichess.
-              const share = i === 0 && !n.move!.ours ? shareOf?.(n) : undefined;
               return (
                 <Fragment key={n.id}>
-                  {share !== undefined && <span className="tree-share" title={t('arbol.porcentajeLichess')}>{Math.round(share * 100)}%</span>}
                   <button
-                    className={moveClass(n, current, pending)}
+                    className={`${moveClass(n, current, pending)}${marks?.noStudy.has(n.transposedTo ?? n.id) ? ' no-study' : ''}`}
                     onClick={() => { if (press.current?.fired) { press.current = null; return; } onSelect(n.id); }}
                     onContextMenu={menuOf ? (e) => { e.preventDefault(); openMenu(n, e.clientX, e.clientY); } : undefined}
                     onPointerDown={menuOf ? (e) => {
@@ -96,6 +85,8 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf }: 
                   >
                     {label}
                     {fmtSan(n.move!.san)}
+                    {n.move!.important && <span className="tree-mark star" title={t('arbol.importante')}><Icon name="star" size={12} filled /></span>}
+                    {n.move!.noStudy && <span className="tree-mark off" title={t('arbol.sinEstudiar')}><Icon name="eyeOff" size={12} /></span>}
                   </button>
                   {n.transposedTo !== undefined && (
                     <button
@@ -108,7 +99,33 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf }: 
                   )}
                 </Fragment>
               );
-            })}
+    };
+    // Al principio de cada rama del rival, cuánto la juegan en Lichess.
+    const share0 = !nodes[0].move!.ours ? shareOf?.(nodes[0]) : undefined;
+    const isImportant = (n: TreeNode) => !!marks?.important.has(n.transposedTo ?? n.id);
+    const runs: { important: boolean; items: { n: TreeNode; i: number }[] }[] = [];
+    nodes.forEach((n, i) => {
+      const imp = isImportant(n);
+      const last = runs.at(-1);
+      if (last && last.important === imp) last.items.push({ n, i });
+      else runs.push({ important: imp, items: [{ n, i }] });
+    });
+    return (
+      <div className="tree-block" key={start.id}>
+        <div className="tree-line">
+          {branches.length > 1 ? (
+            <button className="tree-toggle" aria-label={isCollapsed ? t('arbol.desplegar') : t('arbol.plegar')} onClick={() => toggle(last.id)}>
+              {isCollapsed ? '+' : '−'}
+            </button>
+          ) : (
+            <span className="tree-toggle-space" />
+          )}
+          <span className="tree-moves">
+            {share0 !== undefined && <span className="tree-share" title={t('arbol.porcentajeLichess')}>{Math.round(share0 * 100)}%</span>}
+            {runs.map((run) => run.important
+              // Lo importante, resaltado de seguido (también si la línea salta de renglón).
+              ? <span className="tree-run" key={run.items[0].n.id}>{run.items.map(({ n, i }) => renderMove(n, i))}</span>
+              : run.items.map(({ n, i }) => renderMove(n, i)))}
             {isCollapsed && branches.length > 1 && <span className="muted">{t('arbol.variantes', { count: branches.length })}</span>}
           </span>
         </div>

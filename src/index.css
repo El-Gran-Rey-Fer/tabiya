@@ -538,3 +538,10 @@ p.small, span.small { font-size: 0.85rem; }
 .move-menu button.danger { color: var(--bad); }
 .tree-move { -webkit-touch-callout: none; user-select: none; }
 .undo-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-size: 0.9rem; }
+.tree-mark { display: inline-flex; vertical-align: -1px; margin-left: 2px; }
+.tree-mark.star { color: #c99a2e; }
+.tree-mark.off { color: var(--muted); }
+.tree-move.no-study { opacity: 0.45; }
+/* Lo importante (lo que cuelga de una ⭐): resaltado dorado suave, de seguido entre jugadas */
+.tree-run { background: rgba(201, 154, 46, 0.22); border-radius: 6px; padding: 2px 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.tree-run .tree-move:last-child { margin-right: 0; }
