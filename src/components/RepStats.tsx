@@ -13,7 +13,7 @@ import { ProgressChart } from './ProgressChart';
 import { loadCards } from '../lib/store';
 import { buildTree, lineText } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
-import { bookMovesAt } from '../lib/store';
+import { otherBookMoves } from '../lib/store';
 import { uncoveredLines, type Uncovered } from '../lib/explorer';
 import { useLichessData } from '../lib/useLichessData';
 import { reachOf } from '../lib/study';
@@ -199,25 +199,25 @@ function UncoveredTable({ rep, repertoireId, tree, onOpenAt }: { rep: Repertoire
   const { t } = useTranslation();
   const { data, state } = useLichessData(rep, tree);
   const rival = rep.color === 'white' ? 'b' : 'w';
-  const list = useMemo(() => {
-    if (!data.size) return [];
-    const reach = reachOf(tree, (epd) => data.get(epd));
-    const nodes = [...tree.byId.values()]
-      .filter((n) => n.transposedTo === undefined && n.epd.split(' ')[1] === rival)
-      .map((n) => ({ id: n.id, epd: n.epd, book: n.children.map((c) => c.move!.san) }));
-    return uncoveredLines(nodes, (epd) => data.get(epd), (id) => reach.get(id));
-  }, [data, tree, rival]);
-  // ¿Lo tienes en otro repertorio? Solo se pregunta por las de la lista.
-  const [elsewhere, setElsewhere] = useState<Map<string, string>>(new Map());
-  const keyOf = (u: Uncovered) => `${u.epd}|${u.move.san}`;
+  const nodes = useMemo(() => [...tree.byId.values()]
+    .filter((n) => n.transposedTo === undefined && n.epd.split(' ')[1] === rival)
+    .map((n) => ({ id: n.id, epd: n.epd, book: n.children.map((c) => c.move!.san) })), [tree, rival]);
+  // Lo que tienes en otro repertorio del mismo color no es un hueco: no sale.
+  const [elsewhere, setElsewhere] = useState<Set<string> | null>(null);
   useEffect(() => {
     let live = true;
-    Promise.all(list.map(async (u) => {
-      const other = (await bookMovesAt(u.epd, rep.color)).find((m) => m.san === u.move.san && m.repertoireId !== repertoireId);
-      return other ? ([keyOf(u), other.name] as const) : null;
-    })).then((r) => { if (live) setElsewhere(new Map(r.filter((x) => x !== null))); });
+    otherBookMoves([...new Set(nodes.map((n) => n.epd))], rep.color, repertoireId).then((s) => { if (live) setElsewhere(s); });
     return () => { live = false; };
-  }, [list, rep.color, repertoireId]);
+  }, [nodes, rep.color, repertoireId]);
+  const list = useMemo(() => {
+    if (!data.size || !elsewhere) return [];
+    const reach = reachOf(tree, (epd) => data.get(epd));
+    const byEpd = new Map<string, string[]>();
+    for (const k of elsewhere) { const i = k.lastIndexOf('|'); const e = k.slice(0, i); byEpd.set(e, [...(byEpd.get(e) ?? []), k.slice(i + 1)]); }
+    const withOthers = nodes.map((n) => ({ ...n, book: [...n.book, ...(byEpd.get(n.epd) ?? [])] }));
+    return uncoveredLines(withOthers, (epd) => data.get(epd), (id) => reach.get(id));
+  }, [data, tree, nodes, elsewhere]);
+  const keyOf = (u: Uncovered) => `${u.epd}|${u.move.san}`;
   const loading = state && !state.stop;
   if (!list.length && !loading) return null;
   return (
@@ -231,11 +231,9 @@ function UncoveredTable({ rep, repertoireId, tree, onOpenAt }: { rep: Repertoire
           <tbody>
             {list.map((u) => {
               const node = tree.byId.get(u.nodeId)!;
-              const other = elsewhere.get(keyOf(u));
               return (
-                <tr key={keyOf(u)} className={other ? 'muted' : ''}>
-                  <td>{node.id === '' ? '' : `${lineText(tree, node.id)} `}<strong>{moveLabel(node.ply + 1, u.move.san)}</strong>
-                    {other && <span className="muted"> · {t('lichess.enOtro', { name: other })}</span>}</td>
+                <tr key={keyOf(u)}>
+                  <td>{node.id === '' ? '' : `${lineText(tree, node.id)} `}<strong>{moveLabel(node.ply + 1, u.move.san)}</strong></td>
                   <td>{numero(u.freq * 100, { maximumFractionDigits: u.freq < 0.1 ? 1 : 0 })} %</td>
                   <td><button className="link" onClick={() => onOpenAt(u.epd)}>{t('stats.verArbol')}</button></td>
                 </tr>

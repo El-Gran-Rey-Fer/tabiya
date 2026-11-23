@@ -480,7 +480,7 @@
     "puntuacion": "Puntuación",
     "cuestan": "Las que más te cuestan al repasar",
     "noCubres": "Lo que más te puede salir y no tienes",
-    "noCubresHint": "Jugadas del rival que tu libro no tiene, ordenadas por cuántas de las partidas de Lichess que entran en este repertorio llegan ahí. Todo Lichess, al nivel y ritmos de Ajustes, no tus partidas.",
+    "noCubresHint": "Jugadas del rival que no tienes en este repertorio ni en otro del mismo color, ordenadas por cuántas de las partidas de Lichess que entran en este repertorio llegan ahí. Todo Lichess, al nivel y ritmos de Ajustes, no tus partidas.",
     "frecuencia": "Frecuencia en Lichess",
     "sinFallos": "Todavía no hay posiciones con fallos repetidos.",
     "posicion": "Posición",
