@@ -16,10 +16,10 @@ on:
         default: produccion
       limite:
         description: 'Máximo de posiciones'
-        default: '6000'
+        default: '100000'
       minutos:
-        description: 'Máximo de minutos (hasta 340)'
-        default: '150'
+        description: 'Máximo de minutos (hasta 330)'
+        default: '330'
 
 concurrency:
   group: lichess-noche
@@ -53,6 +53,8 @@ jobs:
           echo "URL=$(cat supabase/.temp/pooler-url)" >> "$GITHUB_ENV"
       - name: Descargar lo que falta
         env:
-          LIMITE: ${{ inputs.limite || '6000' }}
-          MAX_MINUTOS: ${{ inputs.minutos || '150' }}
+          # Por la noche, todo lo que falte de una tacada (hasta 5 horas y media, el
+          # máximo cómodo de GitHub). Una noche normal solo trae lo nuevo: minutos.
+          LIMITE: ${{ inputs.limite || '100000' }}
+          MAX_MINUTOS: ${{ inputs.minutos || '330' }}
         run: ./tools/lichess-noche.sh

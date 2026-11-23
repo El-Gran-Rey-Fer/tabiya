@@ -5,8 +5,8 @@
 # espera un minuto. Se para a las MAX_MINUTOS para no comerse la noche.
 # Uso: URL=postgres://... ./tools/lichess-noche.sh   (PGPASSWORD en el entorno)
 set -euo pipefail
-LIMITE=${LIMITE:-6000}
-MAX_MINUTOS=${MAX_MINUTOS:-150}
+LIMITE=${LIMITE:-100000}
+MAX_MINUTOS=${MAX_MINUTOS:-330}
 fin=$(( $(date +%s) + MAX_MINUTOS * 60 ))
 
 psql "$URL" -v ON_ERROR_STOP=1 -v limite="$LIMITE" -v prueba="${PRUEBA:-0}" -At -F $'\t' -f "$(dirname "$0")/lichess-pendientes.sql" > pendientes.tsv
