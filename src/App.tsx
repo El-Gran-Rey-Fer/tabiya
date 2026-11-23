@@ -6,7 +6,7 @@ import { Icon, type IconName } from './components/Icon';
 import { useThemePref, type ThemePref } from './lib/useTheme';
 import { useSoundEnabled } from './lib/sound';
 import { NOTATIONS, sanIn, useNotation } from './lib/notation';
-import { ALL_RATINGS, ALL_SPEEDS, RATING_TOPS, levelLabel, useLichessLevel } from './lib/explorer';
+import { ALL_RATINGS, ALL_SPEEDS, RATING_TOPS, useLichessLevel } from './lib/explorer';
 import type { Session } from '@supabase/supabase-js';
 import { OfflineStatus } from './components/OfflineStatus';
 import { FeedbackModal } from './components/FeedbackModal';
@@ -240,7 +240,6 @@ function LichessLevelPicker() {
           <button key={s} className="chip-toggle" aria-pressed={level.speeds.includes(s)} onClick={() => toggleSpeed(s)}>{t(`ritmo.${s}` as never)}</button>
         ))}
       </div>
-      <p className="muted" style={{ margin: 0 }}>{t('ajustes.nivelNota', { nivel: levelLabel(level, t as never) })}</p>
     </section>
   );
 }
