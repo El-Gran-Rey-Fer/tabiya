@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './Board';
 import { GamePanel } from './GamePanel';
 import { TreeView } from './TreeView';
@@ -179,10 +179,21 @@ export function Explorer({ rep, onSave, repertoireId, onTrainBranch, canEdit = t
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // Al llegar a una posición concreta (desde Estadísticas, Partidas u Hoy), el tablero a la vista:
+  // en el móvil la página se quedaba abajo, donde estaba el enlace.
+  const boardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!startAt) return;
+    const el = boardRef.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + window.scrollY - 8;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'instant' as ScrollBehavior });
+  }, [startAt]);
+
   return (
     <>
     <main>
-      <div className="board-wrap">
+      <div className="board-wrap" ref={boardRef}>
         <Board reset={tick} fen={fen} orientation={rep.color} lastMove={lastMove} onMove={play} />
         <GamePanel tree={tree} current={current} base={base} notice={notice} onSelect={select} pending={pendingKeys}>
           {onSave && (
