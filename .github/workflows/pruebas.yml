@@ -52,7 +52,7 @@ jobs:
           echo "Vista previa: $url"
           code=$(curl -s -o /tmp/r -w '%{http_code}' -H "x-vercel-protection-bypass: ${VERCEL_BYPASS}" "$url/version.json")
           echo "Respuesta: $code $(head -c 120 /tmp/r)"
-          if [ "$code" = "401" ] || [ "$code" = "403" ]; then
+          if [ "$code" = "401" ] || [ "$code" = "403" ] || [ "$code" = "302" ]; then
             echo "::error::La vista previa está protegida por Vercel: hace falta el secreto VERCEL_AUTOMATION_BYPASS_SECRET (Vercel > Settings > Deployment Protection > Protection Bypass for Automation)"; exit 1
           fi
           for i in $(seq 1 60); do
