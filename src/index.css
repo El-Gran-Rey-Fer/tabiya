@@ -506,3 +506,6 @@ p.small, span.small { font-size: 0.85rem; }
 .lichess-moves .tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-share-toggle { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
 .lichess-moves .n { text-align: right; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.study-limit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.study-settings .study-limit-note { flex-basis: 100%; margin: 0; }
+.study-limit input[type=number] { width: 4.5em; }
