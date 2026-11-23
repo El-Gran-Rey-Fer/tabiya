@@ -6,6 +6,7 @@
 
 import { cardKey, isDue, isLearned, isNew, MANUAL_FIRST_SUCCESSES, recentlyCorrect, type CardRow } from './srs';
 import { moveNumber, pathTo, type Tree, type TreeNode } from './tree';
+import { shareOf, type ExplorerData } from './explorer';
 
 export type Status = 'due' | 'new' | 'later';
 
@@ -23,6 +24,8 @@ export interface Plan {
   moveInfo: Map<string, MoveInfo>;
   /** En cada posición del plan, la jugada tuya que toca: la que vence, si no la nueva, si no la que aún afianzas. */
   pendingMove: Map<string, string>;
+  /** Con orden por frecuencia: con qué frecuencia se llega a cada nodo (ver reachOf). */
+  reach?: Map<string, number>;
 }
 
 export interface MoveInfo { status: Status; weak: boolean; learned: boolean; card: CardRow | undefined }
@@ -35,6 +38,12 @@ export interface PlanOptions {
   branch?: string;
   /** Solo lo que toca hoy, o solo lo nuevo: lo demás cuenta como "más adelante" (no se pide ni alarga la línea). */
   only?: 'due' | 'new';
+  /** Frecuencia con la que se llega a cada nodo (reachOf). Sin ella, todo como si fuera 1. */
+  reach?: Map<string, number>;
+  /** Lo nuevo, de lo más frecuente a lo menos (necesita `reach`); si no, en el orden del libro. */
+  byFrequency?: boolean;
+  /** Fracción mínima (0,01 = 1 %): las posiciones a las que se llega menos no entran. Con rama, no se aplica. */
+  minShare?: number;
 }
 
 /** El nodo donde se despliega una posición (las transposiciones apuntan a él). */
@@ -71,7 +80,8 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
     if (visited.has(n.id)) continue;
     visited.add(n.id);
     routeOf.set(n.id, route);
-    if (isCard(n) && depthOf(tree, n) <= maxDepth) {
+    const often = !opts.minShare || opts.branch !== undefined || (opts.reach?.get(n.id) ?? 1) >= opts.minShare;
+    if (isCard(n) && depthOf(tree, n) <= maxDepth && often) {
       // Cada jugada tuya en esta posición tiene su tarjeta; la posición toma lo más urgente.
       let due: number | undefined;
       let learned = true, failed = false;
@@ -116,12 +126,61 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
     }
   }
   if (!order.some((o) => o.status !== 'later')) pendingBelow.delete('');
-  return { order, statusOf, pendingBelow, weak, routeOf, moveInfo, pendingMove };
+  return { order, statusOf, pendingBelow, weak, routeOf, moveInfo, pendingMove, reach: opts.byFrequency ? opts.reach : undefined };
+}
+
+/** El elemento con más frecuencia (el primero si empatan o no hay datos). */
+function mostFrequent<T>(items: T[], reachOf: (x: T) => number | undefined): T | undefined {
+  let best: T | undefined, bestR = -1;
+  for (const x of items) { const r = reachOf(x) ?? 1; if (r > bestR) { best = x; bestR = r; } }
+  return best;
+}
+
+/**
+ * Con qué frecuencia se llega a cada posición del árbol: el producto de los
+ * porcentajes de Lichess de las jugadas del rival por el camino (las tuyas
+ * cuentan entero: las eliges tú). Sin datos suficientes en una posición, se
+ * hereda la de la anterior. Una posición a la que se llega por varios caminos
+ * (transposición) toma el más frecuente. Clave: id del nodo.
+ */
+export function reachOf(tree: Tree, dataOf: (epd: string) => ExplorerData | undefined): Map<string, number> {
+  const own = new Map<string, number>();
+  const viaTransposition = new Map<string, number>(); // nodo donde se despliega → mejor frecuencia por otro camino
+  const eff = (n: TreeNode) => Math.max(own.get(n.id) ?? 0, viaTransposition.get(n.id) ?? 0);
+  // Una transposición puede subir la frecuencia de todo lo que cuelga de su posición: se repite hasta que no cambia.
+  for (let pass = 0; pass < 6; pass++) {
+    own.set('', 1);
+    const stack: TreeNode[] = [tree.root];
+    while (stack.length) {
+      const n = stack.pop()!;
+      const r = eff(n);
+      for (const c of n.children) {
+        const share = c.move!.ours ? 1 : shareOf(dataOf(c.move!.from), c.move!.san) ?? 1;
+        own.set(c.id, r * share);
+        stack.push(c);
+      }
+    }
+    let changed = false;
+    for (const n of tree.byId.values()) {
+      if (n.transposedTo === undefined) continue;
+      const r = own.get(n.id) ?? 0;
+      if (r > (viaTransposition.get(n.transposedTo) ?? 0) + 1e-12) { viaTransposition.set(n.transposedTo, r); changed = true; }
+    }
+    if (!changed) break;
+  }
+  const out = new Map<string, number>();
+  for (const n of tree.byId.values()) out.set(n.id, eff(n));
+  return out;
 }
 
 /** Primera nueva: antes las que ya has fallado (p. ej. donde te saliste en una partida). */
 export function firstNew(plan: Plan): TreeNode | undefined {
-  return (plan.order.find((o) => o.status === 'new' && o.failed) ?? plan.order.find((o) => o.status === 'new'))?.node;
+  const fresh = plan.order.filter((o) => o.status === 'new');
+  const failed = fresh.filter((o) => o.failed);
+  const pool = failed.length ? failed : fresh;
+  // Por frecuencia: la línea nueva a la que más se llega. Desde ahí se completa entera (continueLine).
+  if (plan.reach) return mostFrequent(pool, (o) => plan.reach!.get(o.node.id))?.node;
+  return pool[0]?.node;
 }
 
 /** Siguiente posición a repasar: la primera que toca hoy; si no hay, la primera nueva. */
@@ -145,7 +204,9 @@ export function reviewAhead(plan: Plan): { node: TreeNode; due: number } | undef
  */
 export function continueLine(tree: Tree, plan: Plan, at: TreeNode): TreeNode | undefined {
   const base = canonical(tree, at);
-  return base.children.find((c) => plan.pendingBelow.has(canonical(tree, c).id));
+  const next = base.children.filter((c) => plan.pendingBelow.has(canonical(tree, c).id));
+  // Por frecuencia: por la respuesta más habitual del rival.
+  return plan.reach ? mostFrequent(next, (c) => plan.reach!.get(c.id)) : next[0];
 }
 
 /** Contadores: por repasar hoy, y el total repartido en aprendidas, aprendiendo y sin ver. */

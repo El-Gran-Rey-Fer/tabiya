@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { importPgn } from './repertoire';
 import { buildTree } from './tree';
-import { buildPlan as buildPlanRaw, continueLine, counts, nextTarget, reviewAhead, type PlanOptions } from './study';
+import { buildPlan as buildPlanRaw, continueLine, counts, firstNew, nextTarget, reachOf, reviewAhead, type PlanOptions } from './study';
 import { cardKey, grade, isDue, isNew, previewed, type CardRow } from './srs';
 import type { Tree } from './tree';
 
@@ -239,5 +239,42 @@ describe('lo aprendido va por jugada, común a todos los repertorios', () => {
     const c = counts(plan);
     expect(c.unseen).toBe(1);
     expect(c.learned + c.learning).toBe(3);
+  });
+});
+
+describe('orden por frecuencia (datos de Lichess)', () => {
+  // Tras 1.e4, los rivales juegan 1...e5 el 60 % y 1...c5 el 40 %; en el libro, c5 va primero.
+  const lichess = (tree: Tree) => {
+    const afterE4 = tree.byId.get('e2e4')!.epd;
+    return reachOf(tree, (epd) => (epd === afterE4 ? { total: 100, moves: [{ uci: 'e7e5', san: 'e5', n: 60 }, { uci: 'c7c5', san: 'c5', n: 40 }] } : undefined));
+  };
+  const known = (tree: Tree) => new Map<string, CardRow>([[tree.root.epd, grade(undefined, tree.root.epd, true, now)]]);
+
+  it('la frecuencia es el producto de las jugadas del rival; sin datos, se hereda', () => {
+    const { tree } = setup();
+    const reach = lichess(tree);
+    expect(reach.get('e2e4')).toBe(1);
+    expect(reach.get('e2e4 e7e5')).toBeCloseTo(0.6);
+    expect(reach.get('e2e4 c7c5 d2d4 c5d4')).toBeCloseTo(0.4);
+  });
+
+  it('lo nuevo empieza por la línea más frecuente y sigue por la respuesta más habitual', () => {
+    const { tree } = setup();
+    const reach = lichess(tree);
+    const book = buildPlan(tree, known(tree), { maxDepth: 0, now, reach });
+    expect(firstNew(book)!.id).toBe('e2e4 c7c5');
+    const freq = buildPlan(tree, known(tree), { maxDepth: 0, now, reach, byFrequency: true });
+    expect(firstNew(freq)!.id).toBe('e2e4 e7e5');
+    expect(continueLine(tree, freq, tree.byId.get('e2e4')!)!.move!.san).toBe('e5');
+  });
+
+  it('con un mínimo, lo poco frecuente no entra; entrenando una rama, sí', () => {
+    const { tree } = setup();
+    const reach = lichess(tree);
+    const plan = buildPlan(tree, known(tree), { maxDepth: 0, now, reach, minShare: 0.5 });
+    expect(plan.order.some((o) => o.node.id.startsWith('e2e4 c7c5'))).toBe(false);
+    expect(plan.order.some((o) => o.node.id.startsWith('e2e4 e7e5'))).toBe(true);
+    const branch = buildPlan(tree, known(tree), { maxDepth: 0, now, reach, minShare: 0.5, branch: 'e2e4 c7c5' });
+    expect(branch.order.length).toBeGreaterThan(0);
   });
 });

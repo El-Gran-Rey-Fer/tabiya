@@ -5,10 +5,16 @@ export interface StudySettings {
   maxDepth: number;
   /** Esperar a "Siguiente" al acabar cada línea */
   pauseAtEnd: boolean;
+  /** Lo nuevo: en el orden del libro, o primero las líneas a las que más se llega (datos de Lichess) */
+  order: 'book' | 'frequent';
+  /** Solo posiciones a las que se llega en al menos este % de las partidas (0 = todas) */
+  minSharePct: number;
 }
 
 const KEY = 'tabiya-ajustes-estudio';
-const DEFAULTS: StudySettings = { maxDepth: 8, pauseAtEnd: true };
+const DEFAULTS: StudySettings = { maxDepth: 0, pauseAtEnd: true, order: 'book', minSharePct: 0 };
+/** Opciones de frecuencia mínima, en %. */
+export const MIN_SHARE_OPTIONS = [0, 0.5, 1, 2, 5];
 
 function read(): StudySettings {
   try {
