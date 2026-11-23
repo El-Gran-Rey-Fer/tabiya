@@ -14,8 +14,6 @@ on:
         type: choice
         options: [produccion, staging]
         default: produccion
-  push: # temporal, para probar en staging antes de mergear
-    branches: [lichess-noche]
 
 concurrency:
   group: lichess-noche
@@ -41,14 +39,11 @@ jobs:
           STAGING_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
           STAGING_REF: ${{ vars.STAGING_PROJECT_REF }}
         run: |
-          DEST="${{ inputs.destino }}"; [ "${{ github.event_name }}" = "push" ] && DEST=staging
+          DEST="${{ inputs.destino }}"
           echo "Destino: ${DEST:-produccion}"
           if [ "$DEST" = "staging" ]; then REF="$STAGING_REF"; PW="$STAGING_PASSWORD"; else REF=bkmlixsqltzpbtghsvmo; PW="$PROD_PASSWORD"; fi
           supabase link --project-ref "$REF" --password "$PW"
           echo "PGPASSWORD=$PW" >> "$GITHUB_ENV"
           echo "URL=$(cat supabase/.temp/pooler-url)" >> "$GITHUB_ENV"
       - name: Descargar lo que falta
-        env:
-          LIMITE: ${{ github.event_name == 'push' && '40' || '6000' }}
-          PRUEBA: ${{ github.event_name == 'push' && '1' || '0' }}
         run: ./tools/lichess-noche.sh
