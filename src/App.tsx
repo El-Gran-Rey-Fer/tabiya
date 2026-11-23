@@ -6,6 +6,7 @@ import { Icon, type IconName } from './components/Icon';
 import { useThemePref, type ThemePref } from './lib/useTheme';
 import { useSoundEnabled } from './lib/sound';
 import { NOTATIONS, sanIn, useNotation } from './lib/notation';
+import { ALL_RATINGS, ALL_SPEEDS, RATING_TOPS, levelLabel, useLichessLevel } from './lib/explorer';
 import type { Session } from '@supabase/supabase-js';
 import { OfflineStatus } from './components/OfflineStatus';
 import { FeedbackModal } from './components/FeedbackModal';
@@ -205,6 +206,45 @@ function NotationPicker() {
   );
 }
 
+/** Nivel y ritmos de los rivales de Lichess que cuentan: porcentajes, huecos y orden por frecuencia. */
+function LichessLevelPicker() {
+  const { t } = useTranslation();
+  const [level, setLevel] = useLichessLevel();
+  const from = level.ratings[0];
+  const to = RATING_TOPS[ALL_RATINGS.indexOf(level.ratings[level.ratings.length - 1])];
+  const setRange = (f: number, tp: number) => {
+    const ratings = ALL_RATINGS.filter((r) => r >= f && r < tp);
+    if (ratings.length) setLevel({ ...level, ratings });
+  };
+  const toggleSpeed = (s: string) => {
+    const speeds = level.speeds.includes(s) ? level.speeds.filter((x) => x !== s) : [...level.speeds, s];
+    if (speeds.length) setLevel({ ...level, speeds });
+  };
+  return (
+    <section className="lichess-level">
+      <span className="theme-label">{t('ajustes.nivelLichess')}</span>
+      <div className="level-range">
+        <label>{t('ajustes.eloDesde')}{' '}
+          <select value={from} onChange={(e) => { const f = Number(e.target.value); setRange(f, to > f ? to : RATING_TOPS.find((x) => x > f)!); }}>
+            {ALL_RATINGS.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </label>
+        <label>{t('ajustes.eloHasta')}{' '}
+          <select value={to} onChange={(e) => { const tp = Number(e.target.value); setRange(from < tp ? from : Math.max(...ALL_RATINGS.filter((r) => r < tp)), tp); }}>
+            {RATING_TOPS.map((r) => <option key={r} value={r}>{r === 3200 ? t('ajustes.sinTope') : r}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="level-speeds">
+        {ALL_SPEEDS.map((s) => (
+          <label key={s}><input type="checkbox" checked={level.speeds.includes(s)} onChange={() => toggleSpeed(s)} /> {t(`ritmo.${s}` as never)}</label>
+        ))}
+      </div>
+      <p className="muted" style={{ margin: 0 }}>{t('ajustes.nivelNota', { nivel: levelLabel(level, t as never) })}</p>
+    </section>
+  );
+}
+
 function Settings({ session, onFeedback }: { session: Session; onFeedback: () => void }) {
   const { t } = useTranslation();
   return (
@@ -216,6 +256,7 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
       </section>
       <SoundPicker />
       <NotationPicker />
+      <LichessLevelPicker />
       {Object.keys(IDIOMAS).length > 1 && (
         <section>
           <h3>{t('ajustes.idioma')}</h3>

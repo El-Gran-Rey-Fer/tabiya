@@ -506,3 +506,5 @@ p.small, span.small { font-size: 0.85rem; }
 .lichess-moves .tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-share-toggle { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
 .lichess-moves .n { text-align: right; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.lichess-level .level-range, .lichess-level .level-speeds { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0; }
