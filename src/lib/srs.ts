@@ -44,10 +44,11 @@ export const isLearned = (c: CardRow | undefined) =>
   !!c?.fsrs && c.fsrs.state === State.Review && c.fsrs.scheduled_days >= LEARNED_DAYS;
 
 /**
- * Tras ver una jugada nueva con la flecha, se pregunta sin flecha en cuanto
- * acaba la línea (no a los 10 minutos: en el móvil, las sesiones son cortas).
+ * Tras ver una jugada nueva con la flecha, vuelve a los 10 minutos para
+ * probarla sin flecha (preguntar lo que acabas de ver no prueba nada). Como
+ * se guarda que la has visto, vale aunque cierres y sigas en otro dispositivo.
  */
-export const PREVIEW_MINUTES = 0;
+export const PREVIEW_MINUTES = 10;
 
 /** Clave de una tarjeta: posición y jugada. */
 export const cardKey = (epd: string, to: string) => `${epd}|${to}`;

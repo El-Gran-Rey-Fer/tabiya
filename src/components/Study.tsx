@@ -215,7 +215,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     cardsRef.current = next;
     setCards(next);
     // Verla con la flecha no es un acierto ni va al historial, pero se guarda que la has visto:
-    // en cuanto acabe la línea (aquí o en otro dispositivo) te la pregunta sin flecha.
+    // a los 10 minutos (aquí o en otro dispositivo) te la pregunta sin flecha.
     if (source === 'learn') {
       saveReview(repertoireId, row, { correct: true, source, responseMs: 0, log: false })
         .catch((e) => setError(t('estudio.errorGuardar', { error: e instanceof Error ? e.message : String(e) })));

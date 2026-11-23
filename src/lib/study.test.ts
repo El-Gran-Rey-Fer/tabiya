@@ -118,12 +118,13 @@ describe('plan de repaso', () => {
     expect(continueLine(tree, plan, tree.root)!.move!.san).toBe('e4');
   });
 
-  it('vista con la flecha: no se puntúa, se guarda y se pregunta en cuanto acaba la línea', () => {
+  it('vista con la flecha: no se puntúa, se guarda y vuelve a los 10 minutos', () => {
     const v = previewed('x', now);
     expect(v.successes).toBe(0);
     expect(v.seen).toBe(now.toISOString());
     expect(isNew(v)).toBe(false);
-    expect(isDue(v, now)).toBe(true);
+    expect(isDue(v, now)).toBe(false);
+    expect(isDue(v, new Date(now.getTime() + 11 * 60e3))).toBe(true);
     expect(grade(v, 'x', true, new Date(now.getTime() + 60e3)).successes).toBe(1);
   });
 
@@ -135,7 +136,7 @@ describe('plan de repaso', () => {
     expect(again.fsrs).toEqual(failed.fsrs); // el historial del algoritmo se conserva
     expect(again.failures).toBe(1);
     expect(isNew(again)).toBe(false);
-    expect(isDue(again, later(2))).toBe(true);
+    expect(isDue(again, later(13))).toBe(true);
   });
 
   it('acierto y fallo', () => {
