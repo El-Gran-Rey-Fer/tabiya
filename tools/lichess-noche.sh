@@ -21,7 +21,7 @@ while IFS=$'\t' read -r epd r s; do
     case "$res" in
       *'"error": "rate"'*) esperas=$((esperas + 1)); sleep 60 ;;
       *'"error": "sin_token"'*) echo "::error::Falta el token de Lichess en el Vault"; exit 1 ;;
-      *error*) errores=$((errores + 1)); break ;;
+      *error*) errores=$((errores + 1)); [ "$errores" -le 3 ] && echo "Error en $epd: $res"; break ;;
       *) hechas=$((hechas + 1)); break ;;
     esac
   done
