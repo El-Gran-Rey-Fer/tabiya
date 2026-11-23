@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n, { cambiarIdioma, IDIOMAS, type Idioma } from './i18n';
 import { Login, signOut } from './components/Auth';
@@ -23,7 +23,7 @@ import { RepStats } from './components/RepStats';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
-import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove } from './lib/store';
+import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, markMove } from './lib/store';
 import { useSession } from './lib/useSession';
 
 interface Open {
@@ -287,7 +287,8 @@ function OpenRepertoire({ open, onBack, onReload }: {
   const { t } = useTranslation();
   const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
   // false = explorando; { branch } = estudiando (sin branch, todo el repertorio)
-  const [studying, setStudying] = useState<false | { branch?: string }>(open.mode === 'study' ? {} : false);
+  const [studying, setStudying] = useState<false | { branch?: string; onlyImportant?: boolean }>(open.mode === 'study' ? {} : false);
+  const hasImportant = useMemo(() => [...open.repertoire.moves.values()].some((l) => l.some((m) => m.important)), [open.repertoire]);
   const [stats, setStats] = useState(open.mode === 'stats');
   const [startAt, setStartAt] = useState(open.startAt);
   const online = useOnline();
@@ -295,8 +296,8 @@ function OpenRepertoire({ open, onBack, onReload }: {
 
   if (studying)
     return (
-      <Study key={studying.branch ?? ''} repertoireId={open.id} rep={open.repertoire} branch={studying.branch}
-        title={studying.branch ? t('repertorio.entrenarRama') : t('repertorio.estudiar')}
+      <Study key={(studying.branch ?? '') + (studying.onlyImportant ? '*' : '')} repertoireId={open.id} rep={open.repertoire} branch={studying.branch} onlyImportant={studying.onlyImportant}
+        title={studying.branch ? t('repertorio.entrenarRama') : studying.onlyImportant ? t('repertorio.estudiarImportante') : t('repertorio.estudiar')}
         subtitle={studying.branch ? `${open.name}: ${lineText(buildTree(open.repertoire), studying.branch)}` : open.name}
         onExit={() => setStudying(false)} onShowTree={() => setStudying(false)} />
     );
@@ -319,6 +320,7 @@ function OpenRepertoire({ open, onBack, onReload }: {
         <button className="with-ico" onClick={onBack}><Icon name="back" />{t('repertorio.misRepertorios')}</button>
         <h2>{open.name}</h2>
         <button className="with-ico" onClick={() => setStats(true)}><Icon name="chart" />{t('repertorio.estadisticas')}</button>
+        {hasImportant && <button className="with-ico" disabled={!cards} title={t('repertorio.estudiarImportanteTitulo')} onClick={() => setStudying({ onlyImportant: true })}><Icon name="star" />{t('repertorio.importante')}</button>}
         <button className="primary with-ico" disabled={!cards} onClick={() => setStudying({})}><Icon name="play" />{t('repertorio.estudiar')}</button>
         <button disabled={!online} title={online ? t('repertorio.propiedades') : needsOnline()} onClick={() => setModal('props')} className="icon" aria-label={t('repertorio.propiedades')}><Icon name="gear" /></button>
         <button disabled={!online} title={online ? t('repertorio.anadirPgn') : needsOnline()} onClick={() => setModal('add')} className="icon" aria-label={t('repertorio.anadirPgn')}><Icon name="upload" /></button>
@@ -328,7 +330,8 @@ function OpenRepertoire({ open, onBack, onReload }: {
       <Explorer key={startAt ?? ''} rep={open.repertoire} repertoireId={open.id} startAt={startAt} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { await addMoves(open.id, moves, open.repertoire); await onReload(); }}
         onDelete={async (move) => { const gone = await deleteFrom(open.id, open.repertoire, move); await onReload(); return gone; }}
         onRestore={async (moves) => { await addMoves(open.id, moves); await onReload(); }}
-        onPromote={async (move) => { await promoteMove(open.id, open.repertoire, move); await onReload(); }} />
+        onPromote={async (move) => { await promoteMove(open.id, open.repertoire, move); await onReload(); }}
+        onMark={async (move, mark) => { await markMove(open.id, move, mark); await onReload(); }} />
       {modal === 'props' && (
         <PropertiesModal id={open.id} name={open.name} color={open.repertoire.color}
           onClose={() => setModal(null)} onSaved={() => { setModal(null); onReload(); }} />

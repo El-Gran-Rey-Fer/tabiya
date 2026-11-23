@@ -9,7 +9,7 @@ import { PositionStats } from './PositionStats';
 import { cardKey, type CardRow } from '../lib/srs';
 import { bookMovesAt, loadCards } from '../lib/store';
 import { fetchMissing, gapsAt, levelLabel, loadCached, rivalPositions, shareOf, useLichessLevel, type ExplorerData, type FetchStop } from '../lib/explorer';
-import { buildPlan } from '../lib/study';
+import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, pruneFrom, withMoves, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
 import { Icon } from './Icon';
@@ -26,7 +26,7 @@ const parentId = (id: string) => id.split(' ').slice(0, -1).join(' ');
  * Con onSave se puede activar el modo introducir: las jugadas que no están en el
  * libro se añaden como provisionales hasta que se guardan o se descartan.
  */
-export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, repertoireId, onTrainBranch, canEdit = true, startAt }: {
+export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onMark, repertoireId, onTrainBranch, canEdit = true, startAt }: {
   rep: Repertoire; onSave?: (moves: RepMove[]) => Promise<void>;
   /** Borrar una jugada y lo que cuelga de ella; devuelve lo borrado (para deshacer) */
   onDelete?: (move: RepMove) => Promise<RepMove[]>;
@@ -34,6 +34,8 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, repertoi
   onRestore?: (moves: RepMove[]) => Promise<void>;
   /** Hacer principal una jugada */
   onPromote?: (move: RepMove) => Promise<void>;
+  /** Marcar o desmarcar ⭐ importante o sin estudiar */
+  onMark?: (move: RepMove, mark: { important?: boolean; noStudy?: boolean }) => Promise<void>;
   /** Con repertorio guardado: se cargan tus datos de repaso de cada posición */
   repertoireId?: string;
   /** Entrenar solo la rama de la posición actual */
@@ -86,6 +88,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, repertoi
   const shown = useMemo(() => withMoves(rep, pending), [rep, pending]);
   const pendingKeys = useMemo(() => new Set(pending.map((p) => moveKey(p.move))), [pending]);
   const tree = useMemo(() => buildTree(shown), [shown]);
+  const marks = useMemo(() => marksOf(tree), [tree]);
   const [current, setCurrent] = useState(() => {
     if (!startAt) return '';
     for (const n of tree.byId.values()) if (n.epd === startAt && n.transposedTo === undefined) return n.id;
@@ -122,10 +125,19 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, repertoi
   }, [undo]);
   const editable = (n: TreeNode) => canEdit && !introducing && !pendingKeys.has(moveKey(n.move!));
   const menuOf = (n: TreeNode) => {
-    const items: { label: string; icon: 'promote' | 'trash' | 'copy'; onClick: () => void; danger?: boolean }[] = [];
+    const items: { label: string; icon: 'promote' | 'trash' | 'copy' | 'star' | 'eyeOff' | 'eye'; onClick: () => void; danger?: boolean }[] = [];
     const siblings = canonicalOf(tree.byId.get(parentId(n.id)) ?? tree.root).children;
     if (onPromote && editable(n) && siblings[0]?.id !== n.id) {
       items.push({ label: t('arbol.promover'), icon: 'promote', onClick: () => run(() => onPromote(n.move!)) });
+    }
+    if (onMark && editable(n)) {
+      const m = n.move!;
+      items.push(m.important
+        ? { label: t('arbol.quitarImportante'), icon: 'star', onClick: () => run(() => onMark(m, { important: false })) }
+        : { label: t('arbol.marcarImportante'), icon: 'star', onClick: () => run(() => onMark(m, { important: true })) });
+      items.push(m.noStudy
+        ? { label: t('arbol.volverEstudiar'), icon: 'eye', onClick: () => run(() => onMark(m, { noStudy: false })) }
+        : { label: t('arbol.noEstudiar'), icon: 'eyeOff', onClick: () => run(() => onMark(m, { noStudy: true })) });
     }
     if (onDelete && editable(n)) {
       items.push({ label: t('arbol.borrarDesde'), icon: 'trash', danger: true, onClick: () => {
@@ -289,7 +301,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, repertoi
             <input type="checkbox" checked={showShares} onChange={(e) => setShowShares(e.target.checked)} /> {t('lichess.porcentajes')}
           </label>
         )}
-        <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} menuOf={menuOf}
+        <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} menuOf={menuOf} marks={marks}
           shareOf={repertoireId && showShares ? (n) => {
             // Solo donde el rival tiene varias jugadas en tu libro: ahí es donde importa.
             const parent = tree.byId.get(n.id.split(' ').slice(0, -1).join(' ')) ?? tree.root;

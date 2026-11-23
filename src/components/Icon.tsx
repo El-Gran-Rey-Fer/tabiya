@@ -23,12 +23,15 @@ const PATHS = {
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   promote: 'M12 20V9M7 14l5-5 5 5M5 4h14',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
+  eyeOff: 'M3 3l18 18M10.6 6.1A9.7 9.7 0 0 1 12 6c5 0 9 6 9 6a15.6 15.6 0 0 1-2.4 3M6.6 7.6C4.4 9.2 3 12 3 12s4 6 9 6a8.6 8.6 0 0 0 4.4-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  eye: 'M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
 } as const;
 
 export type IconName = keyof typeof PATHS;
 
-export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
-  const filled = name === 'play';
+export function Icon({ name, size = 18, filled: fill }: { name: IconName; size?: number; filled?: boolean }) {
+  const filled = fill ?? name === 'play';
   return (
     <svg className="ico" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"
       fill={filled ? 'currentColor' : 'none'} stroke={filled ? 'none' : 'currentColor'}

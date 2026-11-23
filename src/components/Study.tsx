@@ -6,7 +6,7 @@ import { GamePanel } from './GamePanel';
 import { boardMove, type RepMove, type Repertoire } from '../lib/repertoire';
 import { cardKey, grade, previewed, type CardRow } from '../lib/srs';
 import { loadCards, saveReview } from '../lib/store';
-import { buildPlan, canonical, continueLine, counts, firstNew, nextTarget, reachOf, reviewAhead, stepDelay, STEP_NORMAL_MS, type Plan, type PlanOptions } from '../lib/study';
+import { buildPlan, canonical, continueLine, counts, firstNew, marksOf, nextTarget, reachOf, reviewAhead, stepDelay, STEP_NORMAL_MS, type Plan, type PlanOptions } from '../lib/study';
 import { type TreeNode, buildTree, pathTo } from '../lib/tree';
 import { MIN_SHARE_OPTIONS, useStudySettings, type StudyLimit } from '../lib/useStudySettings';
 import { fetchMissing, loadCached, rivalPositions, useLichessLevel, type ExplorerData, type FetchStop } from '../lib/explorer';
@@ -31,7 +31,7 @@ function arrowOf(m: RepMove) {
  * jugada. Acierto o fallo se puntúa solo; la línea sigue mientras haya algo
  * pendiente debajo. El árbol no se ve.
  */
-export function Study({ repertoireId, rep, onExit, branch, only, onFinished, title, subtitle, onShowTree }: {
+export function Study({ repertoireId, rep, onExit, branch, only, onFinished, title, subtitle, onShowTree, onlyImportant }: {
   repertoireId: string; rep: Repertoire; onExit: () => void;
   /** Encabezado de la sesión ("Estudiar", "Practicar todo"…) y debajo, el repertorio o la rama */
   title: string; subtitle?: string;
@@ -43,9 +43,12 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   only?: 'due' | 'new';
   /** Se llama cuando ya no queda nada de lo pedido en este repertorio. */
   onFinished?: () => void;
+  /** Solo lo importante (⭐): la línea hasta cada una y lo que cuelga de ella */
+  onlyImportant?: boolean;
 }) {
   const { t } = useTranslation();
   const tree = useMemo(() => buildTree(rep), [rep]);
+  const marks = useMemo(() => marksOf(tree), [tree]);
   const [settings, setSettings] = useStudySettings();
   const [cards, setCards] = useState<Map<string, CardRow> | null>(null);
   const [nodeId, setNodeIdRaw] = useState('');
@@ -124,7 +127,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   const reach = useMemo(() => (wantsLichess && lichess.size ? reachOf(tree, (epd) => lichess.get(epd)) : undefined), [wantsLichess, lichess, tree]);
   if (reach || !wantsLichess) reachRef.current = reach;
   const planOpts = (s: typeof settings, now: Date): PlanOptions => ({
-    maxDepth: s.limit === 'depth' ? s.maxDepth : 0, now, branch, only, reach: reachRef.current,
+    maxDepth: s.limit === 'depth' ? s.maxDepth : 0, now, branch, only, reach: reachRef.current, marks, onlyImportant: onlyImportant && marks.any,
     byFrequency: s.order === 'frequent', minShare: s.limit === 'freq' ? s.minSharePct / 100 : 0,
   });
   const planOptsRef = useRef(planOpts);
