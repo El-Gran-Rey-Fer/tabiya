@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { onSettingsPulled, readSetting, saveSetting } from './settingsSync';
 
 /** Cómo se escriben las piezas: inglesa (N B R Q K), española (C A T D R) o con figuras. */
 export type Notation = 'en' | 'es' | 'fig';
@@ -20,22 +21,21 @@ export function sanIn(san: string, notation: Notation): string {
   return san.replace(/[KQRBN]/g, (p) => map[p]);
 }
 
-const KEY = 'tabiya-notacion';
 const listeners = new Set<() => void>();
 
 function read(): Notation {
-  try {
-    const v = localStorage.getItem(KEY);
-    return NOTATIONS.includes(v as Notation) ? (v as Notation) : 'en';
-  } catch { return 'en'; }
+  const v = readSetting('tabiya-notacion');
+  return NOTATIONS.includes(v as Notation) ? (v as Notation) : 'en';
 }
 let current = read();
+// Llegan los ajustes de la cuenta (elegidos en otro dispositivo).
+if (typeof window !== 'undefined') onSettingsPulled(() => { current = read(); listeners.forEach((l) => l()); });
 
 /** La jugada en la notación elegida en Ajustes. Solo para mostrar: para comparar, la SAN tal cual. */
 export const fmtSan = (san: string) => sanIn(san, current);
 
 export function setNotation(n: Notation) {
-  try { localStorage.setItem(KEY, n); } catch { /* vale para esta sesión */ }
+  saveSetting('tabiya-notacion', n);
   current = n;
   listeners.forEach((l) => l());
 }
