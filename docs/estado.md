@@ -4,7 +4,7 @@ Actualízalo en cada PR. Corto: lo abierto y lo pendiente, no la historia.
 
 ## PR abiertas, en cadena (mergear 69, luego 71, luego 73)
 Al mergear una, cambia la base de la siguiente a `main` y actualízala.
-- **#69 Visor de partida** (rama `visor-partida`). Tablero pequeño y "ver partida" en cada fila de Partidas; arreglo del desplazamiento en el móvil (las cuentas de Partidas ensanchaban la página) y X en el tablero ampliado. CI en verde a 412 y 360 px, pero Fer lo sigue viendo desplazado en su móvil: falta saber si es caché de la PWA o pedir captura y en qué pantalla.
+- **#69 Visor de partida** (rama `visor-partida`). Tablero pequeño y "ver partida" en cada fila de Partidas; arreglo del desplazamiento en el móvil (las cuentas de Partidas ensanchaban la página) y X en el tablero ampliado. Pruebas: `gameLine` y `moveSquares` en vitest (el enroque se dibuja hasta g o c) y Playwright a 412 y 360 px. CI en verde. La cuenta de prueba de las vistas previas ya está configurada (Fer, 24 nov). Fer la sigue viendo desplazada en su móvil: falta confirmarlo con su ancho de pantalla.
 - **#71 Sección Estadísticas** (rama `estadisticas-globales`). Arreglada la página en blanco (un `expected` nulo); `normalizeStats` y un `ErrorBoundary` para que ninguna pantalla deje la app en blanco. CI en verde.
 - **#73 Lichess dentro de la base de datos** (rama `lichess-en-la-base`). `pg_cron` cada minuto, unas 40 posiciones; quita la tarea de Lichess de GitHub. Probado en staging.
   - Pendiente de que Fer apruebe dos cambios: (a) el nivel propio de un usuario solo se baja entero cuando lleva 24 h sin cambiar; antes, bajo demanda como ahora; (b) limpieza semanal de filtros que no tiene puestos nadie (se quedan el de por defecto y el actual de cada usuario).

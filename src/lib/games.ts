@@ -5,6 +5,10 @@ import { t } from '../i18n';
 import { makePgn, parsePgn, startingPosition, type Game, type PgnNodeData } from 'chessops/pgn';
 import { makeSan, parseSan } from 'chessops/san';
 import { epd, type Color, type Repertoire } from './repertoire';
+import { makeFen } from 'chessops/fen';
+import { makeSquare } from 'chessops/util';
+import { castlingSide, type Position } from 'chessops/chess';
+import type { Move } from 'chessops/types';
 
 export type Speed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'correspondence';
 export const speedLabel = (s: Speed) => t(`ritmo.${s}`);
@@ -157,6 +161,14 @@ export function deviation(rep: Repertoire, pgn: string): GameDeviation | undefin
 }
 
 /**
+ * Posición (0 = inicial) con la que se abre el visor: justo antes de la jugada que se salió del libro.
+ * Si la partida no se salió (`inside`), la final.
+ */
+export function viewerPly(d: Pick<GameDeviation, 'kind' | 'ply'>): number {
+  return d.kind === 'inside' ? d.ply : Math.max(0, d.ply - 1);
+}
+
+/**
  * De tus repertorios de ese color, el que mejor encaja con la partida: el que
  * la sigue durante más jugadas. Cada partida cuenta para un solo repertorio.
  * Si ninguno coincide ni en una jugada, se queda sin repertorio.
@@ -178,4 +190,33 @@ export async function fingerprint(g: ParsedGame): Promise<string> {
   const data = new TextEncoder().encode([g.date ?? '', g.white, g.black, moves].join('|'));
   const hash = await crypto.subtle.digest('SHA-256', data);
   return [...new Uint8Array(hash)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Casillas de una jugada tal como se dibujan: el enroque va a la casilla final del rey (chessops lo da como "rey toma torre"). */
+export function moveSquares(pos: Position, move: Move): [string, string] {
+  if (!('from' in move)) return [makeSquare(move.to), makeSquare(move.to)];
+  const from = makeSquare(move.from);
+  const side = castlingSide(pos, move);
+  return [from, side ? (side === 'a' ? 'c' : 'g') + from[1] : makeSquare(move.to)];
+}
+
+/** La partida jugada a jugada: posición antes de cada jugada (fens[0] = inicio), su SAN y sus casillas. */
+export function gameLine(pgn: string): { fens: string[]; sans: string[]; squares: [string, string][] } | undefined {
+  const [game] = parsePgn(pgn);
+  if (!game) return undefined;
+  const start = startingPosition(game.headers);
+  if (start.isErr) return undefined;
+  const pos = start.unwrap();
+  const fens = [makeFen(pos.toSetup())];
+  const sans: string[] = [];
+  const squares: [string, string][] = [];
+  for (const data of game.moves.mainline()) {
+    const move = parseSan(pos, data.san);
+    if (!move) break;
+    sans.push(makeSan(pos, move));
+    squares.push(moveSquares(pos, move));
+    pos.play(move);
+    fens.push(makeFen(pos.toSetup()));
+  }
+  return { fens, sans, squares };
 }

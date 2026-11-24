@@ -259,6 +259,13 @@
     "deshacer": "Deshacer",
     "errorEditar": "No se pudo cambiar el repertorio: {{error}}"
   },
+  "visor": {
+    "entrenar": "Entrenar esta posición",
+    "desviacion": "Donde se salió",
+    "adelante": "Adelante",
+    "verPartida": "ver partida",
+    "ampliar": "Ampliar el tablero de la desviación"
+  },
   "panel": {
     "sinNombre": "Apertura sin nombre",
     "inicial": "Posición inicial",

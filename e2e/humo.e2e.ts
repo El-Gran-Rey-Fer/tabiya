@@ -115,3 +115,67 @@ test('los ajustes van con la cuenta: se ven en otro dispositivo', async ({ page,
   await other.close();
   expect(errors).toEqual([]);
 });
+
+/**
+ * En el móvil nada debe salirse por la derecha: si algo ensancha la página, lo que
+ * va fijo (ventanas, tablero ampliado) se descoloca y hay que desplazarse de lado.
+ * Si falla, dice qué elementos se salen.
+ */
+async function expectNoSideScroll(page: Page, where: string) {
+  const out = await page.evaluate(() => {
+    const w = document.documentElement.clientWidth;
+    const wide = document.documentElement.scrollWidth;
+    const culprits: string[] = [];
+    if (wide > w + 1) {
+      for (const el of Array.from(document.querySelectorAll('body *'))) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.right <= w + 1) continue;
+        // El más profundo: si un hijo también se sale, el culpable es el hijo.
+        if (Array.from(el.children).some((c) => c.getBoundingClientRect().right > w + 1)) continue;
+        const name = (e: Element) => {
+          const cls = typeof e.className === 'string' ? e.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
+          return `${e.tagName.toLowerCase()}${cls ? '.' + cls : ''}`;
+        };
+        const text = (el.textContent ?? '').trim().slice(0, 30);
+        const parents = [el.parentElement, el.parentElement?.parentElement].filter(Boolean).map((e) => name(e!)).join(' < ');
+        culprits.push(`${name(el)} «${text}» en ${parents} (de ${Math.round(r.left)} a ${Math.round(r.right)}px)`);
+        if (culprits.length >= 6) break;
+      }
+    }
+    return { w, wide, culprits };
+  });
+  expect.soft(out.wide, `${where}: la página mide ${out.wide}px y la pantalla ${out.w}px. Se salen: ${out.culprits.join(', ')}`).toBeLessThanOrEqual(out.w + 1);
+}
+
+// 412 px (Pixel 7) y 360 px (los móviles Android más estrechos que se usan).
+for (const width of [412, 360]) test(`en el móvil (${width} px), partidas, visor y estadísticas caben sin desplazarse de lado`, async ({ page }, info) => {
+  test.skip(info.project.name !== 'movil', 'solo en el móvil');
+  await page.setViewportSize({ width, height: 800 });
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await nav(page, 'Partidas').click();
+  await expect(page.locator('.games-loading')).toHaveCount(0, { timeout: 30_000 });
+  await expectNoSideScroll(page, 'Partidas');
+  const ver = page.getByRole('button', { name: 'Ver partida' }).first();
+  if (await ver.count()) {
+    await ver.click();
+    await expect(page.locator('.game-viewer .cg-wrap')).toBeVisible({ timeout: 15_000 });
+    await expectNoSideScroll(page, 'Visor de partida');
+    await page.locator('.modal-close').click();
+  } else info.annotations.push({ type: 'aviso', description: 'La cuenta de prueba no tiene partidas: no se ha probado el visor' });
+
+  await page.goto('/');
+  await openFirstRepertoire(page);
+  await page.locator('button:visible', { hasText: 'Estadísticas' }).first().click();
+  await expect(page.locator('section.stats h3').first()).toBeVisible();
+  await expectNoSideScroll(page, 'Estadísticas del repertorio');
+  const mini = page.locator('.mini-board').first();
+  if (await mini.count()) {
+    await mini.click();
+    await expect(page.locator('.mini-board-big')).toBeVisible();
+    await expectNoSideScroll(page, 'Tablero ampliado');
+    await page.locator('.mini-board-close').click();
+    await expect(page.locator('.mini-board-overlay')).toHaveCount(0);
+  } else info.annotations.push({ type: 'aviso', description: 'Sin tableros pequeños en las estadísticas: no se ha probado el ampliado' });
+  expect(errors).toEqual([]);
+});

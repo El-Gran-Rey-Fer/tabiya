@@ -11,6 +11,7 @@ const PATHS = {
   close: 'M6 6l12 12M18 6L6 18',
   back: 'M15 5l-7 7 7 7',
   prev: 'M15 5l-7 7 7 7',
+  first: 'M17 5l-7 7 7 7M7 5v14',
   next: 'M9 5l7 7-7 7',
   plus: 'M12 5v14M5 12h14',
   book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M9 7h6',
