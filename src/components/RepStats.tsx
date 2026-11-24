@@ -141,20 +141,20 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
       {s.openings.length > 0 && (
         <>
           <h3>{t('stats.porApertura')}</h3>
-          <table className="stats-table">
+          <div className="table-scroll"><table className="stats-table">
             <thead><tr><th>{t('stats.apertura')}</th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.puntuacion')}</th><th>{t('stats.eloRival')}</th></tr></thead>
             <tbody>
               {s.openings.map((o) => (
                 <tr key={o.name}><td>{o.name}</td><td>{numero(o.tally.games)}</td><td>{res(o.tally)}</td><td>{score(o.tally) ?? t('comun.sinDato')} %</td><td>{avgElo(o.tally) ?? t('comun.sinDato')}</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </>
       )}
 
       <h3>{t('stats.cuestan')}</h3>
       {hard.length === 0 ? <p className="muted">{t('stats.sinFallos')}</p> : (
-        <table className="stats-table">
+        <div className="table-scroll"><table className="stats-table">
           <thead><tr><th></th><th>{t('stats.posicion')}</th><th>{t('stats.fallos')}</th><th>{t('stats.intentos')}</th><th></th></tr></thead>
           <tbody>
             {hard.map(({ card, attempts }) => (
@@ -165,7 +165,7 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
     </section>
   );
@@ -185,7 +185,7 @@ function SpotTable({ title, hint, spots, what, onOpenAt, color, arrows }: {
     <>
       <h3>{title}</h3>
       <p className="muted">{hint}</p>
-      <table className="stats-table">
+      <div className="table-scroll"><table className="stats-table">
         <thead><tr><th></th><th>{t('stats.veces')}</th><th>{t('stats.quePaso')}</th><th>{t('stats.resultado')}</th><th>{t('stats.ultima')}</th><th></th></tr></thead>
         <tbody>
           {list.map((x) => (
@@ -196,7 +196,7 @@ function SpotTable({ title, hint, spots, what, onOpenAt, color, arrows }: {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       {spots.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? t('stats.verMenos') : t('stats.verTodas', { count: spots.length })}</button>}
     </>
   );
@@ -238,7 +238,7 @@ function UncoveredTable({ rep, repertoireId, tree, onOpenAt }: { rep: Repertoire
       <p className="muted">{t('stats.noCubresHint')}</p>
       {loading && <p className="muted small">{t('lichess.cargando', { done: state.done, total: state.total })}</p>}
       {list.length > 0 && (
-        <table className="stats-table">
+        <div className="table-scroll"><table className="stats-table">
           <thead><tr><th></th><th>{t('stats.posicion')}</th><th>{t('stats.frecuencia')}</th><th></th></tr></thead>
           <tbody>
             {list.map((u) => {
@@ -253,7 +253,7 @@ function UncoveredTable({ rep, repertoireId, tree, onOpenAt }: { rep: Repertoire
               );
             })}
           </tbody>
-        </table>
+        </table></div>
       )}
     </>
   );
