@@ -572,3 +572,4 @@ p.small, span.small { font-size: 0.85rem; }
 .week-bar span { font-size: 0.65rem; color: var(--muted); margin-top: 4px; white-space: nowrap; }
 .stats-table .stats-actions { white-space: nowrap; }
 .stats-table .stats-actions .link { display: block; }
+.error-screen { display: grid; gap: 10px; justify-items: start; padding: 16px 0; }
