@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+import { Icon } from './Icon';
 import { Chessground } from '@lichess-org/chessground';
 import type { Api } from '@lichess-org/chessground/api';
 import type { DrawShape } from '@lichess-org/chessground/draw';
@@ -56,6 +58,7 @@ function StaticBoard({ fen, orientation, arrows }: { fen: string; orientation: '
  * ratón se amplía al lado; en el móvil, al tocarlo se abre grande en el centro.
  */
 export function MiniBoard({ fen, orientation, arrows, label }: { fen: string; orientation: 'white' | 'black'; arrows?: MiniArrow[]; label?: string }) {
+  const { t } = useTranslation();
   const box = useRef<HTMLButtonElement>(null);
   const [big, setBig] = useState<{ mode: 'hover' | 'tap'; x: number; y: number } | null>(null);
   const hoverable = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)').matches;
@@ -83,8 +86,11 @@ export function MiniBoard({ fen, orientation, arrows, label }: { fen: string; or
       {big && createPortal(big.mode === 'hover'
         ? <div className="mini-board-pop" style={{ left: big.x, top: big.y }}><StaticBoard fen={fen} orientation={orientation} arrows={arrows} /></div>
         : (
-          <div className="mini-board-overlay" onClick={() => setBig(null)}>
-            <div className="mini-board-big"><StaticBoard fen={fen} orientation={orientation} arrows={arrows} /></div>
+          <div className="mini-board-overlay" role="dialog" aria-modal="true" onClick={() => setBig(null)}>
+            <div className="mini-board-big-wrap">
+              <button type="button" className="mini-board-close" aria-label={t('comun.cerrar')} onClick={() => setBig(null)}><Icon name="close" /></button>
+              <div className="mini-board-big"><StaticBoard fen={fen} orientation={orientation} arrows={arrows} /></div>
+            </div>
           </div>
         ), document.body)}
     </>

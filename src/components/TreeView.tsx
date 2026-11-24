@@ -35,7 +35,11 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
   const box = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ node: TreeNode; x: number; y: number } | null>(null);
   const press = useRef<{ timer: number; fired: boolean } | null>(null);
-  const openMenu = (node: TreeNode, x: number, y: number) => { if (menuOf) setMenu({ node, x, y }); };
+  // Al soltar el dedo tras mantener pulsado, el móvil manda un toque a lo que queda debajo (el
+  // fondo del menú): sin esta espera, el menú se cerraba nada más abrirse.
+  const openedAt = useRef(0);
+  const openMenu = (node: TreeNode, x: number, y: number) => { if (menuOf) { openedAt.current = Date.now(); setMenu({ node, x, y }); } };
+  const closeMenu = () => { if (Date.now() - openedAt.current > 600) setMenu(null); };
   useEffect(() => {
     if (!menu) return;
     const close = () => setMenu(null);
@@ -140,7 +144,7 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
       {tree.root.children.map(renderBlock)}
       {menu && items.length > 0 && (
         <>
-          <div className="move-menu-backdrop" onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }} />
+          <div className="move-menu-backdrop" onClick={closeMenu} onContextMenu={(e) => { e.preventDefault(); closeMenu(); }} />
           <div className="move-menu" role="menu" style={menuPosition(menu.x, menu.y, items.length)}>
             <p className="move-menu-title">{(() => { const { number, white } = moveNumber(menu.node.ply, tree.blackStarts); return `${number}${white ? '.' : '...'}${fmtSan(menu.node.move!.san)}`; })()}</p>
             {items.map((it) => (
