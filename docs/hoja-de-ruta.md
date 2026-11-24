@@ -235,6 +235,7 @@ Ideas sin clasificar todavía. Se vacía en el triage.
 
 | Fecha | Idea |
 |---|---|
+| 24 nov | Un solo cálculo de estadísticas: el de cada repertorio y el global funcionan igual y el repertorio es solo un filtro; si se cambia uno, cambian los dos. Hoy hay dos (el de cada repertorio se calcula en el navegador y el global, en el servidor). Los gráficos de evolución con botones de trimestre, temporada y año, como los de los repertorios, irán en esa misma PR, encima de la #73. Pendiente de que Fer confirme el alcance |
 | 23 nov | No debería haber dos botones «Salir»: en ordenador, mientras estudias, están el de salir del estudio y el de cerrar sesión de la barra lateral |
 
 ### Meta 1: me voy de ChessTempo

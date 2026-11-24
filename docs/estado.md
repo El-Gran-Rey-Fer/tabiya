@@ -15,6 +15,7 @@ Al mergear una, cambia la base de la siguiente a `main` y actualízala.
 - "Lo que más te puede salir y no tienes" (#57-#58) con datos completos.
 
 ## Decisiones abiertas
+- Estadísticas unificadas (idea de Fer, 24 nov): un solo cálculo para cada repertorio y para el global, con el repertorio como filtro, más los gráficos de evolución. Va en una PR nueva, encima de la #73. Falta que Fer confirme el alcance.
 - El corte por frecuencia o profundidad corta también los repasos (de momento se queda así).
 - ¿Para qué abre Fer todavía ChessTempo? (dice si la meta 1 está cumplida)
 
