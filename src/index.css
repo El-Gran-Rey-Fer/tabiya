@@ -508,23 +508,6 @@ p.small, span.small { font-size: 0.85rem; }
 .lichess-moves .n { text-align: right; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Ajustes: nivel de los rivales (doble deslizador por tramos de Lichess) y ritmos */
-.lichess-level .level-value { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-.range2 { position: relative; height: 28px; margin: 4px 9px 0; }
-.range2-track { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--line); }
-.range2-track > div { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--primary); }
-.range2 input[type=range] { position: absolute; left: -9px; width: calc(100% + 18px); top: 0; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; pointer-events: none; -webkit-appearance: none; appearance: none; }
-.range2 input[type=range]:focus-visible { outline: none; }
-.range2 input[type=range]::-webkit-slider-runnable-track { background: transparent; height: 28px; }
-.range2 input[type=range]::-moz-range-track { background: transparent; }
-.range2 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; box-sizing: border-box; width: 18px; height: 18px; margin-top: 5px; border-radius: 50%; background: var(--bg); border: 2px solid var(--primary); cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
-.range2 input[type=range]::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; background: var(--bg); border: 2px solid var(--primary); cursor: pointer; }
-.range2 input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
-.range2-ticks { position: relative; height: 16px; margin: 0 9px 8px; font-size: 0.68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.range2-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-.range2-ticks span.in { color: var(--ink); font-weight: 600; }
-.lichess-level .level-speeds { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
-.chip-toggle { height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 0.82rem; }
-.chip-toggle[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 600; }
 .study-limit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .study-settings .study-limit-note { flex-basis: 100%; margin: 0; }
 .study-limit input[type=number] { width: 4.5em; }

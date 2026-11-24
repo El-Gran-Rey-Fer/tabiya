@@ -6,7 +6,6 @@ import { Icon, type IconName } from './components/Icon';
 import { useThemePref, type ThemePref } from './lib/useTheme';
 import { useSoundEnabled } from './lib/sound';
 import { NOTATIONS, sanIn, useNotation } from './lib/notation';
-import { ALL_RATINGS, ALL_SPEEDS, RATING_TOPS, useLichessLevel } from './lib/explorer';
 import type { Session } from '@supabase/supabase-js';
 import { OfflineStatus } from './components/OfflineStatus';
 import { FeedbackModal } from './components/FeedbackModal';
@@ -206,44 +205,6 @@ function NotationPicker() {
   );
 }
 
-/** Nivel y ritmos de los rivales de Lichess que cuentan: porcentajes, huecos y orden por frecuencia. */
-function LichessLevelPicker() {
-  const { t } = useTranslation();
-  const [level, setLevel] = useLichessLevel();
-  // Topes de los tramos de Lichess: el tramo i va de STOPS[i] a STOPS[i + 1]. El último, sin tope.
-  const STOPS = [ALL_RATINGS[0], ...RATING_TOPS];
-  const lo = ALL_RATINGS.indexOf(level.ratings[0]);
-  const hi = ALL_RATINGS.indexOf(level.ratings[level.ratings.length - 1]) + 1;
-  const setRange = (l: number, h: number) => { if (l < h) setLevel({ ...level, ratings: ALL_RATINGS.slice(l, h) }); };
-  const label = (i: number) => (i === STOPS.length - 1 ? t('ajustes.sinTope') : String(STOPS[i]));
-  const pct = (i: number) => `${(i / (STOPS.length - 1)) * 100}%`;
-  const toggleSpeed = (s: string) => {
-    const speeds = level.speeds.includes(s) ? level.speeds.filter((x) => x !== s) : [...level.speeds, s];
-    if (speeds.length) setLevel({ ...level, speeds });
-  };
-  return (
-    <section className="lichess-level">
-      <span className="theme-label">{t('ajustes.nivelLichess')}</span>
-      <p className="level-value">{hi === STOPS.length - 1 ? (lo === 0 ? t('ajustes.eloTodos') : t('ajustes.eloDesdeN', { desde: label(lo) })) : t('ajustes.eloRango', { desde: label(lo), hasta: label(hi) })}</p>
-      <div className="range2">
-        <div className="range2-track"><div style={{ left: pct(lo), right: `calc(100% - ${pct(hi)})` }} /></div>
-        <input type="range" min={0} max={STOPS.length - 1} step={1} value={lo} aria-label={t('ajustes.eloDesde')} aria-valuetext={label(lo)}
-          onChange={(e) => setRange(Math.min(Number(e.target.value), hi - 1), hi)} />
-        <input type="range" min={0} max={STOPS.length - 1} step={1} value={hi} aria-label={t('ajustes.eloHasta')} aria-valuetext={label(hi)}
-          onChange={(e) => setRange(lo, Math.max(Number(e.target.value), lo + 1))} />
-      </div>
-      <div className="range2-ticks" aria-hidden="true">
-        {STOPS.map((_, i) => <span key={i} style={{ left: pct(i) }} className={i >= lo && i <= hi ? 'in' : ''}>{i === STOPS.length - 1 ? '∞' : STOPS[i]}</span>)}
-      </div>
-      <div className="level-speeds" role="group" aria-label={t('ajustes.ritmos')}>
-        {ALL_SPEEDS.map((s) => (
-          <button key={s} className="chip-toggle" aria-pressed={level.speeds.includes(s)} onClick={() => toggleSpeed(s)}>{t(`ritmo.${s}` as never)}</button>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function Settings({ session, onFeedback }: { session: Session; onFeedback: () => void }) {
   const { t } = useTranslation();
   return (
@@ -255,7 +216,6 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
       </section>
       <SoundPicker />
       <NotationPicker />
-      <LichessLevelPicker />
       {Object.keys(IDIOMAS).length > 1 && (
         <section>
           <h3>{t('ajustes.idioma')}</h3>

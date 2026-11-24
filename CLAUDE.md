@@ -8,6 +8,8 @@ Al empezar cada sesión, lee `docs/estado.md` (dónde estamos). La hoja de ruta 
 - Responde siempre en español de España, corto y directo. Fer suele leer desde el móvil.
 - Nunca uses el guion largo (U+2014), ni en el chat ni en el código ni en los textos de la app.
 - Corrige a Fer si parte de una suposición equivocada. Sé preciso técnicamente.
+- A Fer cuéntale las cosas con poco detalle técnico (se pierde): qué hace la app, qué debe revisar, qué decide. Baja al detalle técnico solo cuando algo falla.
+- Mensajes cortos: sin pasos intermedios ni listas largas. Cuando toque responder a Fer, pega solo lo que debe contestar, una pregunta cada vez.
 - Antes de crear un documento nuevo, pide permiso.
 
 ## Forma de trabajar
@@ -15,6 +17,7 @@ Al empezar cada sesión, lee `docs/estado.md` (dónde estamos). La hoja de ruta 
 - **No se mergea ninguna PR sin que Fer diga "mergea" para esa PR concreta.** Si una petición es ambigua, confírmala antes.
 - Las PR se numeran de forma continua. No hagas force-push.
 - Ideas nuevas: a la "Bandeja de entrada" de `docs/hoja-de-ruta.md`, con fecha. No se hacen en el momento, salvo que sea un fallo que bloquea.
+- **Pasa siempre el agente `revisor` en todas las PR**, también las pequeñas, antes de pedir el "mergea".
 - Una cosa cada vez: mientras se resuelve un problema, no se mezclan otros temas.
 - Al guiar a Fer en una web (Vercel, Supabase, GitHub, Google), ve paso a paso.
 - Cada PR actualiza `docs/estado.md` y, si cambia el plan, `docs/hoja-de-ruta.md`.
@@ -24,6 +27,7 @@ Al empezar cada sesión, lee `docs/estado.md` (dónde estamos). La hoja de ruta 
 - Tokens y contraseñas nunca en el chat: van en secretos de GitHub, variables de Vercel o el Vault de Supabase. `VERCEL_AUTOMATION_BYPASS_SECRET` vive en secretos de GitHub y nunca se muestra.
 - La clave `service_role` de Supabase nunca va en la app.
 - Las migraciones solo añaden (nada de borrar columnas ni datos). Reglas por fila (RLS) en todas las tablas.
+- Las migraciones deben poder repetirse (`if not exists`, `or replace`, `on conflict do nothing`): en staging, `migraciones.yml` marca como no aplicadas las de otras ramas y vuelven a ejecutarse. Nunca reutilices el número de versión de otra migración (staging los recuerda todos).
 - Staging y producción están separados. Las migraciones se prueban primero en staging.
 - Diagnósticos de producción, solo de lectura, mediante una rama temporal `diagnostico` con su workflow.
 - Nada de apaños: si algo no se puede hacer bien, se dice.

@@ -68,8 +68,40 @@ jobs:
         if: env.PROD == 'true'
         run: supabase migration repair --status applied 20261117000000 20261118000000 --remote --yes
 
+      # La base de pruebas la comparten todas las ramas y recuerda las migraciones de
+      # todas. Si esta rama no tiene alguna (porque es de otra PR), se marca como no
+      # aplicada en el historial para que no estorbe: no se toca ningún dato ni estructura.
+      # Por eso las migraciones deben poder repetirse (if not exists, or replace, on conflict do nothing).
+      - name: Olvidar las migraciones de otras ramas (solo staging)
+        if: env.PROD != 'true'
+        run: |
+          set -euo pipefail
+          # Nunca en producción.
+          [ "$SUPABASE_PROJECT_REF" != "bkmlixsqltzpbtghsvmo" ] || { echo "::error::Este paso no puede correr en producción"; exit 1; }
+          # Las que ya están en main no se olvidan nunca: si esta rama no las tiene, está
+          # desactualizada y debe traer main (así no se repiten migraciones que no son repetibles).
+          git fetch --quiet --depth=1 origin main
+          en_main=$(git ls-tree --name-only FETCH_HEAD supabase/migrations/ | sed 's#.*/##' | cut -d_ -f1)
+          supabase migration list --remote | awk -F'|' 'NF>=3 { v=$2; gsub(/[^0-9]/, "", v); if (length(v)==14) print v }' | while read -r v; do
+            if ls supabase/migrations/${v}_*.sql >/dev/null 2>&1; then
+              continue
+            elif grep -qx "$v" <<< "$en_main"; then
+              echo "::warning::Staging recuerda $v, que está en main y esta rama no tiene: actualiza la rama con main"
+            else
+              echo "Staging recuerda $v, que esta rama no tiene: se marca como no aplicada"
+              supabase migration repair --status reverted "$v" --remote --yes || exit 1
+            fi
+          done
+
       - name: Ver qué falta por aplicar
         run: supabase migration list --remote
 
       - name: Aplicar migraciones pendientes
         run: supabase db push --remote --yes
+
+      # La descarga de Lichess vive en la base de datos (pg_cron): comprobar que
+      # sigue programada y cerrada a la app. Solo lee.
+      - name: Comprobar la descarga de Lichess
+        env:
+          PGPASSWORD: ${{ env.SUPABASE_DB_PASSWORD }}
+        run: psql "$(cat supabase/.temp/pooler-url)" -v ON_ERROR_STOP=1 -f tools/comprobar-lichess.sql

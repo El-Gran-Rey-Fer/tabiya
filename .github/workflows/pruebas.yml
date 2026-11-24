@@ -27,6 +27,22 @@ jobs:
       - run: npm test
       - run: npm run lint
 
+  # Las funciones SQL de la descarga de Lichess (tools/pruebas-lichess.sql), sobre un
+  # PostgreSQL de verdad. Las migraciones se prueban tal como están en supabase/migrations.
+  sql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Arrancar PostgreSQL
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres createuser -s "$(whoami)"
+          createdb pruebas
+      - name: Probar la descarga de Lichess
+        run: |
+          grep -v 'create extension if not exists pg_cron' supabase/migrations/20261211000000_lichess_en_la_base.sql > "$RUNNER_TEMP/m.sql"
+          psql -d pruebas -v ON_ERROR_STOP=1 -v m="$RUNNER_TEMP/m.sql" -f tools/pruebas-lichess.sql
+
   navegador:
     # Cuando Vercel publica la vista previa de este commit, pruebas de humo contra
     # ella (base de datos de pruebas). Nunca contra producción.
