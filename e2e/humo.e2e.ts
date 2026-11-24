@@ -132,14 +132,19 @@ async function expectNoSideScroll(page: Page, where: string) {
         if (r.width === 0 || r.right <= w + 1) continue;
         // El más profundo: si un hijo también se sale, el culpable es el hijo.
         if (Array.from(el.children).some((c) => c.getBoundingClientRect().right > w + 1)) continue;
-        const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
-        culprits.push(`${el.tagName.toLowerCase()}${cls ? '.' + cls : ''} (hasta ${Math.round(r.right)}px)`);
+        const name = (e: Element) => {
+          const cls = typeof e.className === 'string' ? e.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
+          return `${e.tagName.toLowerCase()}${cls ? '.' + cls : ''}`;
+        };
+        const text = (el.textContent ?? '').trim().slice(0, 30);
+        const parents = [el.parentElement, el.parentElement?.parentElement].filter(Boolean).map((e) => name(e!)).join(' < ');
+        culprits.push(`${name(el)} «${text}» en ${parents} (de ${Math.round(r.left)} a ${Math.round(r.right)}px)`);
         if (culprits.length >= 6) break;
       }
     }
     return { w, wide, culprits };
   });
-  expect(out.wide, `${where}: la página mide ${out.wide}px y la pantalla ${out.w}px. Se salen: ${out.culprits.join(', ')}`).toBeLessThanOrEqual(out.w + 1);
+  expect.soft(out.wide, `${where}: la página mide ${out.wide}px y la pantalla ${out.w}px. Se salen: ${out.culprits.join(', ')}`).toBeLessThanOrEqual(out.w + 1);
 }
 
 test('en el móvil, partidas, visor y estadísticas caben sin desplazarse de lado', async ({ page }, info) => {
