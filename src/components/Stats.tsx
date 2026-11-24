@@ -7,7 +7,7 @@ import { epdToFen, listRepertoires, type RepertoireSummary } from '../lib/store'
 import { MiniBoard } from './MiniBoard';
 import { ProgressChart } from './ProgressChart';
 import { PERIODS, bookMoves, periodLabel, periodLabelOf, score, type Period } from '../lib/stats';
-import { moveLabel } from './Games';
+import { moveLabel, msg } from './Games';
 
 const ALL: StatsFilters = { account: '', speed: '', source: '', season: '' };
 const pct = (t: Tally4) => score(t) ?? '–'; // sobre las partidas con resultado, como en los repertorios
@@ -36,7 +36,7 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
     let live = true;
     setData(null);
     setError(null);
-    statsSummary(filters).then((d) => { if (live) setData(d); }).catch((e) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
+    statsSummary(filters).then((d) => { if (live) setData(d); }).catch((e) => { if (live) setError(msg(e)); });
     return () => { live = false; };
   }, [filters]);
   // La evolución usa cuenta, ritmo y fuente, pero no la temporada: precisamente se compara en el tiempo.
@@ -44,7 +44,7 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
   useEffect(() => {
     let live = true;
     setProg(null);
-    statsProgress({ account, speed, source, season: '' }, period).then((d) => { if (live) setProg(d); }).catch((e) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
+    statsProgress({ account, speed, source, season: '' }, period).then((d) => { if (live) setProg(d); }).catch((e) => { if (live) setError(msg(e)); });
     return () => { live = false; };
   }, [account, speed, source, period]);
   const rep = (id: string) => reps.find((r) => r.id === id);
