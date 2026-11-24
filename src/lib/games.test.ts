@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { importPgn } from './repertoire';
-import { bestRepertoire, classifySpeed, deviation, outcome, parseGames, playerNames, userColor } from './games';
+import { Chess } from 'chessops/chess';
+import { parseFen } from 'chessops/fen';
+import { parseSan } from 'chessops/san';
+import { bestRepertoire, classifySpeed, deviation, gameLine, moveSquares, outcome, parseGames, playerNames, userColor } from './games';
 
 const two = `[Event "Liga de rápidas"]
 [Date "2025.03.15"]
@@ -75,5 +78,39 @@ describe('partidas', () => {
     const rep = importPgn('1. e4 c6 2. d4 d5 3. e5 *', 'black').repertoire!;
     const [, b] = parseGames(two);
     expect(deviation(rep, b.pgn)).toMatchObject({ kind: 'inside', bookPlies: 4 });
+  });
+
+  it('gameLine: la partida jugada a jugada para el visor', () => {
+    const [a] = parseGames(two);
+    const line = gameLine(a.pgn)!;
+    // 9 jugadas (5.c3 incluida): una posición más que jugadas, empezando por la inicial.
+    expect(line.sans).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'd3', 'Bc5', 'c3']);
+    expect(line.fens).toHaveLength(line.sans.length + 1);
+    expect(line.squares).toHaveLength(line.sans.length);
+    expect(line.fens[0]).toBe('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+    expect(line.squares[0]).toEqual(['e2', 'e4']);
+    expect(line.squares[1]).toEqual(['e7', 'e5']);
+    // La posición antes de 4...Bc5 (la que abre el visor en esa desviación) es la 8ª: tras 4.d3, con negras a mover.
+    expect(line.fens[7].split(' ')[1]).toBe('b');
+    expect(line.fens[7]).toContain('PPP2PPP');
+    // Sin partida o con una jugada ilegal no se rompe: devuelve lo que pudo leer.
+    expect(gameLine('')).toBeUndefined();
+    expect(gameLine('1. e4 e5 2. Ke4 *')!.sans).toEqual(['e4', 'e5']);
+  });
+
+  it('gameLine: enroque como jugada de rey', () => {
+    const line = gameLine('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O *')!;
+    expect(line.sans.at(-1)).toBe('O-O');
+    // El enroque se dibuja hasta la casilla final del rey (g1), no hasta la torre.
+    expect(line.squares.at(-1)).toEqual(['e1', 'g1']);
+  });
+
+  it('moveSquares: el enroque corto y el largo terminan en g y c', () => {
+    const pos = Chess.fromSetup(parseFen('r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1').unwrap()).unwrap();
+    expect(moveSquares(pos, parseSan(pos, 'O-O')!)).toEqual(['e1', 'g1']);
+    expect(moveSquares(pos, parseSan(pos, 'O-O-O')!)).toEqual(['e1', 'c1']);
+    expect(moveSquares(pos, parseSan(pos, 'Rb1')!)).toEqual(['a1', 'b1']);
+    pos.play(parseSan(pos, 'Rb1')!);
+    expect(moveSquares(pos, parseSan(pos, 'O-O-O')!)).toEqual(['e8', 'c8']);
   });
 });

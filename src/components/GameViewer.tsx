@@ -3,13 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { Board } from './Board';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
-import { gameLine } from '../lib/games';
+import { gameLine, moveSquares } from '../lib/games';
 import { loadGamePgn, type StoredGame } from '../lib/gamesStore';
 import { fmtSan } from '../lib/notation';
 import { parseFen } from 'chessops/fen';
 import { Chess } from 'chessops/chess';
 import { parseSan } from 'chessops/san';
-import { makeSquare } from 'chessops/util';
 import { deviationText } from './Games';
 
 /** Flecha de una jugada (SAN) en una posición (FEN). */
@@ -17,7 +16,9 @@ function arrowOf(fen: string, san: string, brush: 'green' | 'red') {
   const pos = Chess.fromSetup(parseFen(fen).unwrap());
   if (pos.isErr) return undefined;
   const m = parseSan(pos.value, san);
-  return m && 'from' in m ? { orig: makeSquare(m.from), dest: makeSquare(m.to), brush } : undefined;
+  if (!m || !('from' in m)) return undefined;
+  const [orig, dest] = moveSquares(pos.value, m);
+  return { orig, dest, brush };
 }
 
 /**

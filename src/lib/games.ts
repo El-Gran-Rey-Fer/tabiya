@@ -7,6 +7,8 @@ import { makeSan, parseSan } from 'chessops/san';
 import { epd, type Color, type Repertoire } from './repertoire';
 import { makeFen } from 'chessops/fen';
 import { makeSquare } from 'chessops/util';
+import { castlingSide, type Position } from 'chessops/chess';
+import type { Move } from 'chessops/types';
 
 export type Speed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'correspondence';
 export const speedLabel = (s: Speed) => t(`ritmo.${s}`);
@@ -182,6 +184,14 @@ export async function fingerprint(g: ParsedGame): Promise<string> {
   return [...new Uint8Array(hash)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Casillas de una jugada tal como se dibujan: el enroque va a la casilla final del rey (chessops lo da como "rey toma torre"). */
+export function moveSquares(pos: Position, move: Move): [string, string] {
+  if (!('from' in move)) return [makeSquare(move.to), makeSquare(move.to)];
+  const from = makeSquare(move.from);
+  const side = castlingSide(pos, move);
+  return [from, side ? (side === 'a' ? 'c' : 'g') + from[1] : makeSquare(move.to)];
+}
+
 /** La partida jugada a jugada: posición antes de cada jugada (fens[0] = inicio), su SAN y sus casillas. */
 export function gameLine(pgn: string): { fens: string[]; sans: string[]; squares: [string, string][] } | undefined {
   const [game] = parsePgn(pgn);
@@ -196,7 +206,7 @@ export function gameLine(pgn: string): { fens: string[]; sans: string[]; squares
     const move = parseSan(pos, data.san);
     if (!move) break;
     sans.push(makeSan(pos, move));
-    squares.push('from' in move ? [makeSquare(move.from), makeSquare(move.to)] : [makeSquare(move.to), makeSquare(move.to)]);
+    squares.push(moveSquares(pos, move));
     pos.play(move);
     fens.push(makeFen(pos.toSetup()));
   }
