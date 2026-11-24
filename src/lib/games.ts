@@ -5,6 +5,8 @@ import { t } from '../i18n';
 import { makePgn, parsePgn, startingPosition, type Game, type PgnNodeData } from 'chessops/pgn';
 import { makeSan, parseSan } from 'chessops/san';
 import { epd, type Color, type Repertoire } from './repertoire';
+import { makeFen } from 'chessops/fen';
+import { makeSquare } from 'chessops/util';
 
 export type Speed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'correspondence';
 export const speedLabel = (s: Speed) => t(`ritmo.${s}`);
@@ -178,4 +180,25 @@ export async function fingerprint(g: ParsedGame): Promise<string> {
   const data = new TextEncoder().encode([g.date ?? '', g.white, g.black, moves].join('|'));
   const hash = await crypto.subtle.digest('SHA-256', data);
   return [...new Uint8Array(hash)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** La partida jugada a jugada: posición antes de cada jugada (fens[0] = inicio), su SAN y sus casillas. */
+export function gameLine(pgn: string): { fens: string[]; sans: string[]; squares: [string, string][] } | undefined {
+  const [game] = parsePgn(pgn);
+  if (!game) return undefined;
+  const start = startingPosition(game.headers);
+  if (start.isErr) return undefined;
+  const pos = start.unwrap();
+  const fens = [makeFen(pos.toSetup())];
+  const sans: string[] = [];
+  const squares: [string, string][] = [];
+  for (const data of game.moves.mainline()) {
+    const move = parseSan(pos, data.san);
+    if (!move) break;
+    sans.push(makeSan(pos, move));
+    squares.push('from' in move ? [makeSquare(move.from), makeSquare(move.to)] : [makeSquare(move.to), makeSquare(move.to)]);
+    pos.play(move);
+    fens.push(makeFen(pos.toSetup()));
+  }
+  return { fens, sans, squares };
 }

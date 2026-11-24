@@ -12,6 +12,9 @@ import { supabase } from '../lib/supabase';
 import { needsOnline, useOnline } from '../lib/useOnline';
 import { fmtSan } from '../lib/notation';
 import { onSettingsPulled, readSetting, saveSetting } from '../lib/settingsSync';
+import { MiniBoard } from './MiniBoard';
+import { GameViewer } from './GameViewer';
+import { epdToFen } from '../lib/store';
 
 const kindText = (k: 'mine' | 'gap' | 'end' | 'inside') => tr(`partidas.tipo.${k}`);
 const outcomeLabel = (o: 'win' | 'draw' | 'loss') => tr(`partidas.resultado.${o}`);
@@ -45,7 +48,7 @@ const PAGE = 100;
 const PAGE_MORE = 200;
 
 /** Tus partidas: cuentas, importar, lista con filtros y dónde se salió del libro cada una. */
-export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: string) => void }) {
+export function Games({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string, epd: string) => void; onTrainAt?: (repertoireId: string, epd: string) => void }) {
   const { t } = useTranslation();
   const online = useOnline();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
@@ -53,6 +56,7 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
   const [page, setPage] = useState<GamesPage | null>(null);
   const [facets, setFacets] = useState<{ accounts: string[]; speeds: Speed[]; years: string[] }>({ accounts: [], speeds: [], years: [] });
   const [loadingMore, setLoadingMore] = useState(false);
+  const [viewing, setViewing] = useState<StoredGame | null>(null);
   const [reps, setReps] = useState<RepertoireSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -217,6 +221,8 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
               const d = g.deviation;
               return (
                 <li key={g.id} className="game-row">
+                  {d && <MiniBoard fen={epdToFen(d.epd)} orientation={g.user_color ?? 'white'}
+                    arrows={[...d.expected.map((san) => ({ san, brush: 'green' as const })), ...(d.played ? [{ san: d.played, brush: 'red' as const }] : [])]} />}
                   <span className="muted">{g.played_at ?? t('partidas.sinFecha')}</span>
                   <span className={`badge ${g.user_color ?? ''}`}>{g.user_color === 'white' ? t('partidas.blancasCorto') : g.user_color === 'black' ? t('partidas.negrasCorto') : '?'}</span>
                   <span className="game-opp">{g.opponent ?? '?'}{g.opponent_elo ? ` (${g.opponent_elo})` : ''}</span>
@@ -224,6 +230,7 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
                   <span className={o === 'win' ? 'ok' : o === 'loss' ? 'error' : 'muted'}>{o ? outcomeLabel(o) : g.result ?? ''}</span>
                   <span className="muted">{d ? repName.get(d.repertoire_id) : ''}</span>
                   <span className={`game-dev ${d?.kind ?? ''}`}>{deviationText(d)}</span>
+                  <button className="link" onClick={() => setViewing(g)}>{t('visor.verPartida')}</button>
                   {d && repName.has(d.repertoire_id) && <button className="link" onClick={() => onOpenAt(d.repertoire_id, d.epd)}>{t('partidas.verEnRepertorio')}</button>}
                   {g.source === 'lichess' && g.source_id && <a className="muted" href={`https://lichess.org/${g.source_id}`} target="_blank" rel="noreferrer">{t('partidas.lichessEnlace')}</a>}
                 </li>
@@ -241,6 +248,8 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
       )}
       {page && page.total === 0 && !filtered && !busy && <p className="muted">{t('partidas.vacio')}</p>}
 
+      {viewing && <GameViewer game={viewing} repName={viewing.deviation ? repName.get(viewing.deviation.repertoire_id) : undefined}
+        onClose={() => setViewing(null)} onOpenAt={(r, e) => { setViewing(null); onOpenAt(r, e); }} onTrainAt={onTrainAt ? (r, e) => { setViewing(null); onTrainAt(r, e); } : undefined} />}
       {dlFor && (
         <LichessModal account={dlFor.value} initial={readOpts(dlFor.value) ?? DEFAULT_LICHESS} onClose={() => setDlFor(null)}
           onGo={(o) => { const a = dlFor; setDlFor(null); syncLichess(a, o); }} />

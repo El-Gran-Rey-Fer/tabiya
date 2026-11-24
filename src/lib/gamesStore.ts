@@ -351,3 +351,12 @@ export async function fetchLichessStudy(study: string, chapter?: string): Promis
   if (!res.ok) throw new Error(t('errores.lichessError', { status: res.status }));
   return res.text();
 }
+
+/** El PGN de una partida (la lista no lo trae: se pide al abrirla). */
+export async function loadGamePgn(id: string): Promise<string> {
+  return cached(`pgn:${id}`, async () => {
+    const { data, error } = await db().from('games').select('pgn').eq('id', id).single();
+    if (error) throw error;
+    return data.pgn as string;
+  }, (v) => v, (v) => v);
+}

@@ -117,7 +117,7 @@ export default function App() {
               onOpenAt={(id, epd) => { setView('reps'); openRepertoire(id, undefined, epd); }} />
           )}
           {!practice && !open && view === 'reps' && <Library onOpen={openRepertoire} />}
-          {!practice && !open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, undefined, epd)} />}
+          {!practice && !open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, undefined, epd)} onTrainAt={(id, epd) => openRepertoire(id, 'study', epd)} />}
           {!practice && !open && view === 'settings' && <Settings session={session} onFeedback={() => setFeedback(true)} />}
           {!practice && open && (
             <OpenRepertoire
@@ -287,7 +287,12 @@ function OpenRepertoire({ open, onBack, onReload }: {
   const { t } = useTranslation();
   const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
   // false = explorando; { branch } = estudiando (sin branch, todo el repertorio)
-  const [studying, setStudying] = useState<false | { branch?: string; onlyImportant?: boolean }>(open.mode === 'study' ? {} : false);
+  // Estudiar desde una posición (p. ej. "Entrenar esta posición" en una partida): la rama que empieza ahí.
+  const [studying, setStudying] = useState<false | { branch?: string; onlyImportant?: boolean }>(() => {
+    if (open.mode !== 'study') return false;
+    const branch = open.startAt ? buildTree(open.repertoire).canonical.get(open.startAt) : undefined;
+    return branch ? { branch } : {};
+  });
   const hasImportant = useMemo(() => [...open.repertoire.moves.values()].some((l) => l.some((m) => m.important)), [open.repertoire]);
   const [stats, setStats] = useState(open.mode === 'stats');
   const [startAt, setStartAt] = useState(open.startAt);
