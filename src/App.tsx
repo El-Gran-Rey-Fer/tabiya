@@ -20,8 +20,6 @@ import { Today, type PracticeItem, type PracticeMode } from './components/Today'
 import { Practice } from './components/Practice';
 import { Games } from './components/Games';
 import { RepStats } from './components/RepStats';
-import { Stats } from './components/Stats';
-import { ErrorBoundary } from './components/ErrorBoundary';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
@@ -108,7 +106,6 @@ export default function App() {
         <div className="app">
           {error && <p className="error">{error}</p>}
           {stale && <p className="error stale">{stale} <button className="link" onClick={() => setStale(null)}>{t('comun.cerrar')}</button></p>}
-          <ErrorBoundary key={view + (open?.id ?? '') + (practice ? practice.mode : '')} message={t('errores.pantalla')} action={t('errores.volverInicio')} onReset={() => go('today')}>
           {practice && (
             <Practice key={practice.mode + practice.queue.map((q) => q.id).join()} mode={practice.mode} queue={practice.queue}
               onExit={() => go('today')}
@@ -120,7 +117,6 @@ export default function App() {
               onOpenAt={(id, epd) => { setView('reps'); openRepertoire(id, undefined, epd); }} />
           )}
           {!practice && !open && view === 'reps' && <Library onOpen={openRepertoire} />}
-          {!practice && !open && view === 'stats' && <Stats onOpenAt={(id, epd) => { setView('reps'); openRepertoire(id, undefined, epd); }} onTrainAt={(id, epd) => { setView('reps'); openRepertoire(id, 'study', epd); }} />}
           {!practice && !open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, undefined, epd)} onTrainAt={(id, epd) => openRepertoire(id, 'study', epd)} />}
           {!practice && !open && view === 'settings' && <Settings session={session} onFeedback={() => setFeedback(true)} />}
           {!practice && open && (
@@ -131,7 +127,6 @@ export default function App() {
               onReload={() => openRepertoire(open.id)}
             />
           )}
-          </ErrorBoundary>
         </div>
       </div>
       <nav className="bottom-nav" aria-label={t('nav.principal')}>
@@ -146,12 +141,11 @@ export default function App() {
   );
 }
 
-type View = 'today' | 'reps' | 'games' | 'stats' | 'settings';
-const SECTIONS: { view: View; label: 'nav.hoy' | 'nav.repertorios' | 'nav.partidas' | 'nav.estadisticas' | 'nav.ajustes'; icon: IconName }[] = [
+type View = 'today' | 'reps' | 'games' | 'settings';
+const SECTIONS: { view: View; label: 'nav.hoy' | 'nav.repertorios' | 'nav.partidas' | 'nav.ajustes'; icon: IconName }[] = [
   { view: 'today', label: 'nav.hoy', icon: 'home' },
   { view: 'reps', label: 'nav.repertorios', icon: 'book' },
   { view: 'games', label: 'nav.partidas', icon: 'clock' },
-  { view: 'stats', label: 'nav.estadisticas', icon: 'chart' },
   { view: 'settings', label: 'nav.ajustes', icon: 'gear' },
 ];
 

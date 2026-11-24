@@ -82,7 +82,7 @@ test('las estadísticas de un repertorio se abren', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
   await openFirstRepertoire(page);
-  await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
+  await page.locator('button:visible', { hasText: 'Estadísticas' }).first().click();
   await expect(page.locator('section.stats h3').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -113,21 +113,6 @@ test('los ajustes van con la cuenta: se ven en otro dispositivo', async ({ page,
   await p2.getByRole('radio', { name: /Inglesa/ }).click();
   await p2.waitForTimeout(2000);
   await other.close();
-  expect(errors).toEqual([]);
-});
-
-test('estadísticas carga (con o sin partidas)', async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.goto('/');
-  await nav(page, 'Estadísticas').click();
-  const consoleErrors: string[] = [];
-  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
-  await expect(page.locator('.global-stats h2')).toBeVisible();
-  // Contenido de verdad (no el "cargando"): las secciones o el aviso de que no hay partidas.
-  const ok = await page.locator('.global-stats h3, .global-stats .sin-partidas').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
-  const shown = (await page.locator('.app').innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ');
-  expect(ok, `La página de Estadísticas no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
-  await expect(page.locator('.global-stats p.error')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -162,8 +147,10 @@ async function expectNoSideScroll(page: Page, where: string) {
   expect.soft(out.wide, `${where}: la página mide ${out.wide}px y la pantalla ${out.w}px. Se salen: ${out.culprits.join(', ')}`).toBeLessThanOrEqual(out.w + 1);
 }
 
-test('en el móvil, partidas, visor y estadísticas caben sin desplazarse de lado', async ({ page }, info) => {
+// 412 px (Pixel 7) y 360 px (los móviles Android más estrechos que se usan).
+for (const width of [412, 360]) test(`en el móvil (${width} px), partidas, visor y estadísticas caben sin desplazarse de lado`, async ({ page }, info) => {
   test.skip(info.project.name !== 'movil', 'solo en el móvil');
+  await page.setViewportSize({ width, height: 800 });
   const errors = watchErrors(page);
   await page.goto('/');
   await nav(page, 'Partidas').click();
@@ -179,7 +166,7 @@ test('en el móvil, partidas, visor y estadísticas caben sin desplazarse de lad
 
   await page.goto('/');
   await openFirstRepertoire(page);
-  await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
+  await page.locator('button:visible', { hasText: 'Estadísticas' }).first().click();
   await expect(page.locator('section.stats h3').first()).toBeVisible();
   await expectNoSideScroll(page, 'Estadísticas del repertorio');
   const mini = page.locator('.mini-board').first();
@@ -190,9 +177,5 @@ test('en el móvil, partidas, visor y estadísticas caben sin desplazarse de lad
     await page.locator('.mini-board-close').click();
     await expect(page.locator('.mini-board-overlay')).toHaveCount(0);
   } else info.annotations.push({ type: 'aviso', description: 'Sin tableros pequeños en las estadísticas: no se ha probado el ampliado' });
-
-  await nav(page, 'Estadísticas').click();
-  await expect(page.locator('.global-stats h3, .global-stats .sin-partidas').first()).toBeVisible({ timeout: 30_000 });
-  await expectNoSideScroll(page, 'Estadísticas generales');
   expect(errors).toEqual([]);
 });

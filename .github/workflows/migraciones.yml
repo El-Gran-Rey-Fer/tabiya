@@ -68,6 +68,20 @@ jobs:
         if: env.PROD == 'true'
         run: supabase migration repair --status applied 20261117000000 20261118000000 --remote --yes
 
+      # La base de pruebas la comparten todas las ramas y recuerda las migraciones de
+      # todas. Si esta rama no tiene alguna (porque es de otra PR), se marca como no
+      # aplicada en el historial para que no estorbe: no se toca ningún dato ni estructura.
+      - name: Olvidar las migraciones de otras ramas (solo staging)
+        if: env.PROD != 'true'
+        run: |
+          set -euo pipefail
+          supabase migration list --remote | awk -F'|' 'NF>=3 { v=$2; gsub(/[^0-9]/, "", v); if (length(v)==14) print v }' | while read -r v; do
+            if ! ls supabase/migrations/${v}_*.sql >/dev/null 2>&1; then
+              echo "Staging recuerda $v, que esta rama no tiene: se marca como no aplicada"
+              supabase migration repair --status reverted "$v" --remote --yes || exit 1
+            fi
+          done
+
       - name: Ver qué falta por aplicar
         run: supabase migration list --remote
 

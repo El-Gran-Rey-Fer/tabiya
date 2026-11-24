@@ -17,36 +17,7 @@
     "hoy": "Hoy",
     "repertorios": "Repertorios",
     "partidas": "Partidas",
-    "estadisticas": "Estadísticas",
     "ajustes": "Ajustes"
-  },
-  "estadisticas": {
-    "titulo": "Estadísticas",
-    "todasFuentes": "Lichess y PGN",
-    "pgn": "PGN subidos",
-    "todasTemporadas": "Todas las temporadas",
-    "temporada": "Temporada",
-    "sinPartidas": "No hay partidas con estos filtros. Añade tus partidas en Partidas.",
-    "comoTeVa": "Cómo te va",
-    "enLibro": "Jugadas en el libro",
-    "jugadasMedia": "{{n}} de media",
-    "conBlancas": "Con blancas",
-    "conNegras": "Con negras",
-    "porTemporada": "Por temporada (de julio a junio)",
-    "teSaliste": "Te saliste tú",
-    "tuLibro": "Tu libro en la práctica",
-    "tuLibroHint": "Cada repertorio en tus partidas: cómo te va, cuántas veces te saliste tú y hasta dónde llegas en el libro.",
-    "repertorio": "Repertorio",
-    "dondeFallas": "Dónde fallas tú",
-    "dondeFallasHint": "Las posiciones de todos tus repertorios donde más jugaste otra cosa. Las que más conviene entrenar.",
-    "teJuegan": "Lo que te juegan y no tienes",
-    "teJueganHint": "Jugadas del rival en tus partidas que tu libro no tiene, de más a menos repetidas.",
-    "tuEstudio": "Tu estudio",
-    "aprendidas": "Aprendidas",
-    "aprendiendo": "Aprendiendo",
-    "repasos12": "Repasos en 12 semanas",
-    "repasosSemana": "Repasos por semana: en color, los acertados",
-    "semana": "Semana del {{week}}: {{n}} repasos, {{ok}} acertados"
   },
   "tema": {
     "titulo": "Tema",
@@ -292,7 +263,8 @@
     "entrenar": "Entrenar esta posición",
     "desviacion": "Donde se salió",
     "adelante": "Adelante",
-    "verPartida": "ver partida"
+    "verPartida": "ver partida",
+    "ampliar": "Ampliar el tablero de la desviación"
   },
   "panel": {
     "sinNombre": "Apertura sin nombre",
@@ -556,8 +528,6 @@
     "ahora": "ahora"
   },
   "errores": {
-    "pantalla": "Algo ha fallado al enseñar esta pantalla.",
-    "volverInicio": "Volver a Hoy",
     "sinSupabase": "Supabase no está configurado",
     "sinUsuario": "Sin usuario",
     "sinCopia": "Sin conexión, y este dispositivo aún no tiene copia de esto. Ábrelo una vez con conexión.",
