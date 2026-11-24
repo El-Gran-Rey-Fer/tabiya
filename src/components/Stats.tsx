@@ -78,7 +78,7 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
       </div>
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">{t('comun.cargando')}</p>}
-      {data && data.total.games === 0 && <p className="muted">{t('estadisticas.sinPartidas')}</p>}
+      {data && data.total.games === 0 && <p className="muted sin-partidas">{t('estadisticas.sinPartidas')}</p>}
       {data && data.total.games > 0 && (<>
         <h3>{t('estadisticas.comoTeVa')}</h3>
         <dl className="stats-cards">
