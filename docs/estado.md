@@ -3,7 +3,7 @@
 Actualízalo en cada PR. Corto: lo abierto y lo pendiente, no la historia.
 
 ## PR abiertas
-- **#73 Lichess dentro de la base de datos** (rama `lichess-en-la-base`). Independiente de la #71. `pg_cron` cada minuto, unas 40 posiciones; quita la tarea de Lichess de GitHub (la #64) del todo, para ahorrar Actions. Decidido por Fer el 24 nov: un solo nivel para todo el mundo (todo Lichess, todos los ritmos), sin filtro de nivel ni de ritmo en Ajustes, para no duplicar datos. Se quitan de la app el selector de Ajustes y el nivel en los textos.
+- **#73 Lichess dentro de la base de datos: mergeada el 24 nov** (rama `lichess-en-la-base`). Independiente de la #71. `pg_cron` cada minuto, unas 40 posiciones; quita la tarea de Lichess de GitHub (la #64) del todo, para ahorrar Actions. Decidido por Fer el 24 nov: un solo nivel para todo el mundo (todo Lichess, todos los ritmos), sin filtro de nivel ni de ritmo en Ajustes, para no duplicar datos. Se quitan de la app el selector de Ajustes y el nivel en los textos.
   - Producción (diagnóstico de solo lectura, 24 nov): `pg_cron` disponible pero sin activar (la migración lo activa), token de Lichess en el Vault, caché con solo el nivel por defecto (6.779 posiciones, 6 MB). El cron acabará el resto en unas horas.
   - La descarga de GitHub de hoy sigue en marcha (acaba como mucho a las 17:06 UTC): no se cancela; escribe en la misma caché y la base solo pide lo que falta.
   - `migraciones.yml` ahora, en staging, marca como no aplicadas las migraciones de otras ramas (nunca las de main ni en producción). Por eso las migraciones deben poder repetirse y no reutilizar números de versión (regla en `CLAUDE.md`). Las funciones SQL tienen su prueba en CI (job `sql`).
