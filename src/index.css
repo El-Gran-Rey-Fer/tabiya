@@ -373,7 +373,7 @@ p.pos-stats { display: block; }
 /* Partidas */
 .games h3 { margin: 18px 0 6px; font-size: 1rem; }
 .chips { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { display: inline-flex; gap: 8px; align-items: center; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); }
+.chip { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; max-width: 100%; box-sizing: border-box; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); overflow-wrap: anywhere; }
 .add-account { display: flex; flex-wrap: wrap; gap: 6px; }
 .games-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 16px 0 8px; }
 label.button { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 10px; border: 1.5px solid var(--line-strong); cursor: pointer; font-weight: 500; }

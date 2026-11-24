@@ -162,6 +162,7 @@ test('en el móvil, partidas, visor y estadísticas caben sin desplazarse de lad
     await page.locator('.modal-close').click();
   } else info.annotations.push({ type: 'aviso', description: 'La cuenta de prueba no tiene partidas: no se ha probado el visor' });
 
+  await page.goto('/');
   await openFirstRepertoire(page);
   await page.locator('button:visible', { hasText: 'Estadísticas' }).first().click();
   await expect(page.locator('section.stats h3').first()).toBeVisible();
