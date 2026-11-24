@@ -36,8 +36,8 @@ create table if not exists public.explorer_job_failures (
 );
 alter table public.explorer_job_failures enable row level security;
 
--- Posiciones que faltan (o con datos de hace más de 170 días; la caché da por
--- buenos los de hasta 180), en el orden en que conviene pedirlas: primero las
+-- Posiciones que faltan (o con datos de hace más de 180 días: hasta ahí explorer_fetch
+-- da por buenos los de la caché y no vuelve a pedirlos), en el orden en que conviene pedirlas: primero las
 -- que tienen más piezas (las del principio, que son las que más pesan) y las que
 -- salen en más repertorios.
 create or replace function public.explorer_pending(p_limit integer default 40)
@@ -61,7 +61,7 @@ as $$
      select 1 from public.explorer_cache c
       where c.epd = p.epd
         and c.bucket = array_to_string(d.r, ',') || '|' || array_to_string(d.s, ',')
-        and c.fetched_at > now() - interval '170 days')
+        and c.fetched_at > now() - interval '180 days')
      and not exists (
      select 1 from public.explorer_job_failures f
       where f.epd = p.epd
@@ -73,36 +73,48 @@ as $$
    limit p_limit;
 $$;
 
--- Una pasada: hasta p_max posiciones o p_seconds segundos, lo que llegue antes.
--- Si Lichess dice "más despacio", se para y no vuelve a pedir hasta pasado un minuto.
-create or replace function public.explorer_tick(p_max integer default 40, p_seconds integer default 45)
-returns integer
+-- Una pasada: hasta p_max posiciones o p_seconds segundos, lo que llegue antes. Es un
+-- procedimiento que guarda (commit) cada posición al terminarla, como hacía la tarea de
+-- GitHub: así la app ve enseguida lo descargado y no se queda esperando a que acabe toda
+-- la pasada. Por eso no lleva SET ni security definer (no permiten commit); solo la llama
+-- la tarea programada, como postgres. Si Lichess dice "más despacio", se para y no vuelve
+-- a pedir hasta pasado un minuto.
+create or replace procedure public.explorer_pasada(p_max integer default 40, p_seconds integer default 45)
 language plpgsql
-security definer
-set search_path = ''
 as $$
 declare
   v_start timestamptz := clock_timestamp();
+  v_lock bigint := hashtext('public.explorer_pasada');
+  v_ratings integer[] := '{0,1000,1200,1400,1600,1800,2000,2200,2500}';
+  v_speeds text[] := '{blitz,bullet,classical,correspondence,rapid,ultraBullet}';
+  v_bucket text := '0,1000,1200,1400,1600,1800,2000,2200,2500|blitz,bullet,classical,correspondence,rapid,ultraBullet';
+  v_epds text[];
+  v_epd text;
   v_done integer := 0;
   v_errors integer := 0;
   v_note text := null;
-  v_row record;
   v_res jsonb;
 begin
-  -- Nunca dos pasadas a la vez.
-  if not pg_try_advisory_xact_lock(hashtext('public.explorer_tick')) then return 0; end if;
-  if exists (select 1 from public.explorer_job_state where paused_until > now()) then return 0; end if;
+  -- Nunca dos pasadas a la vez. El bloqueo es de la conexión: no se suelta con cada commit.
+  if not pg_try_advisory_lock(v_lock) then return; end if;
+  if exists (select 1 from public.explorer_job_state where paused_until > now()) then
+    perform pg_advisory_unlock(v_lock);
+    return;
+  end if;
 
-  for v_row in select * from public.explorer_pending(p_max) loop
+  select array_agg(epd) into v_epds from public.explorer_pending(p_max);
+
+  foreach v_epd in array coalesce(v_epds, '{}'::text[]) loop
     exit when clock_timestamp() - v_start > make_interval(secs => p_seconds);
     begin
-      v_res := public.explorer_fetch(v_row.epd, v_row.ratings, v_row.speeds);
+      v_res := public.explorer_fetch(v_epd, v_ratings, v_speeds);
     exception when others then
       v_res := jsonb_build_object('error', sqlerrm);
     end;
     if v_res->>'error' = 'rate' then
       update public.explorer_job_state set paused_until = now() + interval '61 seconds';
       v_note := 'Lichess pide esperar';
+      commit;
       exit;
     elsif v_res->>'error' = 'sin_token' then
       v_note := 'falta el token de Lichess en el Vault';
@@ -111,24 +123,25 @@ begin
       v_errors := v_errors + 1;
       v_note := 'último error: ' || (v_res::text);
       insert into public.explorer_job_failures (epd, bucket, error)
-      values (v_row.epd, array_to_string(v_row.ratings, ',') || '|' || array_to_string(v_row.speeds, ','), v_res::text)
+      values (v_epd, v_bucket, v_res::text)
       on conflict (epd, bucket) do update set failed_at = now(), error = excluded.error;
     else
       v_done := v_done + 1;
     end if;
+    commit;
     perform pg_sleep(0.3);
   end loop;
 
   update public.explorer_job_state
      set last_run = now(), last_done = v_done,
          last_note = case when v_errors > 0 then v_errors || ' errores; ' else '' end || coalesce(v_note, '');
-  return v_done;
+  perform pg_advisory_unlock(v_lock);
 end;
 $$;
 
 -- Solo las llama la tarea programada (como postgres), nunca la app.
 revoke execute on function public.explorer_pending(integer) from public, anon, authenticated;
-revoke execute on function public.explorer_tick(integer, integer) from public, anon, authenticated;
+revoke execute on routine public.explorer_pasada(integer, integer) from public, anon, authenticated;
 
 -- Restos de pruebas anteriores en staging (una limpieza semanal por niveles que se descartó):
 -- se deja de programar. En producción no existe y no hace nada.
@@ -140,4 +153,4 @@ begin
 end $$;
 
 -- Cada minuto. Con el mismo nombre, volver a programarla la sustituye.
-select cron.schedule('lichess-explorador', '* * * * *', 'select public.explorer_tick()');
+select cron.schedule('lichess-explorador', '* * * * *', 'call public.explorer_pasada()');

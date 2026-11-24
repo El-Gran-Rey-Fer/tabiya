@@ -1,13 +1,13 @@
 -- Comprueba, después de cada migración, que la descarga de Lichess dentro de la
--- base de datos sigue bien montada (ver la migración 20261208 lichess_en_la_base).
+-- base de datos sigue bien montada (ver la migración 20261209 lichess_en_la_base).
 -- Solo lee. Si algo no está, falla y para la Action.
 do $$
 begin
-  if not exists (select 1 from cron.job where jobname = 'lichess-explorador' and active and schedule = '* * * * *') then
+  if not exists (select 1 from cron.job where jobname = 'lichess-explorador' and active and schedule = '* * * * *' and command = 'call public.explorer_pasada()') then
     raise exception 'La tarea lichess-explorador no está programada cada minuto';
   end if;
-  if has_function_privilege('authenticated', 'public.explorer_tick(integer, integer)', 'execute')
-     or has_function_privilege('anon', 'public.explorer_tick(integer, integer)', 'execute')
+  if has_function_privilege('authenticated', 'public.explorer_pasada(integer, integer)', 'execute')
+     or has_function_privilege('anon', 'public.explorer_pasada(integer, integer)', 'execute')
      or has_function_privilege('authenticated', 'public.explorer_pending(integer)', 'execute') then
     raise exception 'La app no debe poder lanzar la descarga de Lichess';
   end if;
