@@ -1,7 +1,7 @@
--- Prueba de la descarga de Lichess dentro de la base de datos (migración 20261209), sobre
+-- Prueba de la descarga de Lichess dentro de la base de datos (migración 20261211), sobre
 -- un PostgreSQL de verdad con las tablas de la app reducidas a lo que usan estas funciones.
 -- Corre en cada PR (workflow Pruebas, job "sql"). Si algo no se cumple, el job falla y dice cuál.
--- Uso: psql -d pruebas -v ON_ERROR_STOP=1 -v m=<migración 20261209 sin pg_cron> -f tools/pruebas-lichess.sql
+-- Uso: psql -d pruebas -v ON_ERROR_STOP=1 -v m=<migración 20261211 sin pg_cron> -f tools/pruebas-lichess.sql
 
 do $$ begin create role anon; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated; exception when duplicate_object then null; end $$;

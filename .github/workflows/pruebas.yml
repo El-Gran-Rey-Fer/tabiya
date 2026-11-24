@@ -40,7 +40,7 @@ jobs:
           createdb pruebas
       - name: Probar la descarga de Lichess
         run: |
-          grep -v 'create extension if not exists pg_cron' supabase/migrations/20261209000000_lichess_en_la_base.sql > "$RUNNER_TEMP/m.sql"
+          grep -v 'create extension if not exists pg_cron' supabase/migrations/20261211000000_lichess_en_la_base.sql > "$RUNNER_TEMP/m.sql"
           psql -d pruebas -v ON_ERROR_STOP=1 -v m="$RUNNER_TEMP/m.sql" -f tools/pruebas-lichess.sql
 
   navegador:

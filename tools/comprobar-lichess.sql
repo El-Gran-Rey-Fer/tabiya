@@ -1,5 +1,5 @@
 -- Comprueba, después de cada migración, que la descarga de Lichess dentro de la
--- base de datos sigue bien montada (ver la migración 20261209 lichess_en_la_base).
+-- base de datos sigue bien montada (ver la migración 20261211 lichess_en_la_base).
 -- Solo lee. Si algo no está, falla y para la Action.
 do $$
 begin
