@@ -39,3 +39,6 @@ $$;
 
 revoke execute on function public.stats_progress(jsonb, text) from public, anon;
 grant execute on function public.stats_progress(jsonb, text) to authenticated;
+
+-- Que la API vea la función nada más crearla.
+notify pgrst, 'reload schema';
