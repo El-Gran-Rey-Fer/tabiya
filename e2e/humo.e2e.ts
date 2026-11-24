@@ -133,9 +133,11 @@ test('estadísticas carga (con o sin partidas)', async ({ page }) => {
     const botones = page.locator('.global-stats .games-filters button', { hasText: /trimestre|temporada|año/i });
     await expect(botones.first()).toBeVisible();
     await botones.last().click();
-    await expect(page.locator('.global-stats p.error')).toHaveCount(0);
     // Nunca se queda en "cargando" ni deja la página en blanco: o hay gráficos o el aviso de que faltan periodos.
-    await expect(page.locator('.global-stats .pcharts, .global-stats .sin-periodos')).toBeVisible({ timeout: 30_000 });
+    const evolucion = await page.locator('.global-stats .pcharts, .global-stats .sin-periodos, .global-stats p.error').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+    const fallo = await page.locator('.global-stats p.error').allInnerTexts();
+    const visto = (await page.locator('.global-stats').innerText().catch(() => '')).slice(0, 500).replace(/\s+/g, ' ');
+    expect(evolucion && fallo.length === 0, `La evolución de Estadísticas no carga. Error en pantalla: «${fallo.join(' | ')}». Se ve: «${visto}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
   }
   expect(errors).toEqual([]);
 });
