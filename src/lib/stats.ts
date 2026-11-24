@@ -103,21 +103,14 @@ export type Period = 'quarter' | 'season' | 'year';
 export const PERIODS: Period[] = ['quarter', 'season', 'year'];
 export const periodLabel = (p: Period) => t(`periodo.${p}`);
 
-/** Periodo de una fecha AAAA-MM-DD: "2025 T1", "2024-25" (temporada de septiembre a agosto) o "2025". */
+/** Periodo de una fecha AAAA-MM-DD: "2025 T1", "2024-25" (temporada de julio a junio) o "2025". */
 export function periodOf(date: string, p: Period): { key: string; label: string } {
   const y = Number(date.slice(0, 4));
   const m = Number(date.slice(5, 7));
   if (p === 'year') return { key: `${y}`, label: `${y}` };
   if (p === 'quarter') { const q = Math.ceil(m / 3); return { key: `${y}-${q}`, label: t('stats.trimestre', { year: y, q }) }; }
-  const start = m >= 9 ? y : y - 1;
+  const start = m >= 7 ? y : y - 1;
   return { key: `${start}`, label: `${start}-${String((start + 1) % 100).padStart(2, '0')}` };
-}
-
-/** Etiqueta de un periodo a partir de su clave ("2025-1", "2024" o "2025"), la que da `periodOf` y el servidor. */
-export function periodLabelOf(key: string, p: Period): string {
-  if (p === 'quarter') { const [year, q] = key.split('-'); return t('stats.trimestre', { year: Number(year), q: Number(q) }); }
-  if (p === 'season') { const start = Number(key); return `${start}-${String((start + 1) % 100).padStart(2, '0')}`; }
-  return key;
 }
 
 export interface ProgressPoint { key: string; label: string; games: number; minePct: number; bookMoves: number; score: number | undefined }

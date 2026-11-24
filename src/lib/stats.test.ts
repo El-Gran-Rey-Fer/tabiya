@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadOpenings } from './openings';
-import { bookMoves, hardest, periodLabelOf, periodOf, progress, repertoireStats, score } from './stats';
+import { bookMoves, hardest, periodOf, progress, repertoireStats, score } from './stats';
 import type { StoredGame } from './gamesStore';
 import { importPgn } from './repertoire';
 import { buildTree } from './tree';
@@ -44,8 +44,9 @@ describe('progreso', () => {
   it('periodos: trimestre, temporada (sep-ago) y año', () => {
     expect(periodOf('2025-03-15', 'quarter').label).toBe('2025 T1');
     expect(periodOf('2024-10-02', 'season').label).toBe('2024-25');
-    expect(periodOf('2025-08-31', 'season').label).toBe('2024-25');
-    expect(periodOf('2025-09-01', 'season').label).toBe('2025-26');
+    // La temporada va de julio a junio, igual en los repertorios que en Estadísticas.
+    expect(periodOf('2025-06-30', 'season').label).toBe('2024-25');
+    expect(periodOf('2025-07-01', 'season').label).toBe('2025-26');
   });
   it('mejora: menos salidas propias y más jugadas en el libro', () => {
     const pts = progress([
@@ -53,20 +54,6 @@ describe('progreso', () => {
       g({ played_at: '2025-05-01', dev: { kind: 'inside', bookPlies: 20 } }),
     ], 'year');
     expect(pts.map((p) => [p.label, p.minePct, p.bookMoves])).toEqual([['2022', 50, 2.5], ['2025', 0, 10]]);
-  });
-});
-
-describe('etiquetas de periodo', () => {
-  it('la etiqueta sale igual desde la fecha (en el navegador) que desde la clave (la del servidor)', () => {
-    for (const p of ['quarter', 'season', 'year'] as const) {
-      for (const d of ['2025-01-15', '2025-08-31', '2025-09-01', '2025-12-31']) {
-        const { key, label } = periodOf(d, p);
-        expect(periodLabelOf(key, p), `${p} ${d}`).toBe(label);
-      }
-    }
-    // Septiembre a agosto: agosto de 2025 pertenece a la temporada 2024-25.
-    expect(periodOf('2025-08-31', 'season').key).toBe('2024');
-    expect(periodLabelOf('2024', 'season')).toBe('2024-25');
   });
 });
 

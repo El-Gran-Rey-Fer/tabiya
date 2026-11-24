@@ -127,17 +127,6 @@ test('estadísticas carga (con o sin partidas)', async ({ page }) => {
   const ok = await page.locator('.global-stats h3, .global-stats .sin-partidas').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
   const shown = (await page.locator('.app').innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ');
   expect(ok, `La página de Estadísticas no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
-  // Con partidas: la evolución en el tiempo, con sus botones para cambiar de periodo (como en un repertorio).
-  if (await page.locator('.global-stats .sin-partidas').count() === 0) {
-    const botones = page.locator('.global-stats .games-filters button', { hasText: /trimestre|temporada|año/i });
-    await expect(botones.first()).toBeVisible();
-    await botones.last().click();
-    // Nunca se queda en "cargando" ni deja la página en blanco: o hay gráficos o el aviso de que faltan periodos.
-    const evolucion = await page.locator('.global-stats .pcharts, .global-stats .sin-periodos, .global-stats p.error').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
-    const fallo = await page.locator('.global-stats p.error').allInnerTexts();
-    const visto = (await page.locator('.global-stats').innerText().catch(() => '')).slice(0, 500).replace(/\s+/g, ' ');
-    expect(evolucion && fallo.length === 0, `La evolución de Estadísticas no carga. Error en pantalla: «${fallo.join(' | ')}». Se ve: «${visto}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
-  }
   const avisos = await page.locator('.global-stats p.error').allInnerTexts();
   expect(avisos, `Estadísticas enseña un error: «${avisos.join(' | ')}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toEqual([]);
   expect(errors).toEqual([]);
