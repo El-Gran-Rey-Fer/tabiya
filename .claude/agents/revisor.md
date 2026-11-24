@@ -13,6 +13,6 @@ Comprueba, por este orden:
 1. **Errores reales:** lógica equivocada, casos sin cubrir (nulos, listas vacías, móvil estrecho), condiciones de carrera, datos que se pierden.
 2. **Seguridad:** RLS en toda tabla nueva; funciones `security definer` sin permisos de ejecución para `anon` y `authenticated` salvo que haga falta; ningún secreto ni la clave `service_role` en el código de la app; migraciones que solo añaden.
 3. **Pruebas:** que la función nueva tenga su prueba y que la prueba falle si el arreglo se quita.
-4. **Normas del proyecto:** textos en `src/i18n/es.json`, español de España, ningún carácter "—", sin apaños.
+4. **Normas del proyecto:** textos en `src/i18n/es.json`, español de España, ningún guion largo (U+2014), sin apaños.
 
 Responde en español, corto, empezando por lo más grave. Para cada hallazgo: archivo y línea, qué falla y en qué caso concreto. Si no encuentras nada importante, dilo en una línea. No repitas lo que la PR hace bien.

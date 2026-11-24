@@ -6,7 +6,7 @@ Al empezar cada sesión, lee `docs/estado.md` (dónde estamos). La hoja de ruta 
 
 ## Idioma y estilo
 - Responde siempre en español de España, corto y directo. Fer suele leer desde el móvil.
-- Nunca uses el carácter "—" (guion largo), ni en el chat ni en el código ni en los textos de la app.
+- Nunca uses el guion largo (U+2014), ni en el chat ni en el código ni en los textos de la app.
 - Corrige a Fer si parte de una suposición equivocada. Sé preciso técnicamente.
 - Antes de crear un documento nuevo, pide permiso.
 
