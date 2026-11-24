@@ -17,7 +17,7 @@ Al empezar cada sesión, lee `docs/estado.md` (dónde estamos). La hoja de ruta 
 - **No se mergea ninguna PR sin que Fer diga "mergea" para esa PR concreta.** Si una petición es ambigua, confírmala antes.
 - Las PR se numeran de forma continua. No hagas force-push.
 - Ideas nuevas: a la "Bandeja de entrada" de `docs/hoja-de-ruta.md`, con fecha. No se hacen en el momento, salvo que sea un fallo que bloquea.
-- **Pasa siempre el agente `revisor` en todas las PR**, también las pequeñas, antes de pedir el "mergea".
+- **Toda PR se revisa antes de pedir el "mergea"**, también las pequeñas. La revisa la sesión principal (Opus) con el informe del `constructor` y los trozos del diff que importen.
 - Una cosa cada vez: mientras se resuelve un problema, no se mezclan otros temas.
 - Al guiar a Fer en una web (Vercel, Supabase, GitHub, Google), ve paso a paso.
 - Cada PR actualiza `docs/estado.md` y, si cambia el plan, `docs/hoja-de-ruta.md`.
@@ -40,7 +40,16 @@ Al empezar cada sesión, lee `docs/estado.md` (dónde estamos). La hoja de ruta 
 - El cron de GitHub va en UTC y en este repo llega con muchas horas de retraso. Lo periódico que importa va en Supabase con `pg_cron`.
 - GitHub con `gh api`. Merge: `PUT repos/El-Gran-Rey-Fer/tabiya/pulls/N/merge -f merge_method=squash -f sha=...`.
 
+## Reparto de trabajo: Opus piensa, Sonnet construye
+La sesión principal va en Opus. Habla con Fer, diseña, decide y revisa resultados. **No construye**: escribir código, pasar pruebas, hacer push y esperar a CI es trabajo del agente `constructor` (Sonnet).
+- Cuando algo esté decidido, encárgaselo al `constructor` en un solo encargo cerrado: rama y base, qué cambiar y en qué archivos, criterios de aceptación y qué pruebas añadir. Una tarea por encargo.
+- Con su informe, mira solo la parte del diff que importe (`git diff origin/main...origin/<rama> -- <archivo>`), no el diff entero. Si hay que corregir algo, otro encargo al `constructor`.
+- La sesión principal puede leer trozos de código para diseñar. Una búsqueda amplia por el repo, al agente `Explore`.
+- Excepción: un cambio de una línea (un texto, una errata) lo puede hacer la sesión principal.
+- El merge lo hace la sesión principal cuando Fer diga "mergea" para esa PR.
+- El agente `revisor` (Opus, contexto limpio) solo cuando Fer lo pida o la PR sea grande o delicada (migraciones, seguridad, datos de usuarios).
+
 ## Ahorrar consumo
-- No consultes CI en bucle: espera con `gh run watch` o un solo comando que espere, y lee solo las líneas que fallan.
-- No vuelques logs, diffs ni archivos enteros si basta con un trozo.
-- La sesión principal trabaja en Sonnet. Para revisar una PR antes de pedir el "mergea", usa el agente `revisor` (Opus).
+- Si algo falla dos veces seguidas, se para y se avisa a Fer, en vez de seguir probando.
+- No se vuelcan logs, diffs ni archivos enteros si basta con un trozo.
+- Un tema por sesión. Al acabarlo, `docs/estado.md` al día y sesión nueva para el siguiente.

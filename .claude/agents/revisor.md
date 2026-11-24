@@ -1,6 +1,6 @@
 ---
 name: revisor
-description: Revisa una PR de Tabiya antes de pedir a Fer el "mergea". Úsalo cuando una PR esté terminada y con CI en verde, o cuando Fer pida una revisión.
+description: Revisa a fondo una PR de Tabiya con contexto limpio. Úsalo solo cuando Fer pida una revisión.
 model: opus
 tools: Read, Grep, Glob, Bash
 ---
