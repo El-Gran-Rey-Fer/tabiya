@@ -1,7 +1,7 @@
--- Prueba del cálculo de Estadísticas (migración 20261213), sobre un PostgreSQL de verdad con
+-- Prueba del cálculo de Estadísticas (migración 20261214), sobre un PostgreSQL de verdad con
 -- las tablas de la app reducidas a lo que usan las funciones. Corre en cada PR (workflow
 -- Pruebas, job "sql"). Si algo no se cumple, el job falla y dice cuál.
--- Uso: psql -d pruebas_estadisticas -v ON_ERROR_STOP=1 -v m=<migración 20261213> -f tools/pruebas-estadisticas.sql
+-- Uso: psql -d pruebas_estadisticas -v ON_ERROR_STOP=1 -v m=<migración 20261214> -f tools/pruebas-estadisticas.sql
 
 do $$ begin create role anon; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated; exception when duplicate_object then null; end $$;

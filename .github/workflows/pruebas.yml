@@ -45,7 +45,7 @@ jobs:
       - name: Probar las estadísticas
         run: |
           createdb pruebas_estadisticas
-          psql -d pruebas_estadisticas -v ON_ERROR_STOP=1 -v m=supabase/migrations/20261213000000_estadisticas.sql -f tools/pruebas-estadisticas.sql
+          psql -d pruebas_estadisticas -v ON_ERROR_STOP=1 -v m=supabase/migrations/20261214000000_estadisticas.sql -f tools/pruebas-estadisticas.sql
 
   navegador:
     # Cuando Vercel publica la vista previa de este commit, pruebas de humo contra
