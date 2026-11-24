@@ -142,7 +142,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
         <select value={speed ?? ''} onChange={set('speed')}><option value="">{t('partidas.todosRitmos')}</option>{facets.speeds.map((s) => <option key={s} value={s}>{speedLabel(s)}</option>)}</select>
         <select value={account ?? ''} onChange={set('account')}><option value="">{t('partidas.todasCuentas')}</option>{facets.accounts.map((a) => <option key={a}>{a}</option>)}</select>
         <select value={source ?? ''} onChange={set('source')}><option value="">{t('estadisticas.todasFuentes')}</option><option value="lichess">Lichess</option><option value="pgn">{t('estadisticas.pgn')}</option></select>
-        <select value={season ?? ''} onChange={set('season')}><option value="">{t('estadisticas.todasTemporadas')}</option>{seasons.map((y) => <option key={y} value={y}>{seasonLabel(y)}</option>)}</select>
+        <select value={season ?? ''} onChange={set('season')}><option value="">{t('estadisticas.todasTemporadas')}</option>{[...new Set([...(season ? [Number(season)] : []), ...seasons])].sort((a, b) => b - a).map((y) => <option key={y} value={y}>{seasonLabel(y)}</option>)}</select>
         {filtered && <button className="link" onClick={() => setFilters(ALL)}>{t('partidas.quitarFiltros')}</button>}
       </div>
       {error && <p className="error">{error}</p>}
@@ -242,7 +242,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
               {study.hardest.map((h) => (
                 <tr key={h.repertoire_id + h.epd + h.to_epd}>
                   <td className="board-cell"><MiniBoard fen={epdToFen(h.epd)} orientation={h.color} arrows={[{ san: h.san, brush: 'green' }]} /></td>
-                  <td>{lineOf(h.repertoire_id, h.epd)} → <strong>{fmtSan(h.san)}</strong>{!rid && <><br /><span className="muted small">{repName(h.repertoire_id)}</span></>}</td>
+                  <td>{lineOf(h.repertoire_id, h.epd) && `${lineOf(h.repertoire_id, h.epd)} → `}<strong>{fmtSan(h.san)}</strong>{!rid && <><br /><span className="muted small">{repName(h.repertoire_id)}</span></>}</td>
                   <td>{numero(h.failures)} ({pct(h.failures, h.attempts, none)})</td><td>{numero(h.attempts)}</td>
                   <td><button className="link" onClick={() => onOpenAt(h.repertoire_id, h.epd)}>{t('stats.ver')}</button></td>
                 </tr>
@@ -309,7 +309,7 @@ function SpotTable({ title, hint, spots, total, what, onOpenAt, onTrainAt, color
         </tbody>
       </table></div>
       {spots.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? t('stats.verMenos') : t('stats.verTodas', { count: spots.length })}</button>}
-      {all && total > spots.length && <p className="muted small">{t('stats.mostradas', { count: spots.length, total })}</p>}
+      {total > spots.length && <p className="muted small">{t('stats.mostradas', { count: spots.length, total })}</p>}
     </>
   );
 }

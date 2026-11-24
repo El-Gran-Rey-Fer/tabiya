@@ -20,6 +20,20 @@ describe('aperturas', () => {
   });
 });
 
+describe('aperturas que no caben en la lista del servidor', () => {
+  const row = { repertoire_id: 'r', epd: RUY, games: 2, win: 1, draw: 0, loss: 1, elo_sum: 3400, elo_n: 2 };
+  it('se juntan al final en "Otras aperturas" para que los totales cuadren', () => {
+    const t = openingsTable([row], () => tree, { games: 5, win: 2, draw: 1, loss: 2, elo_sum: 8000, elo_n: 5 });
+    expect(t.at(-1)).toMatchObject({ name: 'Otras aperturas', games: 5, win: 2, draw: 1, loss: 2, eloSum: 8000, eloN: 5 });
+    expect(t.reduce((n, o) => n + o.games, 0)).toBe(7);
+  });
+  it('sin partidas de sobra no sale la fila', () => {
+    const t = openingsTable([row], () => tree, { games: 0, win: 0, draw: 0, loss: 0, elo_sum: 0, elo_n: 0 });
+    expect(t.some((o) => o.name === 'Otras aperturas')).toBe(false);
+    expect(openingsTable([row], () => tree).length).toBe(1);
+  });
+});
+
 describe('periodos', () => {
   it('la etiqueta sale de la clave que da el servidor: trimestre, temporada (julio a junio) y año', () => {
     expect(periodLabelOf('2025-1', 'quarter')).toBe('2025 T1');
