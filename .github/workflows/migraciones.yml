@@ -73,3 +73,10 @@ jobs:
 
       - name: Aplicar migraciones pendientes
         run: supabase db push --remote --yes
+
+      # La descarga de Lichess vive en la base de datos (pg_cron): comprobar que
+      # sigue programada y cerrada a la app. Solo lee.
+      - name: Comprobar la descarga de Lichess
+        env:
+          PGPASSWORD: ${{ env.SUPABASE_DB_PASSWORD }}
+        run: psql "$(cat supabase/.temp/pooler-url)" -v ON_ERROR_STOP=1 -f tools/comprobar-lichess.sql
