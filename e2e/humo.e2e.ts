@@ -112,3 +112,13 @@ test('los ajustes van con la cuenta: se ven en otro dispositivo', async ({ page,
   await other.close();
   expect(errors).toEqual([]);
 });
+
+test('estadísticas carga (con o sin partidas)', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await nav(page, 'Estadísticas').click();
+  await expect(page.locator('.global-stats h2')).toBeVisible();
+  await expect(page.locator('.global-stats h3, .global-stats p.muted').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.global-stats .error')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
