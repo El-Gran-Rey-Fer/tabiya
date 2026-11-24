@@ -27,19 +27,11 @@ describe('explorador de Lichess', () => {
 });
 
 describe('nivel de los rivales', () => {
-  const t = (k: string, o?: Record<string, unknown>) => `${k}${o ? JSON.stringify(o) : ''}`;
-  it('se describe como tramo, "o más" o todos', async () => {
-    const { levelLabel, ALL_SPEEDS } = await import('./explorer');
-    expect(levelLabel({ ratings: [1800, 2000], speeds: ALL_SPEEDS }, t)).toBe('lichess.nivel{"desde":1800,"hasta":2200,"ritmos":"lichess.todosRitmos"}');
-    expect(levelLabel({ ratings: [2200, 2500], speeds: ['rapid'] }, t)).toContain('lichess.nivelDesde');
-  });
-  it('hace falta al menos un tramo y un ritmo', async () => {
-    const { setLevel, currentLevel } = await import('./explorer');
-    const before = currentLevel();
-    setLevel({ ratings: [], speeds: ['blitz'] });
-    expect(currentLevel()).toBe(before);
-    setLevel({ ratings: [2000, 1800], speeds: ['classical', 'rapid'] });
-    expect(currentLevel()).toEqual({ ratings: [1800, 2000], speeds: ['rapid', 'classical'] });
+  it('es uno solo para todo el mundo: todos los niveles y todos los ritmos', async () => {
+    const { DEFAULT_LEVEL, ALL_RATINGS, ALL_SPEEDS, bucketOf } = await import('./explorer');
+    expect(DEFAULT_LEVEL).toEqual({ ratings: ALL_RATINGS, speeds: ALL_SPEEDS });
+    // Es la clave de la caché común: la descarga de la base de datos (pg_cron) usa exactamente esta.
+    expect(bucketOf(DEFAULT_LEVEL)).toBe('0,1000,1200,1400,1600,1800,2000,2200,2500|blitz,bullet,classical,correspondence,rapid,ultraBullet');
   });
 });
 

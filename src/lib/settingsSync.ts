@@ -7,7 +7,7 @@ import { supabase } from './supabase';
 
 /** Ajustes que viajan con la cuenta. */
 export const SYNCED_SETTINGS = [
-  'tabiya-notacion', 'tabiya-nivel-lichess', 'tabiya-ajustes-estudio',
+  'tabiya-notacion', 'tabiya-ajustes-estudio',
   'tabiya-porcentajes', 'tabiya-desviaciones-al-repaso', 'tabiya-idioma',
 ] as const;
 export type SyncedSetting = (typeof SYNCED_SETTINGS)[number];

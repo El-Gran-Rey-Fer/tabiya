@@ -362,32 +362,50 @@ export async function loadGamePgn(id: string): Promise<string> {
 }
 
 /** Filtros de Estadísticas. season: año en que empieza la temporada (2025 = 2025-26, de julio a junio). */
-export interface StatsFilters { account?: string; speed?: string; source?: string; season?: string }
+export interface StatsFilters { account?: string; speed?: string; source?: string; season?: string; repertoire?: string }
 export interface Tally4 { games: number; win: number; draw: number; loss: number }
-export interface StatsSpot extends Tally4 { kind: 'mine' | 'gap'; repertoire_id: string; epd: string; ply: number; played: string | null; expected: string[]; last: string | null }
+export interface StatsTotal extends Tally4 {
+  elo: number | null; elo_sum: number; elo_n: number;
+  /** Partidas que llevan repertorio; sobre ellas se cuenta lo de abajo */
+  with_book: number; mine: number; gap: number; end: number; inside: number;
+  /** Medias jugadas en el libro, sumadas */
+  book_plies: number;
+}
+/** Donde te sales (mine), donde se sale el rival (gap) o donde acaba tu libro (end). played: lo jugado y cuántas veces. */
+export interface StatsSpot extends Tally4 {
+  kind: 'mine' | 'gap' | 'end'; repertoire_id: string; epd: string; ply: number;
+  expected: string[]; played: Record<string, number>; last: string | null;
+}
+/** Partidas que salen del libro en una posición: sirve para poner nombre a la apertura. */
+export interface StatsOpeningRow extends Tally4 { repertoire_id: string; epd: string; elo_sum: number; elo_n: number }
 export interface StatsSummary {
-  total: Tally4 & { elo: number | null; mine: number; gap: number; book: number | null };
+  total: StatsTotal;
   byColor: (Tally4 & { key: Color })[];
   bySpeed: (Tally4 & { key: Speed })[];
-  bySeason: (Tally4 & { key: number; mine_pct: number | null })[];
-  byRep: (Tally4 & { key: string; mine: number; book: number | null })[];
+  byRep: (Tally4 & { key: string; mine: number; book_plies: number })[];
   mine: StatsSpot[];
   gaps: StatsSpot[];
+  ends: StatsSpot[];
+  openings: StatsOpeningRow[];
   seasons: number[];
 }
 
-/** Las estadísticas globales, calculadas en el servidor sobre todas tus partidas. */
+const EMPTY_TOTAL: StatsTotal = { games: 0, win: 0, draw: 0, loss: 0, elo: null, elo_sum: 0, elo_n: 0, with_book: 0, mine: 0, gap: 0, end: 0, inside: 0, book_plies: 0 };
+
 /** Lo que viene del servidor puede traer null donde la app espera una lista
  *  (p. ej. una salida del libro guardada sin "lo que dice el libro"). */
 export function normalizeStats(d: StatsSummary): StatsSummary {
   const list = <T,>(v: T[] | null | undefined) => v ?? [];
-  const spots = (v: StatsSpot[] | null | undefined) => list(v).map((s) => ({ ...s, expected: s.expected ?? [] }));
-  return { ...d, byColor: list(d.byColor), bySpeed: list(d.bySpeed), bySeason: list(d.bySeason), byRep: list(d.byRep),
-    mine: spots(d.mine), gaps: spots(d.gaps), seasons: list(d.seasons) };
+  const spots = (v: StatsSpot[] | null | undefined) => list(v).map((s) => ({ ...s, expected: s.expected ?? [], played: s.played ?? {} }));
+  return { ...d, total: { ...EMPTY_TOTAL, ...(d.total ?? {}) }, byColor: list(d.byColor), bySpeed: list(d.bySpeed), byRep: list(d.byRep),
+    mine: spots(d.mine), gaps: spots(d.gaps), ends: spots(d.ends), openings: list(d.openings), seasons: list(d.seasons) };
 }
 
+const cleanFilters = (filters: StatsFilters) => Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
+
+/** Las estadísticas, calculadas en el servidor. Las mismas para todos tus repertorios y para cada uno (filtro repertoire). */
 export async function statsSummary(filters: StatsFilters): Promise<StatsSummary> {
-  const clean = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
+  const clean = cleanFilters(filters);
   return cached(`stats:${JSON.stringify(clean)}`, async () => {
     if (navigator.onLine === false) throw new Error('Failed to fetch');
     const { data, error } = await db().rpc('stats_summary', { p_filters: clean });
@@ -396,13 +414,31 @@ export async function statsSummary(filters: StatsFilters): Promise<StatsSummary>
   }, (v) => v, (v) => normalizeStats(v));
 }
 
-export interface StudySummary { weeks: { week: string; reviews: number; good: number }[]; learned: number; learning: number }
-/** Tu estudio: repasos de las últimas semanas y jugadas aprendidas. */
-export async function studySummary(): Promise<StudySummary> {
-  return cached('stats:estudio', async () => {
+/** Un punto de la evolución: por trimestre, temporada o año. book_plies: media de medias jugadas en el libro. */
+export interface ProgressRow { key: string; games: number; mine_pct: number | null; book_plies: number | null; win: number; draw: number; loss: number }
+/** La evolución en el tiempo. No lleva el filtro de temporada: se compara precisamente a lo largo del tiempo. */
+export async function statsProgress(filters: StatsFilters, period: 'quarter' | 'season' | 'year'): Promise<ProgressRow[]> {
+  const clean = cleanFilters(filters);
+  return cached(`stats:progreso:${period}:${JSON.stringify(clean)}`, async () => {
     if (navigator.onLine === false) throw new Error('Failed to fetch');
-    const { data, error } = await db().rpc('study_summary');
+    const { data, error } = await db().rpc('stats_progress', { p_filters: clean, p_period: period });
     if (error) throw error;
-    return data as StudySummary;
+    return (data ?? []) as ProgressRow[];
+  }, (v) => v, (v) => v ?? []);
+}
+
+export interface HardMove { epd: string; to_epd: string; failures: number; attempts: number; san: string; repertoire_id: string; color: Color }
+export interface StudySummary {
+  weeks: { week: string; reviews: number; good: number }[]; learned: number; learning: number; hardest: HardMove[];
+}
+/** Tu estudio: repasos de las últimas semanas, jugadas aprendidas y las que más te cuestan. */
+export async function studySummary(filters: StatsFilters = {}): Promise<StudySummary> {
+  const clean = cleanFilters({ repertoire: filters.repertoire });
+  return cached(`stats:estudio:${JSON.stringify(clean)}`, async () => {
+    if (navigator.onLine === false) throw new Error('Failed to fetch');
+    const { data, error } = await db().rpc('study_summary', { p_filters: clean });
+    if (error) throw error;
+    const d = data as Partial<StudySummary>;
+    return { weeks: d.weeks ?? [], learned: d.learned ?? 0, learning: d.learning ?? 0, hardest: d.hardest ?? [] };
   }, (v) => v, (v) => v);
 }

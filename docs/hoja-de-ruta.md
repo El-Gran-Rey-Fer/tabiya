@@ -235,7 +235,9 @@ Ideas sin clasificar todavía. Se vacía en el triage.
 
 | Fecha | Idea |
 |---|---|
-| 24 nov | Regla de Fer: nunca dos cálculos de estadísticas. El de cada repertorio y el global son un solo objeto y el repertorio es un filtro; si se cambia uno, cambian los dos. Es el contenido de la #71 (no se mergea la #71 tal como está ni se hace una PR aparte para fundirlos). Incluye los gráficos de evolución con botones de trimestre, temporada y año, y la temporada de julio a junio en todos lados |
+| 24 nov | Lo que no cubres, para todos los repertorios a la vez (hoy necesita elegir uno) |
+| 24 nov | Elo de los rivales de Lichess: si a Fer le hace falta, 3 o 4 tramos de Elo sin ritmos (el Elo cambia el orden de aprender, el ritmo casi no), quizá elegido solo según el Elo de sus rivales en sus partidas. El ritmo se descartó |
+| 24 nov | Sonido del enroque: no gusta. Hay que juntar los dos sonidos (rey y torre) y que haya menos silencio entre ellos |
 | 23 nov | No debería haber dos botones «Salir»: en ordenador, mientras estudias, están el de salir del estudio y el de cerrar sesión de la barra lateral |
 
 ### Meta 1: me voy de ChessTempo
@@ -256,7 +258,7 @@ Ideas sin clasificar todavía. Se vacía en el triage.
 | Sonidos activables | Baja | Hecho (PR #45): grabaciones de PyChess y silenciar en Ajustes |
 | Rueda del ratón y atajos de teclado de Lichess | Baja | Pendiente |
 | Jugadas automáticas más rápidas lejos de la posición que toca | Baja | Hecho (PR #44) |
-| Posiciones comunes primero, con la frecuencia de Lichess, y prioridad de líneas elegida en el árbol (la columna priority ya existe en la base). Diferenciador directo | Alta | 3. En curso. Hecho: porcentajes del rival en el árbol y huecos (#51); lo visto con flecha estudiando cuenta en todos los dispositivos (#54); lo nuevo por frecuencia, que elige la línea más frecuente y la completa entera, con "cada línea" hasta el final, hasta una jugada o mientras sea frecuente (#55); nivel y ritmos de Lichess en Ajustes (#56); lo que más te puede salir y no tienes, en Estadísticas (#57, a probar en producción). La frecuencia es de todo Lichess, contada sobre las partidas que entran en el repertorio. Prioridades de ramas: hecho con ⭐ (#66). |
+| Posiciones comunes primero, con la frecuencia de Lichess, y prioridad de líneas elegida en el árbol (la columna priority ya existe en la base). Diferenciador directo | Alta | 3. En curso. Hecho: porcentajes del rival en el árbol y huecos (#51); lo visto con flecha estudiando cuenta en todos los dispositivos (#54); lo nuevo por frecuencia, que elige la línea más frecuente y la completa entera, con "cada línea" hasta el final, hasta una jugada o mientras sea frecuente (#55); nivel y ritmos de Lichess en Ajustes (#56, sustituido el 24 nov por un único nivel, todo Lichess, para no duplicar datos); lo que más te puede salir y no tienes, en Estadísticas (#57, a probar en producción). La frecuencia es de todo Lichess, contada sobre las partidas que entran en el repertorio. Prioridades de ramas: hecho con ⭐ (#66). |
 | Animación mientras se descargan partidas | Baja | Pendiente |
 | Colores en el árbol según cómo llevas cada jugada (aprendida, aprendiendo, sin ver, la fallas mucho) | Baja | Aparcado |
 
