@@ -16,7 +16,9 @@ function add(t: Tally, g: StoredGame) {
   if (g.opponent_elo) { t.eloSum += g.opponent_elo; t.eloN++; }
 }
 /** Puntuación en %: victoria 1, tablas ½ (sobre las partidas con resultado). */
-export const score = (t: Tally) => { const n = t.win + t.draw + t.loss; return n ? Math.round(((t.win + t.draw / 2) / n) * 100) : undefined; };
+export const score = (t: Pick<Tally, 'win' | 'draw' | 'loss'>) => { const n = t.win + t.draw + t.loss; return n ? Math.round(((t.win + t.draw / 2) / n) * 100) : undefined; };
+/** El servidor cuenta el libro en medias jugadas (plies); a Fer se le enseña en jugadas completas. */
+export const bookMoves = (plies: number) => plies / 2;
 export const avgElo = (t: Tally) => (t.eloN ? Math.round(t.eloSum / t.eloN) : undefined);
 
 export interface Spot { epd: string; ply: number; expected: string[]; played: Map<string, number>; tally: Tally; lastDate: string | null }

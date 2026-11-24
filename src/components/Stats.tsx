@@ -6,11 +6,11 @@ import { speedLabel, type Speed } from '../lib/games';
 import { epdToFen, listRepertoires, type RepertoireSummary } from '../lib/store';
 import { MiniBoard } from './MiniBoard';
 import { ProgressChart } from './ProgressChart';
-import { PERIODS, periodLabel, periodLabelOf, type Period } from '../lib/stats';
+import { PERIODS, bookMoves, periodLabel, periodLabelOf, score, type Period } from '../lib/stats';
 import { moveLabel } from './Games';
 
 const ALL: StatsFilters = { account: '', speed: '', source: '', season: '' };
-const score = (t: Tally4) => (t.games ? Math.round((100 * (t.win + t.draw / 2)) / t.games) : null);
+const pct = (t: Tally4) => score(t) ?? '–'; // sobre las partidas con resultado, como en los repertorios
 const seasonLabel = (y: number) => `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
 
 /**
@@ -35,7 +35,8 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
   useEffect(() => {
     let live = true;
     setData(null);
-    statsSummary(filters).then((d) => { if (live) setData(d); }).catch((e) => setError(e instanceof Error ? e.message : String(e)));
+    setError(null);
+    statsSummary(filters).then((d) => { if (live) setData(d); }).catch((e) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
   }, [filters]);
   // La evolución usa cuenta, ritmo y fuente, pero no la temporada: precisamente se compara en el tiempo.
@@ -43,7 +44,7 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
   useEffect(() => {
     let live = true;
     setProg(null);
-    statsProgress({ account, speed, source, season: '' }, period).then((d) => { if (live) setProg(d); }).catch(() => { if (live) setProg([]); });
+    statsProgress({ account, speed, source, season: '' }, period).then((d) => { if (live) setProg(d); }).catch((e) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
   }, [account, speed, source, period]);
   const rep = (id: string) => reps.find((r) => r.id === id);
@@ -95,15 +96,15 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
         <h3>{t('estadisticas.comoTeVa')}</h3>
         <dl className="stats-cards">
           <div><dt>{t('stats.partidas')}</dt><dd>{numero(data.total.games)}</dd></div>
-          <div><dt>{t('stats.resultado')}</dt><dd>{res(data.total)} · {score(data.total)} %</dd></div>
+          <div><dt>{t('stats.resultado')}</dt><dd>{res(data.total)} · {pct(data.total)} %</dd></div>
           {data.total.elo !== null && <div><dt>{t('stats.eloRival')}</dt><dd>{numero(data.total.elo)}</dd></div>}
-          {data.total.book !== null && <div><dt>{t('estadisticas.enLibro')}</dt><dd>{t('estadisticas.jugadasMedia', { n: numero(data.total.book, { maximumFractionDigits: 1 }) })}</dd></div>}
+          {data.total.book !== null && <div><dt>{t('estadisticas.enLibro')}</dt><dd>{t('estadisticas.jugadasMedia', { n: numero(bookMoves(data.total.book), { maximumFractionDigits: 1 }) })}</dd></div>}
         </dl>
         <div className="table-scroll"><table className="stats-table">
           <thead><tr><th></th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.puntuacion')}</th></tr></thead>
           <tbody>
-            {data.byColor.map((x) => <tr key={x.key}><td>{x.key === 'white' ? t('estadisticas.conBlancas') : t('estadisticas.conNegras')}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{score(x)} %</td></tr>)}
-            {data.bySpeed.map((x) => <tr key={x.key}><td>{speedLabel(x.key)}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{score(x)} %</td></tr>)}
+            {data.byColor.map((x) => <tr key={x.key}><td>{x.key === 'white' ? t('estadisticas.conBlancas') : t('estadisticas.conNegras')}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{pct(x)} %</td></tr>)}
+            {data.bySpeed.map((x) => <tr key={x.key}><td>{speedLabel(x.key)}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{pct(x)} %</td></tr>)}
           </tbody>
         </table></div>
         <h3>{t('stats.mejoras')}</h3>
@@ -112,7 +113,7 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
             <button key={p} className={p === period ? 'primary' : ''} onClick={() => setPeriod(p)}>{periodLabel(p)}</button>
           ))}
         </div>
-        {!prog ? <p className="muted">{t('comun.cargando')}</p> : prog.length < 2 ? (
+        {!prog ? (error ? null : <p className="muted">{t('comun.cargando')}</p>) : prog.length < 2 ? (
           <p className="muted sin-periodos">{speed ? t(`stats.faltanPeriodosRitmo.${period}`) : t(`stats.faltanPeriodos.${period}`)}</p>
         ) : (
           <div className="pcharts">
@@ -132,7 +133,7 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
             <thead><tr><th>{t('estadisticas.repertorio')}</th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('estadisticas.teSaliste')}</th><th>{t('estadisticas.enLibro')}</th></tr></thead>
             <tbody>{data.byRep.map((x) => (
               <tr key={x.key}><td>{rep(x.key)?.name ?? '?'}</td><td>{numero(x.games)}</td><td>{res(x)}</td>
-                <td>{Math.round((100 * x.mine) / x.games)} %</td><td>{x.book !== null ? numero(x.book, { maximumFractionDigits: 1 }) : '–'}</td></tr>
+                <td>{Math.round((100 * x.mine) / x.games)} %</td><td>{x.book !== null ? numero(bookMoves(x.book), { maximumFractionDigits: 1 }) : '–'}</td></tr>
             ))}</tbody>
           </table></div>
         </>)}

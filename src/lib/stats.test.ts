@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadOpenings } from './openings';
-import { hardest, periodLabelOf, periodOf, progress, repertoireStats, score } from './stats';
+import { bookMoves, hardest, periodLabelOf, periodOf, progress, repertoireStats, score } from './stats';
 import type { StoredGame } from './gamesStore';
 import { importPgn } from './repertoire';
 import { buildTree } from './tree';
@@ -67,5 +67,19 @@ describe('etiquetas de periodo', () => {
     // Septiembre a agosto: agosto de 2025 pertenece a la temporada 2024-25.
     expect(periodOf('2025-08-31', 'season').key).toBe('2024');
     expect(periodLabelOf('2024', 'season')).toBe('2024-25');
+  });
+});
+
+describe('números de Estadísticas', () => {
+  it('la puntuación cuenta solo las partidas con resultado', () => {
+    // 10 partidas: 8 ganadas y 2 sin resultado. Sobre las que tienen resultado es el 100 %, no el 80 %.
+    expect(score({ win: 8, draw: 0, loss: 0 })).toBe(100);
+    expect(score({ win: 1, draw: 2, loss: 1 })).toBe(50);
+    expect(score({ win: 0, draw: 0, loss: 0 })).toBeUndefined();
+  });
+  it('el libro se cuenta en jugadas completas, no en medias jugadas', () => {
+    // Si te sales de media tras 12 medias jugadas, son 6 jugadas.
+    expect(bookMoves(12)).toBe(6);
+    expect(bookMoves(7)).toBe(3.5);
   });
 });
