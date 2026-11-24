@@ -61,8 +61,7 @@ do $$ begin
   assert (select count(distinct tx) from stub_log) = 3, 'cada posición se guarda en su propia transacción';
   assert (select count(*) from public.explorer_pending(100)) = 0, 'no queda nada pendiente';
   assert (select last_done from public.explorer_job_state) = 3, 'apunta lo que hizo';
-  assert pg_try_advisory_lock(hashtext('public.explorer_pasada')), 'la pasada suelta su bloqueo al acabar';
-  perform pg_advisory_unlock(hashtext('public.explorer_pasada'));
+  assert (select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()) = 0, 'la pasada suelta su bloqueo al acabar';
 end $$;
 
 -- Los datos se renuevan a los 180 días, no antes (hasta ahí explorer_fetch da por buena la caché y no pediría nada).

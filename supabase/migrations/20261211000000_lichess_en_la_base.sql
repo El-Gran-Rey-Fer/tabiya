@@ -79,6 +79,8 @@ $$;
 -- la pasada. Por eso no lleva SET ni security definer (no permiten commit); solo la llama
 -- la tarea programada, como postgres. Si Lichess dice "más despacio", se para y no vuelve
 -- a pedir hasta pasado un minuto.
+-- No hace falta lanzarla a mano. Si se hace desde el editor SQL y falla a medias, puede quedar
+-- el bloqueo de esa conexión cogido: se suelta con select pg_advisory_unlock_all().
 create or replace procedure public.explorer_pasada(p_max integer default 40, p_seconds integer default 45)
 language plpgsql
 as $$
@@ -95,6 +97,8 @@ declare
   v_note text := null;
   v_res jsonb;
 begin
+  -- Sin SET en la función (impediría el commit): se fija aquí, para toda la conexión.
+  perform pg_catalog.set_config('search_path', 'pg_catalog, public', false);
   -- Nunca dos pasadas a la vez. El bloqueo es de la conexión: no se suelta con cada commit.
   if not pg_try_advisory_lock(v_lock) then return; end if;
   if exists (select 1 from public.explorer_job_state where paused_until > now()) then
