@@ -67,7 +67,7 @@ export function GameViewer({ game, repName, onClose, onOpenAt, onTrainAt }: {
         <div className="game-viewer">
           <Board fen={fen} orientation={game.user_color ?? 'white'} interactive={false} lastMove={lastMove} arrows={arrows} />
           <div className="game-viewer-nav">
-            <button className="icon" aria-label={t('panel.inicio')} onClick={() => setAt(0)}><Icon name="back" /></button>
+            <button className="icon" aria-label={t('panel.inicio')} onClick={() => setAt(0)}><Icon name="first" /></button>
             <button className="icon" aria-label={t('panel.atras')} disabled={ply === 0} onClick={() => setAt(ply - 1)}><Icon name="prev" /></button>
             {d && <button onClick={() => setAt(devAt)} className={ply === devAt ? 'primary' : ''}>{t('visor.desviacion')}</button>}
             <button className="icon" aria-label={t('visor.adelante')} disabled={ply >= last} onClick={() => setAt(ply + 1)}><Icon name="next" /></button>
