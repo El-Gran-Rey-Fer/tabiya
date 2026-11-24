@@ -26,8 +26,8 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     gamesFacets().then(setFacets).catch(() => {});
-    listRepertoires().then(setReps).catch(() => {});
-    studySummary().then(setStudy).catch(() => {});
+    listRepertoires().then(setReps).catch((e) => setError(msg(e)));
+    studySummary().then(setStudy).catch((e) => setError(msg(e)));
   }, []);
   useEffect(() => {
     let live = true;

@@ -41,7 +41,7 @@ describe('estadísticas', () => {
 });
 
 describe('progreso', () => {
-  it('periodos: trimestre, temporada (sep-ago) y año', () => {
+  it('periodos: trimestre, temporada (julio a junio) y año', () => {
     expect(periodOf('2025-03-15', 'quarter').label).toBe('2025 T1');
     expect(periodOf('2024-10-02', 'season').label).toBe('2024-25');
     // La temporada va de julio a junio, igual en los repertorios que en Estadísticas.
