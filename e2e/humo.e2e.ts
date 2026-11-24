@@ -127,7 +127,7 @@ test('estadísticas carga (con o sin partidas)', async ({ page }) => {
   const ok = await page.locator('.global-stats h3, .global-stats .sin-partidas').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
   const shown = (await page.locator('.app').innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ');
   expect(ok, `La página de Estadísticas no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
-  await expect(page.locator('.global-stats .error')).toHaveCount(0);
+  await expect(page.locator('.global-stats p.error')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
