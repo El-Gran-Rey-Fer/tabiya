@@ -13,6 +13,8 @@ import { ProgressChart } from './ProgressChart';
 import { loadCards } from '../lib/store';
 import { buildTree, lineText } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
+import { MiniBoard, type MiniArrow } from './MiniBoard';
+import { epdToFen } from '../lib/store';
 import { otherBookMoves } from '../lib/store';
 import { uncoveredLines, type Uncovered } from '../lib/explorer';
 import { useLichessData } from '../lib/useLichessData';
@@ -119,15 +121,18 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
       )}
 
       {s.mine.length > 0 && (
-        <SpotTable title={t('stats.dondeSales')} hint={t('stats.dondeSalesHint')} spots={s.mine} onOpenAt={onOpenAt}
+        <SpotTable title={t('stats.dondeSales')} hint={t('stats.dondeSalesHint')} spots={s.mine} onOpenAt={onOpenAt} color={rep.color}
+          arrows={(x) => [...x.expected.map((san) => ({ san, brush: 'green' as const })), ...topPlayed(x).slice(0, 1).map(([san]) => ({ san, brush: 'red' as const }))]}
           what={(x) => t('stats.jugaste', { played: topPlayed(x).map(([san, c]) => `${moveLabel(x.ply, san)}${c > 1 ? ` (${c})` : ''}`).join(', '), book: x.expected.map((e) => moveLabel(x.ply, e)).join(t('partidas.o')) })} />
       )}
       {s.gaps.length > 0 && (
-        <SpotTable title={t('stats.faltaLibro')} hint={t('stats.faltaLibroHint')} spots={s.gaps} onOpenAt={onOpenAt}
+        <SpotTable title={t('stats.faltaLibro')} hint={t('stats.faltaLibroHint')} spots={s.gaps} onOpenAt={onOpenAt} color={rep.color}
+          arrows={(x) => topPlayed(x).slice(0, 1).map(([san]) => ({ san, brush: 'red' as const }))}
           what={(x) => t('stats.rivalJugo', { played: topPlayed(x).map(([san]) => moveLabel(x.ply, san)).join(', '), book: x.expected.map((e) => moveLabel(x.ply, e)).join(', ') })} />
       )}
       {s.ends.length > 0 && (
-        <SpotTable title={t('stats.acabaPrep')} hint={t('stats.acabaPrepHint')} spots={s.ends} onOpenAt={onOpenAt}
+        <SpotTable title={t('stats.acabaPrep')} hint={t('stats.acabaPrepHint')} spots={s.ends} onOpenAt={onOpenAt} color={rep.color}
+          arrows={(x) => topPlayed(x).slice(0, 1).map(([san]) => ({ san, brush: 'red' as const }))}
           what={(x) => t('stats.luegoSeJugo', { played: topPlayed(x).map(([san, c]) => `${moveLabel(x.ply, san)}${c > 1 ? ` (${c})` : ''}`).join(', ') })} />
       )}
 
@@ -150,10 +155,11 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
       <h3>{t('stats.cuestan')}</h3>
       {hard.length === 0 ? <p className="muted">{t('stats.sinFallos')}</p> : (
         <table className="stats-table">
-          <thead><tr><th>{t('stats.posicion')}</th><th>{t('stats.fallos')}</th><th>{t('stats.intentos')}</th><th></th></tr></thead>
+          <thead><tr><th></th><th>{t('stats.posicion')}</th><th>{t('stats.fallos')}</th><th>{t('stats.intentos')}</th><th></th></tr></thead>
           <tbody>
             {hard.map(({ card, attempts }) => (
               <tr key={card.epd}>
+                <td className="board-cell"><MiniBoard fen={epdToFen(card.epd)} orientation={rep.color} arrows={[{ san: sanOf(card.epd, card.to), brush: 'green' }]} /></td>
                 <td>{lineOf(card.epd)} → <strong>{fmtSan(sanOf(card.epd, card.to))}</strong></td><td>{numero(card.failures)} ({pct(card.failures, attempts)})</td><td>{numero(attempts)}</td>
                 <td><button className="link" onClick={() => onOpenAt(card.epd)}>{t('stats.ver')}</button></td>
               </tr>
@@ -165,8 +171,12 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
   );
 }
 
-function SpotTable({ title, hint, spots, what, onOpenAt }: {
+function SpotTable({ title, hint, spots, what, onOpenAt, color, arrows }: {
   title: string; hint: string; spots: Spot[]; what: (s: Spot) => React.ReactNode; onOpenAt: (epd: string) => void;
+  /** Para orientar el tablero */
+  color: 'white' | 'black';
+  /** Flechas en el tablero de cada fila */
+  arrows: (s: Spot) => MiniArrow[];
 }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
@@ -176,10 +186,11 @@ function SpotTable({ title, hint, spots, what, onOpenAt }: {
       <h3>{title}</h3>
       <p className="muted">{hint}</p>
       <table className="stats-table">
-        <thead><tr><th>{t('stats.veces')}</th><th>{t('stats.quePaso')}</th><th>{t('stats.resultado')}</th><th>{t('stats.ultima')}</th><th></th></tr></thead>
+        <thead><tr><th></th><th>{t('stats.veces')}</th><th>{t('stats.quePaso')}</th><th>{t('stats.resultado')}</th><th>{t('stats.ultima')}</th><th></th></tr></thead>
         <tbody>
           {list.map((x) => (
             <tr key={x.epd + [...x.played.keys()].join()}>
+              <td className="board-cell"><MiniBoard fen={epdToFen(x.epd)} orientation={color} arrows={arrows(x)} /></td>
               <td>{numero(x.tally.games)}</td><td>{what(x)}</td><td>{res(x.tally)}</td><td className="muted">{x.lastDate ?? t('comun.sinDato')}</td>
               <td><button className="link" onClick={() => onOpenAt(x.epd)}>{t('stats.verArbol')}</button></td>
             </tr>
@@ -228,12 +239,13 @@ function UncoveredTable({ rep, repertoireId, tree, onOpenAt }: { rep: Repertoire
       {loading && <p className="muted small">{t('lichess.cargando', { done: state.done, total: state.total })}</p>}
       {list.length > 0 && (
         <table className="stats-table">
-          <thead><tr><th>{t('stats.posicion')}</th><th>{t('stats.frecuencia')}</th><th></th></tr></thead>
+          <thead><tr><th></th><th>{t('stats.posicion')}</th><th>{t('stats.frecuencia')}</th><th></th></tr></thead>
           <tbody>
             {list.map((u) => {
               const node = tree.byId.get(u.nodeId)!;
               return (
                 <tr key={keyOf(u)}>
+                  <td className="board-cell"><MiniBoard fen={epdToFen(u.epd)} orientation={rep.color} arrows={[{ san: u.move.san, brush: 'red' }]} /></td>
                   <td>{node.id === '' ? '' : `${lineText(tree, node.id)} `}<strong>{moveLabel(node.ply + 1, u.move.san)}</strong></td>
                   <td>{numero(u.freq * 100, { maximumFractionDigits: u.freq < 0.1 ? 1 : 0 })} %</td>
                   <td><button className="link" onClick={() => onOpenAt(u.epd)}>{t('stats.verArbol')}</button></td>

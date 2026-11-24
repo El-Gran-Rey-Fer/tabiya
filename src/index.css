@@ -545,3 +545,10 @@ p.small, span.small { font-size: 0.85rem; }
 /* Lo importante (lo que cuelga de una ⭐): resaltado dorado suave, de seguido entre jugadas */
 .tree-run { background: rgba(201, 154, 46, 0.22); border-radius: 6px; padding: 2px 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .tree-run .tree-move:last-child { margin-right: 0; }
+/* Tablero pequeño de las estadísticas: se amplía al pasar el ratón o al tocarlo */
+.mini-board { display: block; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: none; cursor: zoom-in; flex: none; }
+.mini-board .cg-wrap, .mini-board-pop .cg-wrap, .mini-board-big .cg-wrap { width: 100%; height: 100%; }
+.mini-board-pop { position: fixed; z-index: 60; width: 260px; height: 260px; border-radius: 8px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.3); pointer-events: none; }
+.mini-board-overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: var(--overlay, rgba(0,0,0,.45)); cursor: zoom-out; }
+.mini-board-big { width: min(92vw, 420px); height: min(92vw, 420px); border-radius: 10px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+.stats-table td.board-cell { width: 72px; padding: 4px 8px 4px 0; }
