@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Board } from './Board';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
-import { gameLine, moveSquares } from '../lib/games';
+import { gameLine, moveSquares, viewerPly } from '../lib/games';
 import { loadGamePgn, type StoredGame } from '../lib/gamesStore';
 import { fmtSan } from '../lib/notation';
 import { parseFen } from 'chessops/fen';
@@ -36,18 +36,22 @@ export function GameViewer({ game, repName, onClose, onOpenAt, onTrainAt }: {
   useEffect(() => { loadGamePgn(game.id).then(setPgn).catch((e) => setError(e instanceof Error ? e.message : String(e))); }, [game.id]);
   const line = useMemo(() => (pgn ? gameLine(pgn) : undefined), [pgn]);
   const d = game.deviation;
-  const devAt = d ? Math.max(0, d.ply - 1) : 0; // posición antes de la jugada que se salió
+  const devAt = d ? viewerPly(d) : 0; // posición antes de la jugada que se salió (la final si no se salió)
+  const left = d?.kind !== 'inside'; // en una partida que no se salió no hay desviación que marcar
+  const hasRep = repName !== undefined; // el repertorio puede haberse borrado
   const [at, setAt] = useState<number | null>(null);
   const ply = at ?? devAt;
   const last = line ? line.fens.length - 1 : 0;
   useEffect(() => {
+    if (!line) return; // hasta que llegue la partida, las flechas no hacen nada
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') setAt((p) => Math.max(0, (p ?? devAt) - 1));
-      if (e.key === 'ArrowRight') setAt((p) => Math.min(last, (p ?? devAt) + 1));
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      setAt((p) => Math.max(0, Math.min(last, (p ?? devAt) + (e.key === 'ArrowLeft' ? -1 : 1))));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [devAt, last]);
+  }, [line, devAt, last]);
 
   const fen = line?.fens[Math.min(ply, last)];
   const arrows = fen && d && ply === devAt
@@ -58,8 +62,8 @@ export function GameViewer({ game, repName, onClose, onOpenAt, onTrainAt }: {
 
   return (
     <Modal title={title} onClose={onClose} footer={<>
-      {d && <button onClick={() => onOpenAt(d.repertoire_id, d.epd)}>{t('partidas.verEnRepertorio')}</button>}
-      {d && onTrainAt && (d.kind === 'mine' || d.kind === 'gap') && <button className="primary" onClick={() => onTrainAt(d.repertoire_id, d.epd)}>{t('visor.entrenar')}</button>}
+      {d && hasRep && <button onClick={() => onOpenAt(d.repertoire_id, d.epd)}>{t('partidas.verEnRepertorio')}</button>}
+      {d && hasRep && onTrainAt && (d.kind === 'mine' || d.kind === 'gap') && <button className="primary" onClick={() => onTrainAt(d.repertoire_id, d.epd)}>{t('visor.entrenar')}</button>}
     </>}>
       {error && <p className="error">{error}</p>}
       {d && <p className="muted small">{repName ? `${repName}: ` : ''}{deviationText(d)}</p>}
@@ -70,12 +74,12 @@ export function GameViewer({ game, repName, onClose, onOpenAt, onTrainAt }: {
           <div className="game-viewer-nav">
             <button className="icon" aria-label={t('panel.inicio')} onClick={() => setAt(0)}><Icon name="first" /></button>
             <button className="icon" aria-label={t('panel.atras')} disabled={ply === 0} onClick={() => setAt(ply - 1)}><Icon name="prev" /></button>
-            {d && <button onClick={() => setAt(devAt)} className={ply === devAt ? 'primary' : ''}>{t('visor.desviacion')}</button>}
+            {d && left && <button onClick={() => setAt(devAt)} className={ply === devAt ? 'primary' : ''}>{t('visor.desviacion')}</button>}
             <button className="icon" aria-label={t('visor.adelante')} disabled={ply >= last} onClick={() => setAt(ply + 1)}><Icon name="next" /></button>
           </div>
           <p className="game-viewer-moves">
             {line.sans.map((san, i) => (
-              <button key={i} className={`tree-move ${i + 1 === ply ? 'current' : ''} ${d && i + 1 === d.ply ? 'deviation' : ''}`} onClick={() => setAt(i + 1)}>
+              <button key={i} className={`tree-move ${i + 1 === ply ? 'current' : ''} ${d && left && i + 1 === d.ply ? 'deviation' : ''}`} onClick={() => setAt(i + 1)}>
                 {i % 2 === 0 ? `${i / 2 + 1}.` : ''}{fmtSan(san)}
               </button>
             ))}

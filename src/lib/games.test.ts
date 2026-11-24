@@ -3,7 +3,7 @@ import { importPgn } from './repertoire';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { parseSan } from 'chessops/san';
-import { bestRepertoire, classifySpeed, deviation, gameLine, moveSquares, outcome, parseGames, playerNames, userColor } from './games';
+import { bestRepertoire, classifySpeed, deviation, gameLine, moveSquares, outcome, parseGames, viewerPly, playerNames, userColor } from './games';
 
 const two = `[Event "Liga de rápidas"]
 [Date "2025.03.15"]
@@ -112,5 +112,21 @@ describe('partidas', () => {
     expect(moveSquares(pos, parseSan(pos, 'Rb1')!)).toEqual(['a1', 'b1']);
     pos.play(parseSan(pos, 'Rb1')!);
     expect(moveSquares(pos, parseSan(pos, 'O-O-O')!)).toEqual(['e8', 'c8']);
+  });
+
+  it('viewerPly: el visor se abre antes de la jugada que se salió, o en la final si no se salió', () => {
+    const italiana = importPgn('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 *', 'white').repertoire!;
+    const [a] = parseGames(two);
+    // El rival se sale en 3...Nf6 (jugada 6): se abre en la posición 5, justo antes.
+    const d = deviation(italiana, a.pgn)!;
+    expect(d).toMatchObject({ kind: 'gap', ply: 6 });
+    expect(viewerPly(d)).toBe(5);
+    // Partida que acaba dentro del libro: se abre en la posición final, no en la penúltima.
+    const rep = importPgn('1. e4 c6 2. d4 d5 3. e5 *', 'black').repertoire!;
+    const [, b] = parseGames(two);
+    const inside = deviation(rep, b.pgn)!;
+    expect(inside.kind).toBe('inside');
+    expect(viewerPly(inside)).toBe(gameLine(b.pgn)!.sans.length);
+    expect(viewerPly({ kind: 'mine', ply: 1 })).toBe(0);
   });
 });

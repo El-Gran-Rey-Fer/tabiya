@@ -161,6 +161,14 @@ export function deviation(rep: Repertoire, pgn: string): GameDeviation | undefin
 }
 
 /**
+ * Posición (0 = inicial) con la que se abre el visor: justo antes de la jugada que se salió del libro.
+ * Si la partida no se salió (`inside`), la final.
+ */
+export function viewerPly(d: Pick<GameDeviation, 'kind' | 'ply'>): number {
+  return d.kind === 'inside' ? d.ply : Math.max(0, d.ply - 1);
+}
+
+/**
  * De tus repertorios de ese color, el que mejor encaja con la partida: el que
  * la sigue durante más jugadas. Cada partida cuenta para un solo repertorio.
  * Si ninguno coincide ni en una jugada, se queda sin repertorio.

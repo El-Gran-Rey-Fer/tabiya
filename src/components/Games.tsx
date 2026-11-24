@@ -221,7 +221,7 @@ export function Games({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
               const d = g.deviation;
               return (
                 <li key={g.id} className="game-row">
-                  {d && <MiniBoard fen={epdToFen(d.epd)} orientation={g.user_color ?? 'white'}
+                  {d && <MiniBoard fen={epdToFen(d.epd)} orientation={g.user_color ?? 'white'} label={t('visor.ampliar')}
                     arrows={[...d.expected.map((san) => ({ san, brush: 'green' as const })), ...(d.played ? [{ san: d.played, brush: 'red' as const }] : [])]} />}
                   <span className="muted">{g.played_at ?? t('partidas.sinFecha')}</span>
                   <span className={`badge ${g.user_color ?? ''}`}>{g.user_color === 'white' ? t('partidas.blancasCorto') : g.user_color === 'black' ? t('partidas.negrasCorto') : '?'}</span>
