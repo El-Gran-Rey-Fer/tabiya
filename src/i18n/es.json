@@ -531,7 +531,10 @@
     "verMenos": "ver menos",
     "verTodas": "ver las {{count}}",
     "sinNombre": "Sin nombre",
-    "trimestre": "{{year, raw}} T{{q}}"
+    "trimestre": "{{year, raw}} T{{q}}",
+    "posInicial": "Posición inicial",
+    "otras": "Otras aperturas",
+    "mostradas": "Se enseñan las {{count}} más repetidas de {{total}}."
   },
   "tiempo": {
     "haceMomento": "hace un momento",

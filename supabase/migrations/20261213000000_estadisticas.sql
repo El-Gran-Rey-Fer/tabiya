@@ -53,6 +53,12 @@ as $$
            count(*) filter (where outcome = 'loss') as loss, max(played_at) as last,
            (array_agg(coalesce(to_jsonb(expected), '[]'::jsonb) order by played_at desc nulls last))[1] as expected
       from f where kind in ('mine', 'gap', 'end') group by kind, repertoire_id, epd, played
+  ), opening_groups as (
+    select repertoire_id, epd, count(*) as games, count(*) filter (where outcome = 'win') as win,
+           count(*) filter (where outcome = 'draw') as draw, count(*) filter (where outcome = 'loss') as loss,
+           coalesce(sum(opponent_elo), 0) as elo_sum, count(opponent_elo) as elo_n,
+           row_number() over (order by count(*) desc, repertoire_id, epd) as rn
+      from f where kind is not null group by repertoire_id, epd
   ), spots as (
     -- Donde te sales tú o se acaba tu libro: una fila por posición, con lo jugado y cuántas veces.
     select kind, repertoire_id, epd, min(ply) as ply, sum(games)::int as games, sum(win)::int as win,
@@ -87,15 +93,17 @@ as $$
                         count(*) filter (where outcome = 'draw') as draw, count(*) filter (where outcome = 'loss') as loss,
                         count(*) filter (where kind = 'mine') as mine, coalesce(sum(book_plies), 0) as book_plies
                    from f where repertoire_id is not null group by repertoire_id) r),
-    'mine', (select coalesce(jsonb_agg(r), '[]'::jsonb) from (select * from spots where kind = 'mine' order by games desc, last desc nulls last limit 30) r),
-    'gaps', (select coalesce(jsonb_agg(r), '[]'::jsonb) from (select * from spots where kind = 'gap' order by games desc, last desc nulls last limit 30) r),
-    'ends', (select coalesce(jsonb_agg(r), '[]'::jsonb) from (select * from spots where kind = 'end' order by games desc, last desc nulls last limit 30) r),
+    'mine', (select coalesce(jsonb_agg(r), '[]'::jsonb) from (select * from spots where kind = 'mine' order by games desc, last desc nulls last limit 100) r),
+    'gaps', (select coalesce(jsonb_agg(r), '[]'::jsonb) from (select * from spots where kind = 'gap' order by games desc, last desc nulls last limit 100) r),
+    'ends', (select coalesce(jsonb_agg(r), '[]'::jsonb) from (select * from spots where kind = 'end' order by games desc, last desc nulls last limit 100) r),
+    -- Cuántas posiciones hay en cada lista (las listas llevan las 100 más repetidas).
+    'counts', (select jsonb_build_object('mine', count(*) filter (where kind = 'mine'), 'gaps', count(*) filter (where kind = 'gap'),
+                                         'ends', count(*) filter (where kind = 'end')) from spots),
     -- Para poner nombre a la apertura de cada partida (el nombre sale del árbol del repertorio, en la app).
-    'openings', (select coalesce(jsonb_agg(r), '[]'::jsonb) from (
-                  select repertoire_id, epd, count(*) as games, count(*) filter (where outcome = 'win') as win,
-                         count(*) filter (where outcome = 'draw') as draw, count(*) filter (where outcome = 'loss') as loss,
-                         coalesce(sum(opponent_elo), 0) as elo_sum, count(opponent_elo) as elo_n
-                    from f where kind is not null group by repertoire_id, epd order by count(*) desc limit 400) r),
+    'openings', (select coalesce(jsonb_agg(to_jsonb(r) - 'rn'), '[]'::jsonb) from opening_groups r where rn <= 1500),
+    'openings_other', (select jsonb_build_object('games', coalesce(sum(games), 0), 'win', coalesce(sum(win), 0), 'draw', coalesce(sum(draw), 0),
+                              'loss', coalesce(sum(loss), 0), 'elo_sum', coalesce(sum(elo_sum), 0), 'elo_n', coalesce(sum(elo_n), 0))
+                         from opening_groups where rn > 1500),
     'seasons', (select coalesce(jsonb_agg(distinct season order by season desc), '[]'::jsonb)
                   from public.stats_games(p_filters - 'season') where season is not null)
   );
@@ -127,7 +135,7 @@ as $$
     select key,
            count(*) as games,
            round(100.0 * count(*) filter (where kind = 'mine') / count(*)) as mine_pct,
-           round(avg(book_plies)::numeric, 1) as book_plies,
+           avg(book_plies)::numeric as book_plies,
            count(*) filter (where outcome = 'win') as win, count(*) filter (where outcome = 'draw') as draw,
            count(*) filter (where outcome = 'loss') as loss
       from k group by key

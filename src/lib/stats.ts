@@ -30,7 +30,10 @@ export function openingOf(tree: Tree, epd: string): string {
 export interface OpeningResult { name: string; games: number; win: number; draw: number; loss: number; eloSum: number; eloN: number }
 
 /** Resultados por apertura: las salidas del libro se agrupan por el nombre de la apertura (según el árbol de su repertorio). */
-export function openingsTable(rows: StatsOpeningRow[], treeOf: (repertoireId: string) => Tree | undefined): OpeningResult[] {
+export function openingsTable(
+  rows: StatsOpeningRow[], treeOf: (repertoireId: string) => Tree | undefined,
+  other?: { games: number; win: number; draw: number; loss: number; elo_sum: number; elo_n: number },
+): OpeningResult[] {
   const by = new Map<string, OpeningResult>();
   for (const r of rows) {
     const tree = treeOf(r.repertoire_id);
@@ -39,7 +42,10 @@ export function openingsTable(rows: StatsOpeningRow[], treeOf: (repertoireId: st
     o.games += r.games; o.win += r.win; o.draw += r.draw; o.loss += r.loss; o.eloSum += r.elo_sum; o.eloN += r.elo_n;
     by.set(name, o);
   }
-  return [...by.values()].sort((a, b) => b.games - a.games);
+  const list = [...by.values()].sort((a, b) => b.games - a.games);
+  // Las salidas de libro que no caben en la lista del servidor, juntas al final: así los totales cuadran.
+  if (other && other.games > 0) list.push({ name: t('stats.otras'), games: other.games, win: other.win, draw: other.draw, loss: other.loss, eloSum: other.elo_sum, eloN: other.elo_n });
+  return list;
 }
 
 // --- Evolución en el tiempo --------------------------------------------------

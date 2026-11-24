@@ -8,7 +8,7 @@ import {
 import { speedLabel, type Speed } from '../lib/games';
 import { epdToFen, listRepertoires, loadRepertoire, type RepertoireSummary } from '../lib/store';
 import type { Color, Repertoire } from '../lib/repertoire';
-import { buildTree, type Tree } from '../lib/tree';
+import { buildTree, lineText, type Tree } from '../lib/tree';
 import { loadOpenings } from '../lib/openings';
 import { avgElo, bookMoves, openingsTable, PERIODS, periodLabel, periodLabelOf, score, type Period } from '../lib/stats';
 import { fmtSan } from '../lib/notation';
@@ -44,55 +44,75 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const [reps, setReps] = useState<RepertoireSummary[]>([]);
   const [namesReady, setNamesReady] = useState(false);
   const [loaded, setLoaded] = useState<Map<string, { rep: Repertoire; tree: Tree }>>(new Map());
+  const [failed, setFailed] = useState<Set<string>>(new Set());
   const requested = useRef(new Set<string>());
-  const [error, setError] = useState<string | null>(null);
+  // Cada petición guarda su propio error: uno que falla no se queda al cambiar solo otra cosa.
+  const [errs, setErrs] = useState<Record<string, string | null>>({});
+  const setErr = (k: string, v: string | null) => setErrs((e) => (e[k] === v ? e : { ...e, [k]: v }));
+  const error = Object.values(errs).find((v) => v) ?? null;
+  const [seasons, setSeasons] = useState<number[]>([]);
 
   useEffect(() => {
     gamesFacets().then(setFacets).catch(() => {});
-    listRepertoires().then(setReps).catch((e) => setError(msg(e)));
-    loadOpenings().then(() => setNamesReady(true)).catch(() => {});
+    listRepertoires().then(setReps).catch((e) => setErr('reps', msg(e)));
+    // Sin los nombres, las aperturas salen "sin nombre": mejor eso que quedarse esperando.
+    loadOpenings().catch(() => {}).finally(() => setNamesReady(true));
   }, []);
 
   const { account, speed, source, season } = filters;
   useEffect(() => {
     let live = true;
     setData(null);
-    setError(null);
-    statsSummary({ account, speed, source, season, repertoire: rid }).then((d) => { if (live) setData(d); }).catch((e) => { if (live) setError(msg(e)); });
+    setErr('resumen', null);
+    statsSummary({ account, speed, source, season, repertoire: rid })
+      .then((d) => { if (live) { setData(d); setSeasons(d.seasons); } })
+      .catch((e) => { if (live) setErr('resumen', msg(e)); });
     return () => { live = false; };
   }, [account, speed, source, season, rid]);
   // La evolución usa cuenta, ritmo, fuente y repertorio, pero no la temporada: precisamente se compara en el tiempo.
   useEffect(() => {
     let live = true;
     setProg(null);
-    statsProgress({ account, speed, source, repertoire: rid }, period).then((d) => { if (live) setProg(d); }).catch((e) => { if (live) setError(msg(e)); });
+    setErr('evolucion', null);
+    statsProgress({ account, speed, source, repertoire: rid }, period).then((d) => { if (live) setProg(d); }).catch((e) => { if (live) setErr('evolucion', msg(e)); });
     return () => { live = false; };
   }, [account, speed, source, rid, period]);
   useEffect(() => {
     let live = true;
     setStudy(null);
-    studySummary({ repertoire: rid }).then((d) => { if (live) setStudy(d); }).catch((e) => { if (live) setError(msg(e)); });
+    setErr('estudio', null);
+    studySummary({ repertoire: rid }).then((d) => { if (live) setStudy(d); }).catch((e) => { if (live) setErr('estudio', msg(e)); });
     return () => { live = false; };
   }, [rid]);
 
   // Los árboles de los repertorios: dentro de uno ya lo tenemos; en el menú se cargan los que hacen falta
   // para poner nombre a las aperturas y para lo que no cubres.
-  const fixedEntry = useMemo(() => (repertoire ? { rep: repertoire.rep, tree: buildTree(repertoire.rep) } : undefined), [repertoire]);
+  // Depende del repertorio y no del objeto que se pasa (nuevo en cada pintado): si no, se rehacía el árbol y la descarga de Lichess.
+  const fixedEntry = useMemo(() => (repertoire ? { rep: repertoire.rep, tree: buildTree(repertoire.rep) } : undefined), [repertoire?.id, repertoire?.rep]); // eslint-disable-line react-hooks/exhaustive-deps
   const entryOf = (id: string) => (id === fixed ? fixedEntry : loaded.get(id));
-  const needed = useMemo(() => [...new Set([...(data?.openings.map((o) => o.repertoire_id) ?? []), ...(rid ? [rid] : [])])], [data, rid]);
+  const needed = useMemo(() => [...new Set([
+    ...(data?.openings.map((o) => o.repertoire_id) ?? []), ...(study?.hardest.map((h) => h.repertoire_id) ?? []), ...(rid ? [rid] : []),
+  ])], [data, study, rid]);
   useEffect(() => {
     for (const id of needed) {
       if (id === fixed || requested.current.has(id)) continue;
       requested.current.add(id);
       loadRepertoire(id).then((r) => setLoaded((m) => new Map(m).set(id, { rep: r.repertoire, tree: buildTree(r.repertoire) })))
-        .catch(() => requested.current.delete(id));
+        .catch(() => setFailed((f) => new Set(f).add(id)));
     }
   }, [needed, fixed]);
-  const treesReady = namesReady && needed.every((id) => entryOf(id));
+  // Con un árbol que no carga, esas aperturas salen "sin nombre" en lugar de dejar la tabla esperando.
+  const treesReady = namesReady && needed.every((id) => entryOf(id) || failed.has(id));
   const openings = useMemo(
-    () => (data && treesReady ? openingsTable(data.openings, (id) => entryOf(id)?.tree) : null),
+    () => (data && treesReady ? openingsTable(data.openings, (id) => entryOf(id)?.tree, data.openings_other) : null),
     [data, treesReady, loaded, fixedEntry], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // La línea hasta una posición, para saber de qué posición se habla (si el árbol está cargado).
+  const lineOf = (id: string, epd: string) => {
+    const tree = entryOf(id)?.tree;
+    const node = tree?.canonical.get(epd);
+    return tree === undefined || node === undefined ? '' : node === '' ? t('stats.posInicial') : lineText(tree, node);
+  };
 
   const repName = (id: string) => reps.find((r) => r.id === id)?.name ?? '?';
   const colorOf = (id: string): Color => (id === fixed ? repertoire!.rep.color : reps.find((r) => r.id === id)?.color ?? 'white');
@@ -122,7 +142,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
         <select value={speed ?? ''} onChange={set('speed')}><option value="">{t('partidas.todosRitmos')}</option>{facets.speeds.map((s) => <option key={s} value={s}>{speedLabel(s)}</option>)}</select>
         <select value={account ?? ''} onChange={set('account')}><option value="">{t('partidas.todasCuentas')}</option>{facets.accounts.map((a) => <option key={a}>{a}</option>)}</select>
         <select value={source ?? ''} onChange={set('source')}><option value="">{t('estadisticas.todasFuentes')}</option><option value="lichess">Lichess</option><option value="pgn">{t('estadisticas.pgn')}</option></select>
-        <select value={season ?? ''} onChange={set('season')}><option value="">{t('estadisticas.todasTemporadas')}</option>{(data?.seasons ?? []).map((y) => <option key={y} value={y}>{seasonLabel(y)}</option>)}</select>
+        <select value={season ?? ''} onChange={set('season')}><option value="">{t('estadisticas.todasTemporadas')}</option>{seasons.map((y) => <option key={y} value={y}>{seasonLabel(y)}</option>)}</select>
         {filtered && <button className="link" onClick={() => setFilters(ALL)}>{t('partidas.quitarFiltros')}</button>}
       </div>
       {error && <p className="error">{error}</p>}
@@ -164,7 +184,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
             <ProgressChart title={t('stats.gTeSaliste')} hint={t('stats.gTeSalisteHint')} unit=" %" max={100}
               points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p.mine_pct ?? undefined, n: p.games }))} />
             <ProgressChart title={t('stats.gEnLibro')} hint={t('stats.gEnLibroHint')}
-              points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p.book_plies === null ? undefined : bookMoves(p.book_plies), n: p.games }))} />
+              points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p.book_plies === null ? undefined : Math.round(bookMoves(p.book_plies) * 10) / 10, n: p.games }))} />
             <ProgressChart title={t('stats.gPuntuacion')} hint={t('stats.gPuntuacionHint')} unit=" %" max={100}
               points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: score(p), n: p.games }))} />
           </div>
@@ -182,19 +202,19 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
           </table></div>
         </>)}
 
-        <SpotTable title={t('stats.dondeSales')} hint={t('stats.dondeSalesHint')} spots={data.mine} colorOf={colorOf} showRep={!rid} repName={repName}
+        <SpotTable title={t('stats.dondeSales')} hint={t('stats.dondeSalesHint')} spots={data.mine} total={data.counts.mine} colorOf={colorOf} showRep={!rid} repName={repName}
           arrows={(x) => [...green(x), ...red(x)]} onOpenAt={onOpenAt} onTrainAt={onTrainAt}
           what={(x) => t('stats.jugaste', { played: label(x, true), book: x.expected.map((e) => moveLabel(x.ply, e)).join(t('partidas.o')) })} />
-        <SpotTable title={t('stats.faltaLibro')} hint={t('stats.faltaLibroHint')} spots={data.gaps} colorOf={colorOf} showRep={!rid} repName={repName}
+        <SpotTable title={t('stats.faltaLibro')} hint={t('stats.faltaLibroHint')} spots={data.gaps} total={data.counts.gaps} colorOf={colorOf} showRep={!rid} repName={repName}
           arrows={red} onOpenAt={onOpenAt}
           what={(x) => t('stats.rivalJugo', { played: label(x, false), book: x.expected.map((e) => moveLabel(x.ply, e)).join(', ') })} />
-        <SpotTable title={t('stats.acabaPrep')} hint={t('stats.acabaPrepHint')} spots={data.ends} colorOf={colorOf} showRep={!rid} repName={repName}
+        <SpotTable title={t('stats.acabaPrep')} hint={t('stats.acabaPrepHint')} spots={data.ends} total={data.counts.ends} colorOf={colorOf} showRep={!rid} repName={repName}
           arrows={red} onOpenAt={onOpenAt}
           what={(x) => t('stats.luegoSeJugo', { played: label(x, true) })} />
 
         {rid ? (() => {
           const e = entryOf(rid);
-          return e ? <UncoveredTable rep={e.rep} repertoireId={rid} tree={e.tree} onOpenAt={(epd) => onOpenAt(rid, epd)} /> : null;
+          return e ? <UncoveredTable key={rid} rep={e.rep} repertoireId={rid} tree={e.tree} onOpenAt={(epd) => onOpenAt(rid, epd)} /> : null;
         })() : (<>
           <h3>{t('stats.noCubres')}</h3>
           <p className="muted">{t('estadisticas.eligeRepertorio')}</p>
@@ -222,7 +242,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
               {study.hardest.map((h) => (
                 <tr key={h.repertoire_id + h.epd + h.to_epd}>
                   <td className="board-cell"><MiniBoard fen={epdToFen(h.epd)} orientation={h.color} arrows={[{ san: h.san, brush: 'green' }]} /></td>
-                  <td><strong>{fmtSan(h.san)}</strong>{!rid && <><br /><span className="muted small">{repName(h.repertoire_id)}</span></>}</td>
+                  <td>{lineOf(h.repertoire_id, h.epd)} → <strong>{fmtSan(h.san)}</strong>{!rid && <><br /><span className="muted small">{repName(h.repertoire_id)}</span></>}</td>
                   <td>{numero(h.failures)} ({pct(h.failures, h.attempts, none)})</td><td>{numero(h.attempts)}</td>
                   <td><button className="link" onClick={() => onOpenAt(h.repertoire_id, h.epd)}>{t('stats.ver')}</button></td>
                 </tr>
@@ -252,8 +272,8 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   );
 }
 
-function SpotTable({ title, hint, spots, what, onOpenAt, onTrainAt, colorOf, arrows, showRep, repName }: {
-  title: string; hint: string; spots: StatsSpot[]; what: (s: StatsSpot) => React.ReactNode;
+function SpotTable({ title, hint, spots, total, what, onOpenAt, onTrainAt, colorOf, arrows, showRep, repName }: {
+  title: string; hint: string; spots: StatsSpot[]; total: number; what: (s: StatsSpot) => React.ReactNode;
   onOpenAt: (repertoireId: string, epd: string) => void; onTrainAt?: (repertoireId: string, epd: string) => void;
   /** Para orientar el tablero de cada fila */
   colorOf: (repertoireId: string) => Color;
@@ -289,6 +309,7 @@ function SpotTable({ title, hint, spots, what, onOpenAt, onTrainAt, colorOf, arr
         </tbody>
       </table></div>
       {spots.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? t('stats.verMenos') : t('stats.verTodas', { count: spots.length })}</button>}
+      {all && total > spots.length && <p className="muted small">{t('stats.mostradas', { count: spots.length, total })}</p>}
     </>
   );
 }

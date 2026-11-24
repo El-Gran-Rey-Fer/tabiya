@@ -387,6 +387,10 @@ export interface StatsSummary {
   gaps: StatsSpot[];
   ends: StatsSpot[];
   openings: StatsOpeningRow[];
+  /** Las partidas de las aperturas que no caben en la lista anterior, juntas, para que los totales cuadren */
+  openings_other: Tally4 & { elo_sum: number; elo_n: number };
+  /** Cuántas posiciones hay en cada lista (las listas llevan las 100 más repetidas) */
+  counts: { mine: number; gaps: number; ends: number };
   seasons: number[];
 }
 
@@ -398,7 +402,9 @@ export function normalizeStats(d: StatsSummary): StatsSummary {
   const list = <T,>(v: T[] | null | undefined) => v ?? [];
   const spots = (v: StatsSpot[] | null | undefined) => list(v).map((s) => ({ ...s, expected: s.expected ?? [], played: s.played ?? {} }));
   return { ...d, total: { ...EMPTY_TOTAL, ...(d.total ?? {}) }, byColor: list(d.byColor), bySpeed: list(d.bySpeed), byRep: list(d.byRep),
-    mine: spots(d.mine), gaps: spots(d.gaps), ends: spots(d.ends), openings: list(d.openings), seasons: list(d.seasons) };
+    mine: spots(d.mine), gaps: spots(d.gaps), ends: spots(d.ends), openings: list(d.openings), seasons: list(d.seasons),
+    openings_other: d.openings_other ?? { games: 0, win: 0, draw: 0, loss: 0, elo_sum: 0, elo_n: 0 },
+    counts: d.counts ?? { mine: d.mine?.length ?? 0, gaps: d.gaps?.length ?? 0, ends: d.ends?.length ?? 0 } };
 }
 
 const cleanFilters = (filters: StatsFilters) => Object.fromEntries(Object.entries(filters).filter(([, v]) => v));

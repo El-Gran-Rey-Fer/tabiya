@@ -81,6 +81,24 @@ do $$ declare s jsonb := pg_temp.sj('{}'); begin
   assert jsonb_array_length(pg_temp.sj('{"repertoire":"00000000-0000-0000-0000-0000000000a2"}')->'mine') = 0, 'con un repertorio solo salen sus cosas';
 end $$;
 
+-- Las listas de posiciones llevan las más repetidas y dicen cuántas hay; las aperturas que no caben
+-- se cuentan juntas para que los totales cuadren.
+do $$ declare s jsonb := pg_temp.sj('{}'); begin
+  assert (s->'counts'->>'mine')::int = 1 and (s->'counts'->>'gaps')::int = 2 and (s->'counts'->>'ends')::int = 1, 'cuántas posiciones hay en cada lista';
+  assert (s->'openings_other'->>'games')::int = 0, 'sin aperturas de más';
+end $$;
+insert into public.stub_games (played_at, speed, user_color, account, opponent_elo, source, repertoire_id, kind, ply, epd, expected, played, book_plies, outcome)
+  select '2026-02-01', 'blitz', 'white', 'A', 1500, 'lichess', '00000000-0000-0000-0000-0000000000a1', case when n <= 120 then 'mine' else 'inside' end,
+         5, 'masivo' || n, '{Bb5}', 'Bc4', 4, 'win'
+    from generate_series(1, 1600) n;
+do $$ declare s jsonb := pg_temp.sj('{}'); begin
+  assert jsonb_array_length(s->'mine') = 100 and (s->'counts'->>'mine')::int = 121, 'la lista lleva 100 y dice que hay 121';
+  assert jsonb_array_length(s->'openings') = 1500, 'las aperturas llevan las 1500 con más partidas';
+  assert (s->'openings_other'->>'games')::int = 104, 'el resto se cuenta junto: 1604 posiciones menos las 1500 que caben';
+  assert (s->'total'->>'games')::int = 1609 and (select sum((o->>'games')::int) from jsonb_array_elements(s->'openings') o) + (s->'openings_other'->>'games')::int = 1608, 'los totales cuadran';
+end $$;
+delete from public.stub_games where epd like 'masivo%';
+
 -- Evolución en el tiempo.
 do $$ declare p jsonb; begin
   p := public.stats_progress('{}', 'year');
