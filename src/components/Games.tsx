@@ -1,11 +1,11 @@
 import { Trans, useTranslation } from 'react-i18next';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { outcome, parseGames, playerNames, speedLabel, type ParsedGame, type Speed } from '../lib/games';
 import i18n, { t as tr } from '../i18n';
 import {
-  addAccount, DEFAULT_LICHESS, fetchLichessGames, type LichessOptions, importGames, listAccounts, listGames, loadAllRepertoires, recomputeDeviations, removeAccount,
-  type Account, type ImportResult, type StoredGame,
+  addAccount, DEFAULT_LICHESS, fetchLichessGames, type LichessOptions, importGames, listAccounts, gamesPage, gamesFacets, loadAllRepertoires, recomputeDeviations, removeAccount,
+  type Account, type ImportResult, type StoredGame, type GamesPage,
 } from '../lib/gamesStore';
 import { listRepertoires, type RepertoireSummary } from '../lib/store';
 import { supabase } from '../lib/supabase';
@@ -40,13 +40,19 @@ export function deviationText(d: StoredGame['deviation']): string {
 
 interface Filters { account: string; speed: string; year: string; rep: string; result: string; kind: string }
 const ALL: Filters = { account: '', speed: '', year: '', rep: '', result: '', kind: '' };
+/** Partidas por página: las primeras, y cada "ver más". */
+const PAGE = 100;
+const PAGE_MORE = 200;
 
 /** Tus partidas: cuentas, importar, lista con filtros y dónde se salió del libro cada una. */
 export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: string) => void }) {
   const { t } = useTranslation();
   const online = useOnline();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
-  const [games, setGames] = useState<StoredGame[] | null>(null);
+  // La lista se pide al servidor por páginas, ya filtrada y con su resumen.
+  const [page, setPage] = useState<GamesPage | null>(null);
+  const [facets, setFacets] = useState<{ accounts: string[]; speeds: Speed[]; years: string[] }>({ accounts: [], speeds: [], years: [] });
+  const [loadingMore, setLoadingMore] = useState(false);
   const [reps, setReps] = useState<RepertoireSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -54,17 +60,21 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
   const [pick, setPick] = useState<{ parsed: ParsedGame[] } | null>(null);
   const [dlFor, setDlFor] = useState<Account | null>(null);
   const [filters, setFilters] = useState<Filters>(ALL);
-  const [shown, setShown] = useState(100);
   const [toReview, setToReview] = useState(() => readSetting('tabiya-desviaciones-al-repaso') !== '0');
   useEffect(() => onSettingsPulled(() => setToReview(readSetting('tabiya-desviaciones-al-repaso') !== '0')), []);
 
-  const [loaded, setLoaded] = useState(0); // partidas descargadas mientras carga la lista
-  const refresh = useCallback(async () => {
-    // Las cuentas y los repertorios llegan enseguida; las partidas, que pueden ser miles, aparte.
-    const rest = Promise.all([listAccounts(), listRepertoires()]).then(([a, r]) => { setAccounts(a); setReps(r); });
-    const g = listGames(setLoaded).then(setGames);
-    try { await Promise.all([rest, g]); } catch (e) { setError(msg(e)); }
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+  const loadPage = useCallback(async (f: Filters) => {
+    const p = await gamesPage(f, 0, PAGE);
+    if (filtersRef.current === f) setPage(p); // si cambiaron los filtros mientras tanto, se queda la última
   }, []);
+  const refresh = useCallback(async () => {
+    // Las cuentas y los repertorios llegan enseguida; las partidas, aparte.
+    const rest = Promise.all([listAccounts(), listRepertoires()]).then(([a, r]) => { setAccounts(a); setReps(r); });
+    const g = Promise.all([loadPage(filtersRef.current), gamesFacets().then(setFacets)]);
+    try { await Promise.all([rest, g]); } catch (e) { setError(msg(e)); }
+  }, [loadPage]);
   useEffect(() => { refresh(); }, [refresh]);
 
   const identities = useMemo(() => (accounts ?? []).map((a) => a.value), [accounts]);
@@ -117,29 +127,24 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
     });
   }
 
-  const years = useMemo(() => [...new Set((games ?? []).map((g) => g.played_at?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse(), [games]);
-  const speeds = useMemo(() => [...new Set((games ?? []).map((g) => g.speed).filter(Boolean) as Speed[])], [games]);
-  const gameAccounts = useMemo(() => [...new Set((games ?? []).map((g) => g.account).filter(Boolean) as string[])], [games]);
+  const years = facets.years;
+  const speeds = facets.speeds;
+  const gameAccounts = facets.accounts;
+  const sum = page?.sum ?? { win: 0, draw: 0, loss: 0, mine: 0, gap: 0, end: 0, inside: 0 };
+  const games = page?.rows ?? null;
+  const filtered = JSON.stringify(filters) !== JSON.stringify(ALL);
+  async function more() {
+    if (!page) return;
+    setLoadingMore(true);
+    try {
+      const f = filtersRef.current;
+      const next = await gamesPage(f, page.rows.length, PAGE_MORE);
+      if (filtersRef.current === f) setPage({ ...page, rows: [...page.rows, ...next.rows] });
+    } catch (e) { setError(msg(e)); } finally { setLoadingMore(false); }
+  }
 
-  const filtered = useMemo(() => (games ?? []).filter((g) =>
-    (!filters.account || g.account === filters.account) &&
-    (!filters.speed || g.speed === filters.speed) &&
-    (!filters.year || g.played_at?.startsWith(filters.year)) &&
-    (!filters.rep || (filters.rep === '-' ? !g.deviation : g.deviation?.repertoire_id === filters.rep)) &&
-    (!filters.result || (g.user_color && outcome(g.result ?? undefined, g.user_color) === filters.result)) &&
-    (!filters.kind || g.deviation?.kind === filters.kind)), [games, filters]);
-
-  const sum = useMemo(() => {
-    const s = { win: 0, draw: 0, loss: 0, mine: 0, gap: 0, end: 0, inside: 0 };
-    for (const g of filtered) {
-      const o = g.user_color && outcome(g.result ?? undefined, g.user_color);
-      if (o) s[o]++;
-      if (g.deviation) s[g.deviation.kind]++;
-    }
-    return s;
-  }, [filtered]);
-
-  const set = (k: keyof Filters) => (e: React.ChangeEvent<HTMLSelectElement>) => { setFilters({ ...filters, [k]: e.target.value }); setShown(100); };
+  const applyFilters = (f: Filters) => { setFilters(f); filtersRef.current = f; setPage(null); loadPage(f).catch((e) => setError(msg(e))); };
+  const set = (k: keyof Filters) => (e: React.ChangeEvent<HTMLSelectElement>) => applyFilters({ ...filters, [k]: e.target.value });
   const offline = online ? undefined : needsOnline();
 
   return (
@@ -174,7 +179,7 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
         </label>
         <label className="muted"><input type="checkbox" checked={toReview} onChange={(e) => { setToReview(e.target.checked); saveSetting('tabiya-desviaciones-al-repaso', e.target.checked ? '1' : '0'); }} /> {t('partidas.alRepaso')}</label>
-        <button disabled={!online || !!busy || !games?.length} title={offline ?? t('partidas.recalcularTitulo')}
+        <button disabled={!online || !!busy || !page?.total} title={offline ?? t('partidas.recalcularTitulo')}
           onClick={() => run(t('partidas.recalculando'), async () => recomputeDeviations(await loadAllRepertoires(reps), (done, total) => setBusy(t('partidas.recalculandoN', { done, total }))))}>
           {t('partidas.recalcular')}
         </button>
@@ -191,7 +196,7 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
         </p>
       )}
 
-      {games && games.length > 0 && (
+      {page && (page.total > 0 || filtered) && (
         <>
           <div className="games-filters">
             <select value={filters.account} onChange={set('account')}><option value="">{t('partidas.todasCuentas')}</option>{gameAccounts.map((a) => <option key={a}>{a}</option>)}</select>
@@ -200,14 +205,14 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
             <select value={filters.rep} onChange={set('rep')}><option value="">{t('partidas.todosRepertorios')}</option>{reps.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}<option value="-">{t('partidas.sinRepertorio')}</option></select>
             <select value={filters.result} onChange={set('result')}><option value="">{t('partidas.todosResultados')}</option>{(['win', 'draw', 'loss'] as const).map((o) => <option key={o} value={o}>{outcomeLabel(o)}</option>)}</select>
             <select value={filters.kind} onChange={set('kind')}><option value="">{t('partidas.todaSalida')}</option>{(['mine', 'gap', 'end', 'inside'] as const).map((k) => <option key={k} value={k}>{kindText(k)}</option>)}</select>
-            {JSON.stringify(filters) !== JSON.stringify(ALL) && <button className="link" onClick={() => setFilters(ALL)}>{t('partidas.quitarFiltros')}</button>}
+            {filtered && <button className="link" onClick={() => applyFilters(ALL)}>{t('partidas.quitarFiltros')}</button>}
           </div>
           <p className="games-summary">
-            <Trans i18nKey="partidas.resumenN" values={{ count: filtered.length }} components={{ strong: <strong /> }} /><span className="ok">+{sum.win}</span> ={sum.draw} <span className="error">−{sum.loss}</span>
+            <Trans i18nKey="partidas.resumenN" values={{ count: page?.total ?? 0 }} components={{ strong: <strong /> }} /><span className="ok">+{sum.win}</span> ={sum.draw} <span className="error">−{sum.loss}</span>
             {t('partidas.resumenSalidas', { mine: sum.mine, gap: sum.gap, end: sum.end, inside: sum.inside })}
           </p>
           <ul className="games-list">
-            {filtered.slice(0, shown).map((g) => {
+            {(games ?? []).map((g) => {
               const o = g.user_color ? outcome(g.result ?? undefined, g.user_color) : undefined;
               const d = g.deviation;
               return (
@@ -225,16 +230,16 @@ export function Games({ onOpenAt }: { onOpenAt: (repertoireId: string, epd: stri
               );
             })}
           </ul>
-          {filtered.length > shown && <button onClick={() => setShown(shown + 200)}>{t('partidas.verMas', { count: filtered.length - shown })}</button>}
+          {page && page.total > page.rows.length && <button disabled={loadingMore} onClick={() => void more()}>{t('partidas.verMas', { count: page.total - page.rows.length })}</button>}
         </>
       )}
       {games === null && !error && (
         <div className="games-loading" aria-busy="true">
-          <p className="muted">{loaded ? t('partidas.cargandoN', { count: loaded }) : t('partidas.cargando')}</p>
+          <p className="muted">{t('partidas.cargando')}</p>
           <ul className="games-list">{Array.from({ length: 6 }, (_, i) => <li key={i} className="game-row skeleton" />)}</ul>
         </div>
       )}
-      {games && games.length === 0 && !busy && <p className="muted">{t('partidas.vacio')}</p>}
+      {page && page.total === 0 && !filtered && !busy && <p className="muted">{t('partidas.vacio')}</p>}
 
       {dlFor && (
         <LichessModal account={dlFor.value} initial={readOpts(dlFor.value) ?? DEFAULT_LICHESS} onClose={() => setDlFor(null)}

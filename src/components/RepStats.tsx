@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { moveLabel } from './Games';
 import { speedLabel, type Speed } from '../lib/games';
 import { t as tr } from '../i18n';
-import { listGames, type StoredGame } from '../lib/gamesStore';
+import { gamesPage, type StoredGame } from '../lib/gamesStore';
 import { loadOpenings } from '../lib/openings';
 import type { Repertoire } from '../lib/repertoire';
 import { cardKey, type CardRow } from '../lib/srs';
@@ -39,7 +39,8 @@ export function RepStats({ repertoireId, rep, onOpenAt }: { repertoireId: string
 
   useEffect(() => {
     loadOpenings().then(() => setNames(true));
-    listGames().then((g) => setGames(g.filter((x) => x.deviation?.repertoire_id === repertoireId))).catch((e) => setError(e.message ?? String(e)));
+    // Solo las partidas de este repertorio, filtradas en el servidor.
+    gamesPage({ rep: repertoireId }, 0, 20000).then((p) => setGames(p.rows)).catch((e) => setError(e.message ?? String(e)));
     loadCards().then(setCards).catch(() => setCards(new Map()));
   }, [repertoireId]);
 

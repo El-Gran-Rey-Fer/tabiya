@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { Welcome } from './Welcome';
 import { moveLabel } from './Games';
-import { listGames, type StoredGame } from '../lib/gamesStore';
+import { gamesPage, type StoredGame } from '../lib/gamesStore';
 import { listRepertoires, loadProgress, type Progress, type RepertoireSummary } from '../lib/store';
 import { fecha } from '../i18n';
 
@@ -27,13 +27,15 @@ export function Today({ onOpen, onPractice, onSeeAll, onOpenAt }: {
   const { t } = useTranslation();
   const [reps, setReps] = useState<RepertoireSummary[] | null>(null);
   const [progress, setProgress] = useState<Map<string, Progress>>(new Map());
-  const [games, setGames] = useState<StoredGame[]>([]);
+  // Partidas recientes en las que te saliste tú del libro: cuántas y la última (calculado en el servidor).
+  const [slipsPage, setSlipsPage] = useState<{ total: number; first?: StoredGame }>({ total: 0 });
   const [error, setError] = useState<string | null>(null);
 
   const load = () => {
     listRepertoires().then(setReps).catch((e) => setError(e.message));
     loadProgress().then(setProgress).catch(() => {});
-    listGames().then(setGames).catch(() => {});
+    gamesPage({ kind: 'mine', since: new Date(Date.now() - RECENT_DAYS * 864e5).toISOString() }, 0, 1)
+      .then((p) => setSlipsPage({ total: p.total, first: p.rows[0] })).catch(() => {});
   };
   useEffect(load, []);
 
@@ -49,9 +51,7 @@ export function Today({ onOpen, onPractice, onSeeAll, onOpenAt }: {
   const top = [...(reps ?? [])].sort((a, b) => due(b) - due(a) || studied(b).localeCompare(studied(a))
     || learning(b) - learning(a) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4);
 
-  // Partidas recientes en las que te saliste tú del libro.
-  const since = Date.now() - RECENT_DAYS * 864e5;
-  const slips = games.filter((g) => g.deviation?.kind === 'mine' && new Date(g.played_ts ?? g.played_at ?? 0).getTime() >= since);
+  const slips = slipsPage.first ? [slipsPage.first] : [];
   const today = fecha(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
   const queue = (list: RepertoireSummary[]) => list.map((r) => ({ id: r.id, name: r.name }));
 
@@ -134,7 +134,7 @@ export function Today({ onOpen, onPractice, onSeeAll, onOpenAt }: {
           <div className="today-alert">
             <Icon name="alert" size={22} />
             <div>
-              <strong>{t('hoy.teSaliste', { count: slips.length })}</strong>{' '}
+              <strong>{t('hoy.teSaliste', { count: slipsPage.total })}</strong>{' '}
               {t(slips[0].opponent ? 'hoy.ultimaContra' : 'hoy.ultima', {
                 opponent: slips[0].opponent, played: moveLabel(slips[0].deviation.ply, slips[0].deviation.played ?? ''),
                 expected: slips[0].deviation.expected.map((m) => moveLabel(slips[0].deviation!.ply, m)).join(t('hoy.o')),
