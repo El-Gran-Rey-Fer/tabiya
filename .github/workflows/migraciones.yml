@@ -83,9 +83,11 @@ jobs:
           git fetch --quiet --depth=1 origin main
           en_main=$(git ls-tree --name-only FETCH_HEAD supabase/migrations/ | sed 's#.*/##' | cut -d_ -f1)
           supabase migration list --remote | awk -F'|' 'NF>=3 { v=$2; gsub(/[^0-9]/, "", v); if (length(v)==14) print v }' | while read -r v; do
-            if grep -qx "$v" <<< "$en_main"; then
+            if ls supabase/migrations/${v}_*.sql >/dev/null 2>&1; then
+              continue
+            elif grep -qx "$v" <<< "$en_main"; then
               echo "::warning::Staging recuerda $v, que está en main y esta rama no tiene: actualiza la rama con main"
-            elif ! ls supabase/migrations/${v}_*.sql >/dev/null 2>&1; then
+            else
               echo "Staging recuerda $v, que esta rama no tiene: se marca como no aplicada"
               supabase migration repair --status reverted "$v" --remote --yes || exit 1
             fi
