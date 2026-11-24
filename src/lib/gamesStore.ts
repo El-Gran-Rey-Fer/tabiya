@@ -377,14 +377,23 @@ export interface StatsSummary {
 }
 
 /** Las estadísticas globales, calculadas en el servidor sobre todas tus partidas. */
+/** Lo que viene del servidor puede traer null donde la app espera una lista
+ *  (p. ej. una salida del libro guardada sin "lo que dice el libro"). */
+export function normalizeStats(d: StatsSummary): StatsSummary {
+  const list = <T,>(v: T[] | null | undefined) => v ?? [];
+  const spots = (v: StatsSpot[] | null | undefined) => list(v).map((s) => ({ ...s, expected: s.expected ?? [] }));
+  return { ...d, byColor: list(d.byColor), bySpeed: list(d.bySpeed), bySeason: list(d.bySeason), byRep: list(d.byRep),
+    mine: spots(d.mine), gaps: spots(d.gaps), seasons: list(d.seasons) };
+}
+
 export async function statsSummary(filters: StatsFilters): Promise<StatsSummary> {
   const clean = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
   return cached(`stats:${JSON.stringify(clean)}`, async () => {
     if (navigator.onLine === false) throw new Error('Failed to fetch');
     const { data, error } = await db().rpc('stats_summary', { p_filters: clean });
     if (error) throw error;
-    return data as StatsSummary;
-  }, (v) => v, (v) => v);
+    return normalizeStats(data as StatsSummary);
+  }, (v) => v, (v) => normalizeStats(v));
 }
 
 export interface StudySummary { weeks: { week: string; reviews: number; good: number }[]; learned: number; learning: number }

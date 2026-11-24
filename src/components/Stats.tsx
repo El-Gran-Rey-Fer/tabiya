@@ -39,7 +39,7 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
   const res = (x: Tally4) => <><span className="ok">+{x.win}</span> ={x.draw} <span className="error">−{x.loss}</span></>;
 
   const spotRows = (list: StatsSpot[], mine: boolean) => (
-    <table className="stats-table">
+    <div className="table-scroll"><table className="stats-table">
       <tbody>
         {list.map((s) => {
           const r = rep(s.repertoire_id);
@@ -62,7 +62,7 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
           );
         })}
       </tbody>
-    </table>
+    </table></div>
   );
 
   const maxWeek = Math.max(1, ...(study?.weeks.map((w) => w.reviews) ?? [1]));
@@ -78,7 +78,7 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
       </div>
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">{t('comun.cargando')}</p>}
-      {data && data.total.games === 0 && <p className="muted">{t('estadisticas.sinPartidas')}</p>}
+      {data && data.total.games === 0 && <p className="muted sin-partidas">{t('estadisticas.sinPartidas')}</p>}
       {data && data.total.games > 0 && (<>
         <h3>{t('estadisticas.comoTeVa')}</h3>
         <dl className="stats-cards">
@@ -87,31 +87,31 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
           {data.total.elo !== null && <div><dt>{t('stats.eloRival')}</dt><dd>{numero(data.total.elo)}</dd></div>}
           {data.total.book !== null && <div><dt>{t('estadisticas.enLibro')}</dt><dd>{t('estadisticas.jugadasMedia', { n: numero(data.total.book, { maximumFractionDigits: 1 }) })}</dd></div>}
         </dl>
-        <table className="stats-table">
+        <div className="table-scroll"><table className="stats-table">
           <thead><tr><th></th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.puntuacion')}</th></tr></thead>
           <tbody>
             {data.byColor.map((x) => <tr key={x.key}><td>{x.key === 'white' ? t('estadisticas.conBlancas') : t('estadisticas.conNegras')}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{score(x)} %</td></tr>)}
             {data.bySpeed.map((x) => <tr key={x.key}><td>{speedLabel(x.key)}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{score(x)} %</td></tr>)}
           </tbody>
-        </table>
+        </table></div>
         {data.bySeason.length > 1 && (<>
           <h4>{t('estadisticas.porTemporada')}</h4>
-          <table className="stats-table">
+          <div className="table-scroll"><table className="stats-table">
             <thead><tr><th>{t('estadisticas.temporada')}</th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.puntuacion')}</th><th>{t('estadisticas.teSaliste')}</th></tr></thead>
             <tbody>{data.bySeason.map((x) => <tr key={x.key}><td>{seasonLabel(x.key)}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{score(x)} %</td><td>{x.mine_pct ?? '–'} %</td></tr>)}</tbody>
-          </table>
+          </table></div>
         </>)}
 
         {data.byRep.length > 0 && (<>
           <h3>{t('estadisticas.tuLibro')}</h3>
           <p className="muted">{t('estadisticas.tuLibroHint')}</p>
-          <table className="stats-table">
+          <div className="table-scroll"><table className="stats-table">
             <thead><tr><th>{t('estadisticas.repertorio')}</th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('estadisticas.teSaliste')}</th><th>{t('estadisticas.enLibro')}</th></tr></thead>
             <tbody>{data.byRep.map((x) => (
               <tr key={x.key}><td>{rep(x.key)?.name ?? '?'}</td><td>{numero(x.games)}</td><td>{res(x)}</td>
                 <td>{Math.round((100 * x.mine) / x.games)} %</td><td>{x.book !== null ? numero(x.book, { maximumFractionDigits: 1 }) : '–'}</td></tr>
             ))}</tbody>
-          </table>
+          </table></div>
         </>)}
 
         {data.mine.length > 0 && (<>

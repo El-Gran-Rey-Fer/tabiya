@@ -21,6 +21,7 @@ import { Practice } from './components/Practice';
 import { Games } from './components/Games';
 import { RepStats } from './components/RepStats';
 import { Stats } from './components/Stats';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
@@ -107,6 +108,7 @@ export default function App() {
         <div className="app">
           {error && <p className="error">{error}</p>}
           {stale && <p className="error stale">{stale} <button className="link" onClick={() => setStale(null)}>{t('comun.cerrar')}</button></p>}
+          <ErrorBoundary key={view + (open?.id ?? '') + (practice ? practice.mode : '')} message={t('errores.pantalla')} action={t('errores.volverInicio')} onReset={() => go('today')}>
           {practice && (
             <Practice key={practice.mode + practice.queue.map((q) => q.id).join()} mode={practice.mode} queue={practice.queue}
               onExit={() => go('today')}
@@ -129,6 +131,7 @@ export default function App() {
               onReload={() => openRepertoire(open.id)}
             />
           )}
+          </ErrorBoundary>
         </div>
       </div>
       <nav className="bottom-nav" aria-label={t('nav.principal')}>

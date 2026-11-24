@@ -556,6 +556,8 @@
     "ahora": "ahora"
   },
   "errores": {
+    "pantalla": "Algo ha fallado al enseñar esta pantalla.",
+    "volverInicio": "Volver a Hoy",
     "sinSupabase": "Supabase no está configurado",
     "sinUsuario": "Sin usuario",
     "sinCopia": "Sin conexión, y este dispositivo aún no tiene copia de esto. Ábrelo una vez con conexión.",

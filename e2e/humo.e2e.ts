@@ -82,7 +82,7 @@ test('las estadísticas de un repertorio se abren', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
   await openFirstRepertoire(page);
-  await page.locator('button:visible', { hasText: 'Estadísticas' }).first().click();
+  await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
   await expect(page.locator('section.stats h3').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -120,9 +120,14 @@ test('estadísticas carga (con o sin partidas)', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
   await nav(page, 'Estadísticas').click();
+  const consoleErrors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   await expect(page.locator('.global-stats h2')).toBeVisible();
-  await expect(page.locator('.global-stats h3, .global-stats p.muted').first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.global-stats .error')).toHaveCount(0);
+  // Contenido de verdad (no el "cargando"): las secciones o el aviso de que no hay partidas.
+  const ok = await page.locator('.global-stats h3, .global-stats .sin-partidas').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  const shown = (await page.locator('.app').innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ');
+  expect(ok, `La página de Estadísticas no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
+  await expect(page.locator('.global-stats p.error')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -174,7 +179,7 @@ test('en el móvil, partidas, visor y estadísticas caben sin desplazarse de lad
 
   await page.goto('/');
   await openFirstRepertoire(page);
-  await page.locator('button:visible', { hasText: 'Estadísticas' }).first().click();
+  await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
   await expect(page.locator('section.stats h3').first()).toBeVisible();
   await expectNoSideScroll(page, 'Estadísticas del repertorio');
   const mini = page.locator('.mini-board').first();
@@ -187,7 +192,7 @@ test('en el móvil, partidas, visor y estadísticas caben sin desplazarse de lad
   } else info.annotations.push({ type: 'aviso', description: 'Sin tableros pequeños en las estadísticas: no se ha probado el ampliado' });
 
   await nav(page, 'Estadísticas').click();
-  await expect(page.locator('.global-stats h3, .global-stats p.muted').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.global-stats h3, .global-stats .sin-partidas').first()).toBeVisible({ timeout: 30_000 });
   await expectNoSideScroll(page, 'Estadísticas generales');
   expect(errors).toEqual([]);
 });
