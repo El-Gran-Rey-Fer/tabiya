@@ -1,0 +1,42 @@
+# Tabiya
+
+Entrenador de repertorio de aperturas (PWA) de Fer, marca Mate en Dos. Objetivo 1: que Fer deje ChessTempo.
+
+Al empezar cada sesión, lee `docs/estado.md` (dónde estamos). La hoja de ruta completa está en `docs/hoja-de-ruta.md`; léela solo cuando la tarea lo pida.
+
+## Idioma y estilo
+- Responde siempre en español de España, corto y directo. Fer suele leer desde el móvil.
+- Nunca uses el carácter "—" (guion largo), ni en el chat ni en el código ni en los textos de la app.
+- Corrige a Fer si parte de una suposición equivocada. Sé preciso técnicamente.
+- Antes de crear un documento nuevo, pide permiso.
+
+## Forma de trabajar
+- Cada cambio va en una rama nueva y una PR, con su vista previa de Vercel: `https://tabiya-git-<rama>-rey-fer.vercel.app`.
+- **No se mergea ninguna PR sin que Fer diga "mergea" para esa PR concreta.** Si una petición es ambigua, confírmala antes.
+- Las PR se numeran de forma continua. No hagas force-push.
+- Ideas nuevas: a la "Bandeja de entrada" de `docs/hoja-de-ruta.md`, con fecha. No se hacen en el momento, salvo que sea un fallo que bloquea.
+- Una cosa cada vez: mientras se resuelve un problema, no se mezclan otros temas.
+- Al guiar a Fer en una web (Vercel, Supabase, GitHub, Google), ve paso a paso.
+- Cada PR actualiza `docs/estado.md` y, si cambia el plan, `docs/hoja-de-ruta.md`.
+- Cada función nueva añade su prueba automática (vitest en `src/**/*.test.ts`, Playwright en `e2e/`).
+
+## Seguridad (no negociable)
+- Tokens y contraseñas nunca en el chat: van en secretos de GitHub, variables de Vercel o el Vault de Supabase. `VERCEL_AUTOMATION_BYPASS_SECRET` vive en secretos de GitHub y nunca se muestra.
+- La clave `service_role` de Supabase nunca va en la app.
+- Las migraciones solo añaden (nada de borrar columnas ni datos). Reglas por fila (RLS) en todas las tablas.
+- Staging y producción están separados. Las migraciones se prueban primero en staging.
+- Diagnósticos de producción, solo de lectura, mediante una rama temporal `diagnostico` con su workflow.
+- Nada de apaños: si algo no se puede hacer bien, se dice.
+
+## Técnica
+- React 19, TypeScript, Vite, vite-plugin-pwa, chessground, chessops, i18next (textos en `src/i18n/es.json`), Supabase (prod `bkmlixsqltzpbtghsvmo`; staging en la variable `STAGING_PROJECT_REF`).
+- Comandos: `npm test` (vitest), `npm run lint` (oxlint), `npm run build` (incluye `tsc -b`).
+- Desde el entorno de Claude no se llega a `vercel.app` ni a `supabase.co`, y no se pueden instalar navegadores de Playwright. Las pruebas de interfaz se reproducen en CI (workflow `Pruebas`, job del navegador).
+- Workflows: `pruebas.yml` (cada PR), `migraciones.yml` (aplica migraciones a staging o prod), `copia-seguridad.yml` (cada noche).
+- El cron de GitHub va en UTC y en este repo llega con muchas horas de retraso. Lo periódico que importa va en Supabase con `pg_cron`.
+- GitHub con `gh api`. Merge: `PUT repos/El-Gran-Rey-Fer/tabiya/pulls/N/merge -f merge_method=squash -f sha=...`.
+
+## Ahorrar consumo
+- No consultes CI en bucle: espera con `gh run watch` o un solo comando que espere, y lee solo las líneas que fallan.
+- No vuelques logs, diffs ni archivos enteros si basta con un trozo.
+- La sesión principal trabaja en Sonnet. Para revisar una PR antes de pedir el "mergea", usa el agente `revisor` (Opus).
