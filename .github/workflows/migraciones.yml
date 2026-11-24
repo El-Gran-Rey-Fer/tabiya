@@ -71,10 +71,13 @@ jobs:
       # La base de pruebas la comparten todas las ramas y recuerda las migraciones de
       # todas. Si esta rama no tiene alguna (porque es de otra PR), se marca como no
       # aplicada en el historial para que no estorbe: no se toca ningún dato ni estructura.
+      # Por eso las migraciones deben poder repetirse (if not exists, or replace, on conflict do nothing).
       - name: Olvidar las migraciones de otras ramas (solo staging)
         if: env.PROD != 'true'
         run: |
           set -euo pipefail
+          # Nunca en producción.
+          [ "$SUPABASE_PROJECT_REF" != "bkmlixsqltzpbtghsvmo" ] || { echo "::error::Este paso no puede correr en producción"; exit 1; }
           supabase migration list --remote | awk -F'|' 'NF>=3 { v=$2; gsub(/[^0-9]/, "", v); if (length(v)==14) print v }' | while read -r v; do
             if ! ls supabase/migrations/${v}_*.sql >/dev/null 2>&1; then
               echo "Staging recuerda $v, que esta rama no tiene: se marca como no aplicada"

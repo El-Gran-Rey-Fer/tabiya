@@ -24,6 +24,7 @@ Al empezar cada sesión, lee `docs/estado.md` (dónde estamos). La hoja de ruta 
 - Tokens y contraseñas nunca en el chat: van en secretos de GitHub, variables de Vercel o el Vault de Supabase. `VERCEL_AUTOMATION_BYPASS_SECRET` vive en secretos de GitHub y nunca se muestra.
 - La clave `service_role` de Supabase nunca va en la app.
 - Las migraciones solo añaden (nada de borrar columnas ni datos). Reglas por fila (RLS) en todas las tablas.
+- Las migraciones deben poder repetirse (`if not exists`, `or replace`, `on conflict do nothing`): en staging, `migraciones.yml` marca como no aplicadas las de otras ramas y vuelven a ejecutarse. Nunca reutilices el número de versión de otra migración (staging los recuerda todos).
 - Staging y producción están separados. Las migraciones se prueban primero en staging.
 - Diagnósticos de producción, solo de lectura, mediante una rama temporal `diagnostico` con su workflow.
 - Nada de apaños: si algo no se puede hacer bien, se dice.

@@ -15,7 +15,7 @@ create extension if not exists pg_cron with schema pg_catalog;
 
 -- Estado de la tarea: si Lichess pide esperar, hasta cuándo; y qué hizo la última
 -- vez (para poder mirarlo). Solo la usan las funciones de abajo.
-create table public.explorer_job_state (
+create table if not exists public.explorer_job_state (
   id           boolean primary key default true check (id),
   paused_until timestamptz,
   last_run     timestamptz,
@@ -23,11 +23,11 @@ create table public.explorer_job_state (
   last_note    text
 );
 alter table public.explorer_job_state enable row level security;
-insert into public.explorer_job_state (id) values (true);
+insert into public.explorer_job_state (id) values (true) on conflict do nothing;
 
 -- Posiciones que han dado error: no se reintentan hasta el día siguiente, para que
 -- unas pocas que fallen siempre no tapen a las demás.
-create table public.explorer_job_failures (
+create table if not exists public.explorer_job_failures (
   epd       text not null,
   bucket    text not null,
   failed_at timestamptz not null default now(),

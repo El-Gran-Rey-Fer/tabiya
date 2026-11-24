@@ -6,14 +6,42 @@
 --  2. Cada domingo se borran de la caché los datos de niveles que no tiene puesto nadie
 --     (se quedan el de por defecto y el actual de cada usuario). Es solo caché de
 --     Lichess, se puede volver a bajar; la app lo pide otra vez si hace falta.
+--
+-- Se puede repetir sin problema (if not exists, or replace): en staging se marcan como
+-- no aplicadas las migraciones de otras ramas y vuelven a ejecutarse.
 
 -- Desde cuándo tiene cada usuario puesto su nivel actual. Solo la usan las funciones de abajo.
-create table public.explorer_level_seen (
+create table if not exists public.explorer_level_seen (
   user_id uuid primary key,
   nivel   jsonb not null,
   since   timestamptz not null default now()
 );
 alter table public.explorer_level_seen enable row level security;
+
+-- El nivel de un ajuste, limpio: solo los tramos de Elo y los ritmos que conoce la app
+-- (como readLevel en src/lib/explorer.ts). Cualquier usuario puede guardar un ajuste con
+-- cualquier texto, así que lo que no vale se descarta. Si no queda ningún tramo o ningún
+-- ritmo, no hay nivel (null) y cuenta el de por defecto.
+create or replace function public.explorer_level_of(p text)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  with n as (select public.jsonb_or_null(p) as j),
+  r as (
+    select array_agg(distinct x::int order by x::int) as v
+      from n, jsonb_array_elements_text(case when jsonb_typeof(n.j->'ratings') = 'array' then n.j->'ratings' else '[]'::jsonb end) x
+     where x in ('0', '1000', '1200', '1400', '1600', '1800', '2000', '2200', '2500')
+  ), s as (
+    select array_agg(distinct x order by x) as v
+      from n, jsonb_array_elements_text(case when jsonb_typeof(n.j->'speeds') = 'array' then n.j->'speeds' else '[]'::jsonb end) x
+     where x in ('ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence')
+  )
+  select case when r.v is not null and s.v is not null
+              then jsonb_build_object('ratings', to_jsonb(r.v), 'speeds', to_jsonb(s.v)) end
+    from r, s;
+$$;
 
 -- Apunta el nivel de cada usuario y desde cuándo lo tiene. Si lo cambia, vuelve a contar desde ahora.
 create or replace function public.explorer_levels_sync()
@@ -25,17 +53,18 @@ as $$
 begin
   insert into public.explorer_level_seen (user_id, nivel, since)
   select u.user_id, u.n, now()
-    from (select user_id, public.jsonb_or_null(data->>'tabiya-nivel-lichess') as n
+    from (select user_id, public.explorer_level_of(data->>'tabiya-nivel-lichess') as n
             from public.user_settings where data ? 'tabiya-nivel-lichess') u
-   where jsonb_typeof(u.n->'ratings') = 'array' and jsonb_typeof(u.n->'speeds') = 'array'
+   where u.n is not null
   on conflict (user_id) do update
      set nivel = excluded.nivel, since = now()
    where public.explorer_level_seen.nivel is distinct from excluded.nivel;
 
-  -- Quien ya no tiene nivel propio puesto, deja de contar.
+  -- Quien ya no tiene un nivel propio válido puesto, deja de contar.
   delete from public.explorer_level_seen s
    where not exists (select 1 from public.user_settings us
-                      where us.user_id = s.user_id and us.data ? 'tabiya-nivel-lichess');
+                      where us.user_id = s.user_id and us.data ? 'tabiya-nivel-lichess'
+                        and public.explorer_level_of(us.data->>'tabiya-nivel-lichess') is not null);
 end;
 $$;
 
@@ -51,12 +80,12 @@ as $$
     select '{0,1000,1200,1400,1600,1800,2000,2200,2500}'::int[] as r,
            '{blitz,bullet,classical,correspondence,rapid,ultraBullet}'::text[] as s
   ), niveles as (
+    -- El nivel ya está limpio (explorer_level_of): los valores son tramos y ritmos conocidos.
     select u.user_id,
            (select array_agg(x::int order by x::int) from jsonb_array_elements_text(u.n->'ratings') x) as r,
            (select array_agg(x order by x) from jsonb_array_elements_text(u.n->'speeds') x) as s
       from (select user_id, nivel as n from public.explorer_level_seen
              where since <= now() - interval '24 hours') u
-     where jsonb_typeof(u.n->'ratings') = 'array' and jsonb_typeof(u.n->'speeds') = 'array'
   ), posiciones as (
     -- Donde le toca jugar al rival: antes de su jugada o después de la nuestra.
     select m.repertoire_id, case when m.ours then m.to_epd else m.from_epd end as epd
@@ -157,12 +186,11 @@ as $$
     select '0,1000,1200,1400,1600,1800,2000,2200,2500|blitz,bullet,classical,correspondence,rapid,ultraBullet' as bucket
     union
     select array_to_string(q.r, ',') || '|' || array_to_string(q.s, ',')
-      from (select (select array_agg(x::int order by x::int) from jsonb_array_elements_text(u.n->'ratings') x) as r,
-                   (select array_agg(x order by x) from jsonb_array_elements_text(u.n->'speeds') x) as s
-              from (select public.jsonb_or_null(data->>'tabiya-nivel-lichess') as n
-                      from public.user_settings where data ? 'tabiya-nivel-lichess') u
-             where jsonb_typeof(u.n->'ratings') = 'array' and jsonb_typeof(u.n->'speeds') = 'array') q
-     where q.r is not null and q.s is not null
+      from (select (select array_agg(x::int order by x::int) from jsonb_array_elements_text(l.n->'ratings') x) as r,
+                   (select array_agg(x order by x) from jsonb_array_elements_text(l.n->'speeds') x) as s
+              from (select public.explorer_level_of(data->>'tabiya-nivel-lichess') as n
+                      from public.user_settings where data ? 'tabiya-nivel-lichess') l
+             where l.n is not null) q
   )
   select c.bucket, count(*)
     from public.explorer_cache c
@@ -186,12 +214,11 @@ begin
     select '0,1000,1200,1400,1600,1800,2000,2200,2500|blitz,bullet,classical,correspondence,rapid,ultraBullet' as bucket
     union
     select array_to_string(q.r, ',') || '|' || array_to_string(q.s, ',')
-      from (select (select array_agg(x::int order by x::int) from jsonb_array_elements_text(u.n->'ratings') x) as r,
-                   (select array_agg(x order by x) from jsonb_array_elements_text(u.n->'speeds') x) as s
-              from (select public.jsonb_or_null(data->>'tabiya-nivel-lichess') as n
-                      from public.user_settings where data ? 'tabiya-nivel-lichess') u
-             where jsonb_typeof(u.n->'ratings') = 'array' and jsonb_typeof(u.n->'speeds') = 'array') q
-     where q.r is not null and q.s is not null
+      from (select (select array_agg(x::int order by x::int) from jsonb_array_elements_text(l.n->'ratings') x) as r,
+                   (select array_agg(x order by x) from jsonb_array_elements_text(l.n->'speeds') x) as s
+              from (select public.explorer_level_of(data->>'tabiya-nivel-lichess') as n
+                      from public.user_settings where data ? 'tabiya-nivel-lichess') l
+             where l.n is not null) q
   )
   delete from public.explorer_cache c
    where not exists (select 1 from vivos v where v.bucket = c.bucket);
@@ -202,6 +229,7 @@ end;
 $$;
 
 -- Solo las llama la tarea programada (como postgres), nunca la app.
+revoke execute on function public.explorer_level_of(text) from public, anon, authenticated;
 revoke execute on function public.explorer_levels_sync() from public, anon, authenticated;
 revoke execute on function public.explorer_cleanup() from public, anon, authenticated;
 revoke execute on function public.explorer_cleanup_preview() from public, anon, authenticated;

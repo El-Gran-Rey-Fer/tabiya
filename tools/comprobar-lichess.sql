@@ -17,6 +17,7 @@ begin
   if has_function_privilege('authenticated', 'public.explorer_cleanup()', 'execute')
      or has_function_privilege('anon', 'public.explorer_cleanup()', 'execute')
      or has_function_privilege('authenticated', 'public.explorer_levels_sync()', 'execute')
+     or has_function_privilege('authenticated', 'public.explorer_level_of(text)', 'execute')
      or has_function_privilege('authenticated', 'public.explorer_cleanup_preview()', 'execute') then
     raise exception 'La app no debe poder lanzar la limpieza ni el apunte de niveles';
   end if;
