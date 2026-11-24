@@ -557,3 +557,11 @@ p.small, span.small { font-size: 0.85rem; }
 .game-viewer-nav { display: flex; justify-content: center; gap: 8px; margin: 10px 0; }
 .game-viewer-moves { max-height: 160px; overflow-y: auto; line-height: 1.9; margin: 0; }
 .game-viewer-moves .tree-move.deviation { outline: 2px solid var(--bad); outline-offset: -1px; }
+/* Estadísticas: repasos por semana */
+.week-bars { display: flex; align-items: flex-end; gap: 6px; height: 140px; margin: 8px 0 24px; }
+.week-bar { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; }
+.week-bar > div { width: 100%; max-width: 34px; margin-top: auto; background: var(--line); border-radius: 4px 4px 0 0; display: flex; align-items: flex-end; min-height: 2px; }
+.week-bar > div > div { width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; }
+.week-bar span { font-size: 0.65rem; color: var(--muted); margin-top: 4px; white-space: nowrap; }
+.stats-table .stats-actions { white-space: nowrap; }
+.stats-table .stats-actions .link { display: block; }
