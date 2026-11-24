@@ -162,8 +162,10 @@ async function expectNoSideScroll(page: Page, where: string) {
   expect.soft(out.wide, `${where}: la página mide ${out.wide}px y la pantalla ${out.w}px. Se salen: ${out.culprits.join(', ')}`).toBeLessThanOrEqual(out.w + 1);
 }
 
-test('en el móvil, partidas, visor y estadísticas caben sin desplazarse de lado', async ({ page }, info) => {
+// 412 px (Pixel 7) y 360 px (los móviles Android más estrechos que se usan).
+for (const width of [412, 360]) test(`en el móvil (${width} px), partidas, visor y estadísticas caben sin desplazarse de lado`, async ({ page }, info) => {
   test.skip(info.project.name !== 'movil', 'solo en el móvil');
+  await page.setViewportSize({ width, height: 800 });
   const errors = watchErrors(page);
   await page.goto('/');
   await nav(page, 'Partidas').click();
