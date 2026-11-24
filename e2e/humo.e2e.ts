@@ -49,6 +49,9 @@ test('cada jugada del árbol tiene su menú (promover, ⭐, sin estudiar, borrar
     const box = (await move.boundingBox())!;
     await move.dispatchEvent('pointerdown', { pointerType: 'touch', clientX: box.x + 5, clientY: box.y + 5, isPrimary: true });
     await page.waitForTimeout(800);
+    // Al soltar, el móvil toca lo que queda debajo: el menú no se debe cerrar por eso.
+    await move.dispatchEvent('pointerup', { pointerType: 'touch', clientX: box.x + 5, clientY: box.y + 5, isPrimary: true });
+    await page.mouse.click(box.x + 5, box.y + 5);
   } else {
     await move.click({ button: 'right' });
   }
