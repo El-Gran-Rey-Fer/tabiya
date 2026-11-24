@@ -8,7 +8,7 @@ import { Modal } from './Modal';
 import { PositionStats } from './PositionStats';
 import { cardKey, type CardRow } from '../lib/srs';
 import { bookMovesAt, loadCards } from '../lib/store';
-import { fetchMissing, gapsAt, levelLabel, loadCached, rivalPositions, shareOf, useLichessLevel, type ExplorerData, type FetchStop } from '../lib/explorer';
+import { fetchMissing, gapsAt, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, pruneFrom, withMoves, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
@@ -58,13 +58,12 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onMark, 
   // Datos de Lichess (qué juegan los rivales): un extra que llega poco a poco.
   const [lichess, setLichess] = useState<Map<string, ExplorerData>>(new Map());
   const [lichessState, setLichessState] = useState<{ done: number; total: number; stop?: FetchStop } | null>(null);
-  const [level] = useLichessLevel();
   useEffect(() => {
     if (!repertoireId) return;
     const ctrl = new AbortController();
     // Primero las posiciones más cercanas al principio: son las que más se ven.
     const byDepth = rivalPositions(rep).map((epd) => ({ epd, ply: plyOf.get(epd) ?? 99 })).sort((a, b) => a.ply - b.ply).map((x) => x.epd);
-    loadCached(byDepth, level).then((have) => {
+    loadCached(byDepth).then((have) => {
       if (ctrl.signal.aborted) return;
       setLichess(new Map(have));
       const missing = byDepth.filter((e) => !have.has(e));
@@ -73,10 +72,10 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onMark, 
       fetchMissing(missing, (epd, d) => {
         setLichess((m) => new Map(m).set(epd, d));
         setLichessState((s) => (s ? { ...s, done: s.done + 1 } : s));
-      }, ctrl.signal, level).then((stop) => { if (!ctrl.signal.aborted) setLichessState((s) => (s ? { ...s, stop } : s)); });
+      }, ctrl.signal).then((stop) => { if (!ctrl.signal.aborted) setLichessState((s) => (s ? { ...s, stop } : s)); });
     });
     return () => ctrl.abort();
-  }, [repertoireId, rep, level]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [repertoireId, rep]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showShares, setShowSharesRaw] = useState(() => readSetting('tabiya-porcentajes') !== '0');
   useEffect(() => onSettingsPulled(() => setShowSharesRaw(readSetting('tabiya-porcentajes') !== '0')), []);
   const setShowShares = (v: boolean) => { setShowSharesRaw(v); saveSetting('tabiya-porcentajes', v ? '1' : '0'); };
@@ -353,7 +352,6 @@ function LichessMoves({ data, book, epd, color, repertoireId }: {
   data: ExplorerData | undefined; book: string[]; epd: string; color: Color; repertoireId: string;
 }) {
   const { t } = useTranslation();
-  const [level] = useLichessLevel();
   // Lo que tienes en tus otros repertorios del mismo color: eso no es un hueco.
   const [elsewhere, setElsewhere] = useState<Map<string, string>>(new Map());
   useEffect(() => {
@@ -373,7 +371,7 @@ function LichessMoves({ data, book, epd, color, repertoireId }: {
   const top = [...data.moves].sort((a, b) => b.n - a.n).slice(0, 6);
   return (
     <div className="lichess-moves">
-      <p className="lichess-title">{t('lichess.titulo', { count: data.total, nivel: levelLabel(level, t as never) })}</p>
+      <p className="lichess-title">{t('lichess.titulo', { count: data.total })}</p>
       <ul>
         {top.map((m) => {
           const inBook = book.includes(m.san);

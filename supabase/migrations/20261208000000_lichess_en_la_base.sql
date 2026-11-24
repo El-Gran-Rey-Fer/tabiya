@@ -4,12 +4,12 @@
 -- usa la app (explorer_fetch, que guarda en la caché común). Lo nuevo de un
 -- repertorio se rellena en minutos y no hay tandas largas.
 --
--- Qué se pide:
---   * El nivel por defecto (todos los niveles y ritmos) para las posiciones del
---     rival de todos los repertorios.
---   * El nivel que ha elegido cada usuario en Ajustes, solo para las posiciones de
---     sus repertorios, y antes que lo demás: al cambiar de filtro, lo tiene enseguida.
--- Lo bajado con un filtro se queda en la caché aunque se cambie de filtro.
+-- Qué se pide: solo el nivel por defecto (todos los niveles y ritmos), para las
+-- posiciones del rival de todos los repertorios. Es un único nivel para todo el
+-- mundo: así no se duplican los mismos datos por cada combinación que se pudiera elegir.
+--
+-- Se puede repetir sin problema (if not exists, or replace): en staging se marcan como
+-- no aplicadas las migraciones de otras ramas y vuelven a ejecutarse.
 
 create extension if not exists pg_cron with schema pg_catalog;
 
@@ -36,22 +36,10 @@ create table if not exists public.explorer_job_failures (
 );
 alter table public.explorer_job_failures enable row level security;
 
--- Lee un texto como jsonb; si no lo es, null (un ajuste mal guardado no debe parar la tarea).
-create or replace function public.jsonb_or_null(p text)
-returns jsonb
-language plpgsql
-immutable
-set search_path = ''
-as $$
-begin
-  return p::jsonb;
-exception when others then
-  return null;
-end;
-$$;
-
 -- Posiciones que faltan (o con datos de hace más de 170 días; la caché da por
--- buenos los de hasta 180), en el orden en que conviene pedirlas.
+-- buenos los de hasta 180), en el orden en que conviene pedirlas: primero las
+-- que tienen más piezas (las del principio, que son las que más pesan) y las que
+-- salen en más repertorios.
 create or replace function public.explorer_pending(p_limit integer default 40)
 returns table (epd text, ratings integer[], speeds text[])
 language sql
@@ -62,47 +50,26 @@ as $$
   with defecto as (
     select '{0,1000,1200,1400,1600,1800,2000,2200,2500}'::int[] as r,
            '{blitz,bullet,classical,correspondence,rapid,ultraBullet}'::text[] as s
-  ), niveles as (
-    select u.user_id,
-           (select array_agg(x::int order by x::int) from jsonb_array_elements_text(u.n->'ratings') x) as r,
-           (select array_agg(x order by x) from jsonb_array_elements_text(u.n->'speeds') x) as s
-      from (select user_id, public.jsonb_or_null(data->>'tabiya-nivel-lichess') as n
-              from public.user_settings where data ? 'tabiya-nivel-lichess') u
-     where jsonb_typeof(u.n->'ratings') = 'array' and jsonb_typeof(u.n->'speeds') = 'array'
   ), posiciones as (
     -- Donde le toca jugar al rival: antes de su jugada o después de la nuestra.
     select m.repertoire_id, case when m.ours then m.to_epd else m.from_epd end as epd
       from public.repertoire_moves m
-  ), pedidas as (
-    select p.epd, d.r, d.s, 1 as orden, count(distinct p.repertoire_id) as reps
-      from posiciones p cross join defecto d
-     group by p.epd, d.r, d.s
-    union all
-    select p.epd, n.r, n.s, 0 as orden, count(distinct p.repertoire_id) as reps
-      from posiciones p
-      join public.repertoires rep on rep.id = p.repertoire_id
-      join niveles n on n.user_id = rep.owner_id
-     where n.r is not null and n.s is not null
-     group by p.epd, n.r, n.s
   )
-  select q.epd, q.r, q.s
-    from pedidas q
+  select p.epd, d.r, d.s
+    from posiciones p cross join defecto d
    where not exists (
      select 1 from public.explorer_cache c
-      where c.epd = q.epd
-        and c.bucket = array_to_string(q.r, ',') || '|' || array_to_string(q.s, ',')
+      where c.epd = p.epd
+        and c.bucket = array_to_string(d.r, ',') || '|' || array_to_string(d.s, ',')
         and c.fetched_at > now() - interval '170 days')
      and not exists (
      select 1 from public.explorer_job_failures f
-      where f.epd = q.epd
-        and f.bucket = array_to_string(q.r, ',') || '|' || array_to_string(q.s, ',')
+      where f.epd = p.epd
+        and f.bucket = array_to_string(d.r, ',') || '|' || array_to_string(d.s, ',')
         and f.failed_at > now() - interval '1 day')
-   group by q.epd, q.r, q.s
-   -- Primero lo que ha elegido alguien; luego las posiciones con más piezas (las
-   -- del principio, que son las que más pesan) y las que salen en más repertorios.
-   order by min(q.orden),
-            length(regexp_replace(split_part(q.epd, ' ', 1), '[^a-zA-Z]', '', 'g')) desc,
-            max(q.reps) desc
+   group by p.epd, d.r, d.s
+   order by length(regexp_replace(split_part(p.epd, ' ', 1), '[^a-zA-Z]', '', 'g')) desc,
+            count(distinct p.repertoire_id) desc
    limit p_limit;
 $$;
 
@@ -162,7 +129,15 @@ $$;
 -- Solo las llama la tarea programada (como postgres), nunca la app.
 revoke execute on function public.explorer_pending(integer) from public, anon, authenticated;
 revoke execute on function public.explorer_tick(integer, integer) from public, anon, authenticated;
-revoke execute on function public.jsonb_or_null(text) from public, anon, authenticated;
+
+-- Restos de pruebas anteriores en staging (una limpieza semanal por niveles que se descartó):
+-- se deja de programar. En producción no existe y no hace nada.
+do $$
+begin
+  if exists (select 1 from cron.job where jobname = 'lichess-limpieza') then
+    perform cron.unschedule('lichess-limpieza');
+  end if;
+end $$;
 
 -- Cada minuto. Con el mismo nombre, volver a programarla la sustituye.
 select cron.schedule('lichess-explorador', '* * * * *', 'select public.explorer_tick()');
