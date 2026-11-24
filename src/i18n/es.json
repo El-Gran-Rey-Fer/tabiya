@@ -17,7 +17,29 @@
     "hoy": "Hoy",
     "repertorios": "Repertorios",
     "partidas": "Partidas",
+    "estadisticas": "Estadísticas",
     "ajustes": "Ajustes"
+  },
+  "estadisticas": {
+    "titulo": "Estadísticas",
+    "todasFuentes": "Lichess y PGN",
+    "pgn": "PGN subidos",
+    "todasTemporadas": "Todas las temporadas",
+    "sinPartidas": "No hay partidas con estos filtros. Añade tus partidas en Partidas.",
+    "comoTeVa": "Cómo te va",
+    "conBlancas": "Con blancas",
+    "conNegras": "Con negras",
+    "tuLibro": "Tu libro en la práctica",
+    "tuLibroHint": "Cada repertorio en tus partidas: cómo te va, cuántas veces te saliste tú y hasta dónde llegas en el libro.",
+    "repertorio": "Repertorio",
+    "tuEstudio": "Tu estudio",
+    "aprendidas": "Aprendidas",
+    "aprendiendo": "Aprendiendo",
+    "repasos12": "Repasos en 12 semanas",
+    "repasosSemana": "Repasos por semana: en color, los acertados",
+    "semana": "Semana del {{week}}: {{n}} repasos, {{ok}} acertados",
+    "todosRepertorios": "Todos los repertorios",
+    "eligeRepertorio": "Elige un repertorio arriba para ver lo que no cubres en él."
   },
   "tema": {
     "titulo": "Tema",
@@ -454,10 +476,6 @@
     "recuerda": "Se recuerda para esta cuenta: \"Actualizar\" usará estos ritmos y tipos y solo traerá las partidas nuevas. Lichess envía unas 20 partidas por segundo; muchas tardan un rato."
   },
   "stats": {
-    "posInicial": "Posición inicial",
-    "tusPartidas": "Tus partidas con este repertorio",
-    "sinPartidas": "Aún no hay partidas tuyas con este repertorio. Impórtalas en la pestaña Partidas.",
-    "sinPartidasFiltro": "Aún no hay partidas tuyas con este repertorio con estos filtros. Impórtalas en la pestaña Partidas.",
     "partidas": "Partidas",
     "resultado": "Resultado",
     "eloRival": "Elo medio rival",
@@ -513,13 +531,18 @@
     "verMenos": "ver menos",
     "verTodas": "ver las {{count}}",
     "sinNombre": "Sin nombre",
-    "trimestre": "{{year, raw}} T{{q}}"
+    "trimestre": "{{year, raw}} T{{q}}",
+    "posInicial": "Posición inicial",
+    "otras": "Otras aperturas",
+    "mostradas": "Se enseñan las {{count}} más repetidas de {{total}}."
   },
   "tiempo": {
     "haceMomento": "hace un momento",
     "ahora": "ahora"
   },
   "errores": {
+    "pantalla": "Algo ha fallado al enseñar esta pantalla.",
+    "volverInicio": "Volver a Hoy",
     "sinSupabase": "Supabase no está configurado",
     "sinUsuario": "Sin usuario",
     "sinCopia": "Sin conexión, y este dispositivo aún no tiene copia de esto. Ábrelo una vez con conexión.",

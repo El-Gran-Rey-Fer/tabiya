@@ -1,0 +1,315 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { numero } from '../i18n';
+import {
+  gamesFacets, statsProgress, statsSummary, studySummary,
+  type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type Tally4,
+} from '../lib/gamesStore';
+import { speedLabel, type Speed } from '../lib/games';
+import { epdToFen, listRepertoires, loadRepertoire, type RepertoireSummary } from '../lib/store';
+import type { Color, Repertoire } from '../lib/repertoire';
+import { buildTree, lineText, type Tree } from '../lib/tree';
+import { loadOpenings } from '../lib/openings';
+import { avgElo, bookMoves, openingsTable, PERIODS, periodLabel, periodLabelOf, score, type Period } from '../lib/stats';
+import { fmtSan } from '../lib/notation';
+import { MiniBoard, type MiniArrow } from './MiniBoard';
+import { ProgressChart } from './ProgressChart';
+import { UncoveredTable } from './Uncovered';
+import { moveLabel, msg } from './Games';
+
+const ALL: StatsFilters = { account: '', speed: '', source: '', season: '', repertoire: '' };
+const seasonLabel = (y: number) => `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
+const pct = (n: number, d: number, none: string) => (d ? `${Math.round((n / d) * 100)} %` : none);
+
+/**
+ * Estadísticas de tus partidas y de tu estudio. Es la misma pantalla y el mismo cálculo (en el
+ * servidor) para todos tus repertorios y para cada uno: el repertorio es un filtro más. Dentro de un
+ * repertorio (`repertoire`) ya viene filtrado por él; en el menú se elige en el desplegable.
+ */
+export function Stats({ repertoire, onOpenAt, onTrainAt }: {
+  repertoire?: { id: string; rep: Repertoire };
+  onOpenAt: (repertoireId: string, epd: string) => void;
+  onTrainAt?: (repertoireId: string, epd: string) => void;
+}) {
+  const { t } = useTranslation();
+  const fixed = repertoire?.id;
+  const none = t('comun.sinDato');
+  const [filters, setFilters] = useState<StatsFilters>(ALL);
+  const rid = fixed ?? filters.repertoire ?? '';
+  const [period, setPeriod] = useState<Period>('season');
+  const [data, setData] = useState<StatsSummary | null>(null);
+  const [prog, setProg] = useState<ProgressRow[] | null>(null);
+  const [study, setStudy] = useState<StudySummary | null>(null);
+  const [facets, setFacets] = useState<{ accounts: string[]; speeds: Speed[] }>({ accounts: [], speeds: [] });
+  const [reps, setReps] = useState<RepertoireSummary[]>([]);
+  const [namesReady, setNamesReady] = useState(false);
+  const [loaded, setLoaded] = useState<Map<string, { rep: Repertoire; tree: Tree }>>(new Map());
+  const [failed, setFailed] = useState<Set<string>>(new Set());
+  const requested = useRef(new Set<string>());
+  // Cada petición guarda su propio error: uno que falla no se queda al cambiar solo otra cosa.
+  const [errs, setErrs] = useState<Record<string, string | null>>({});
+  const setErr = (k: string, v: string | null) => setErrs((e) => (e[k] === v ? e : { ...e, [k]: v }));
+  const error = Object.values(errs).find((v) => v) ?? null;
+  const [seasons, setSeasons] = useState<number[]>([]);
+
+  useEffect(() => {
+    gamesFacets().then(setFacets).catch(() => {});
+    listRepertoires().then(setReps).catch((e) => setErr('reps', msg(e)));
+    // Sin los nombres, las aperturas salen "sin nombre": mejor eso que quedarse esperando.
+    loadOpenings().catch(() => {}).finally(() => setNamesReady(true));
+  }, []);
+
+  const { account, speed, source, season } = filters;
+  useEffect(() => {
+    let live = true;
+    setData(null);
+    setErr('resumen', null);
+    statsSummary({ account, speed, source, season, repertoire: rid })
+      .then((d) => { if (live) { setData(d); setSeasons(d.seasons); } })
+      .catch((e) => { if (live) setErr('resumen', msg(e)); });
+    return () => { live = false; };
+  }, [account, speed, source, season, rid]);
+  // La evolución usa cuenta, ritmo, fuente y repertorio, pero no la temporada: precisamente se compara en el tiempo.
+  useEffect(() => {
+    let live = true;
+    setProg(null);
+    setErr('evolucion', null);
+    statsProgress({ account, speed, source, repertoire: rid }, period).then((d) => { if (live) setProg(d); }).catch((e) => { if (live) setErr('evolucion', msg(e)); });
+    return () => { live = false; };
+  }, [account, speed, source, rid, period]);
+  useEffect(() => {
+    let live = true;
+    setStudy(null);
+    setErr('estudio', null);
+    studySummary({ repertoire: rid }).then((d) => { if (live) setStudy(d); }).catch((e) => { if (live) setErr('estudio', msg(e)); });
+    return () => { live = false; };
+  }, [rid]);
+
+  // Los árboles de los repertorios: dentro de uno ya lo tenemos; en el menú se cargan los que hacen falta
+  // para poner nombre a las aperturas y para lo que no cubres.
+  // Depende del repertorio y no del objeto que se pasa (nuevo en cada pintado): si no, se rehacía el árbol y la descarga de Lichess.
+  const fixedEntry = useMemo(() => (repertoire ? { rep: repertoire.rep, tree: buildTree(repertoire.rep) } : undefined), [repertoire?.id, repertoire?.rep]); // eslint-disable-line react-hooks/exhaustive-deps
+  const entryOf = (id: string) => (id === fixed ? fixedEntry : loaded.get(id));
+  const needed = useMemo(() => [...new Set([
+    ...(data?.openings.map((o) => o.repertoire_id) ?? []), ...(study?.hardest.map((h) => h.repertoire_id) ?? []), ...(rid ? [rid] : []),
+  ])], [data, study, rid]);
+  useEffect(() => {
+    for (const id of needed) {
+      if (id === fixed || requested.current.has(id)) continue;
+      requested.current.add(id);
+      loadRepertoire(id).then((r) => setLoaded((m) => new Map(m).set(id, { rep: r.repertoire, tree: buildTree(r.repertoire) })))
+        .catch(() => setFailed((f) => new Set(f).add(id)));
+    }
+  }, [needed, fixed]);
+  // Con un árbol que no carga, esas aperturas salen "sin nombre" en lugar de dejar la tabla esperando.
+  const treesReady = namesReady && needed.every((id) => entryOf(id) || failed.has(id));
+  const openings = useMemo(
+    () => (data && treesReady ? openingsTable(data.openings, (id) => entryOf(id)?.tree, data.openings_other) : null),
+    [data, treesReady, loaded, fixedEntry], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // La línea hasta una posición, para saber de qué posición se habla (si el árbol está cargado).
+  const lineOf = (id: string, epd: string) => {
+    const tree = entryOf(id)?.tree;
+    const node = tree?.canonical.get(epd);
+    return tree === undefined || node === undefined ? '' : node === '' ? t('stats.posInicial') : lineText(tree, node);
+  };
+
+  const repName = (id: string) => reps.find((r) => r.id === id)?.name ?? '?';
+  const colorOf = (id: string): Color => (id === fixed ? repertoire!.rep.color : reps.find((r) => r.id === id)?.color ?? 'white');
+  const set = (k: keyof StatsFilters) => (e: React.ChangeEvent<HTMLSelectElement>) => setFilters({ ...filters, [k]: e.target.value });
+  const res = (x: Tally4) => <><span className="ok">+{x.win}</span> ={x.draw} <span className="error">−{x.loss}</span></>;
+  const sc = (x: Tally4) => score(x) ?? none;
+  const filtered = JSON.stringify({ ...filters, repertoire: fixed ? '' : filters.repertoire ?? '' }) !== JSON.stringify(ALL);
+  const maxWeek = Math.max(1, ...(study?.weeks.map((w) => w.reviews) ?? [1]));
+  const topPlayed = (x: StatsSpot) => Object.entries(x.played).sort((a, b) => b[1] - a[1]);
+  const label = (x: StatsSpot, withCount: boolean) =>
+    topPlayed(x).map(([san, c]) => `${moveLabel(x.ply, san)}${withCount && c > 1 ? ` (${c})` : ''}`).join(', ');
+  const green = (x: StatsSpot): MiniArrow[] => x.expected.map((san) => ({ san, brush: 'green' as const }));
+  const red = (x: StatsSpot): MiniArrow[] => topPlayed(x).slice(0, 1).map(([san]) => ({ san, brush: 'red' as const }));
+
+  const total = data?.total;
+  const withBook = total?.with_book ?? 0;
+  return (
+    <section className={`stats${fixed ? '' : ' global-stats'}`}>
+      {!fixed && <h2>{t('estadisticas.titulo')}</h2>}
+      <div className="games-filters">
+        {!fixed && (
+          <select value={filters.repertoire ?? ''} onChange={set('repertoire')}>
+            <option value="">{t('estadisticas.todosRepertorios')}</option>
+            {reps.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </select>
+        )}
+        <select value={speed ?? ''} onChange={set('speed')}><option value="">{t('partidas.todosRitmos')}</option>{facets.speeds.map((s) => <option key={s} value={s}>{speedLabel(s)}</option>)}</select>
+        <select value={account ?? ''} onChange={set('account')}><option value="">{t('partidas.todasCuentas')}</option>{facets.accounts.map((a) => <option key={a}>{a}</option>)}</select>
+        <select value={source ?? ''} onChange={set('source')}><option value="">{t('estadisticas.todasFuentes')}</option><option value="lichess">Lichess</option><option value="pgn">{t('estadisticas.pgn')}</option></select>
+        <select value={season ?? ''} onChange={set('season')}><option value="">{t('estadisticas.todasTemporadas')}</option>{[...new Set([...(season ? [Number(season)] : []), ...seasons])].sort((a, b) => b - a).map((y) => <option key={y} value={y}>{seasonLabel(y)}</option>)}</select>
+        {filtered && <button className="link" onClick={() => setFilters(ALL)}>{t('partidas.quitarFiltros')}</button>}
+      </div>
+      {error && <p className="error">{error}</p>}
+      {!data && !error && <p className="muted">{t('comun.cargando')}</p>}
+      {data && total && total.games === 0 && <p className="muted sin-partidas">{t('estadisticas.sinPartidas')}</p>}
+      {data && total && total.games > 0 && (<>
+        <h3>{t('estadisticas.comoTeVa')}</h3>
+        <dl className="stats-cards">
+          <div><dt>{t('stats.partidas')}</dt><dd>{numero(total.games)}</dd></div>
+          <div><dt>{t('stats.resultado')}</dt><dd>{res(total)} · {sc(total)} %</dd></div>
+          <div><dt>{t('stats.eloRival')}</dt><dd>{avgElo(total.elo_sum, total.elo_n) ?? none}</dd></div>
+          {withBook > 0 && <>
+            <div><dt>{t('stats.enLibro')}</dt><dd>{t('stats.enLibroValor', { value: numero(bookMoves(total.book_plies / withBook), { maximumFractionDigits: 1 }) })}</dd></div>
+            <div><dt>{t('stats.teSaliste')}</dt><dd>{numero(total.mine)} ({pct(total.mine, withBook, none)})</dd></div>
+            <div><dt>{t('stats.seSalio')}</dt><dd>{numero(total.gap)} ({pct(total.gap, withBook, none)})</dd></div>
+            <div><dt>{t('stats.finPrep')}</dt><dd>{numero(total.end)} ({pct(total.end, withBook, none)})</dd></div>
+            <div><dt>{t('stats.dentro')}</dt><dd>{numero(total.inside)} ({pct(total.inside, withBook, none)})</dd></div>
+          </>}
+        </dl>
+        <div className="table-scroll"><table className="stats-table">
+          <thead><tr><th></th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.puntuacion')}</th></tr></thead>
+          <tbody>
+            {data.byColor.map((x) => <tr key={x.key}><td>{x.key === 'white' ? t('estadisticas.conBlancas') : t('estadisticas.conNegras')}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{sc(x)} %</td></tr>)}
+            {data.bySpeed.map((x) => <tr key={x.key}><td>{speedLabel(x.key)}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{sc(x)} %</td></tr>)}
+          </tbody>
+        </table></div>
+
+        <h3>{t('stats.mejoras')}</h3>
+        <div className="games-filters">
+          {PERIODS.map((p) => (
+            <button key={p} className={p === period ? 'primary' : ''} onClick={() => setPeriod(p)}>{periodLabel(p)}</button>
+          ))}
+          <span className="muted">{t('stats.huecos')}</span>
+        </div>
+        {!prog ? (error ? null : <p className="muted">{t('comun.cargando')}</p>) : prog.length < 2 ? (
+          <p className="muted sin-periodos">{speed ? t(`stats.faltanPeriodosRitmo.${period}`) : t(`stats.faltanPeriodos.${period}`)}</p>
+        ) : (
+          <div className="pcharts">
+            <ProgressChart title={t('stats.gTeSaliste')} hint={t('stats.gTeSalisteHint')} unit=" %" max={100}
+              points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p.mine_pct ?? undefined, n: p.games }))} />
+            <ProgressChart title={t('stats.gEnLibro')} hint={t('stats.gEnLibroHint')}
+              points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p.book_plies === null ? undefined : Math.round(bookMoves(p.book_plies) * 10) / 10, n: p.games }))} />
+            <ProgressChart title={t('stats.gPuntuacion')} hint={t('stats.gPuntuacionHint')} unit=" %" max={100}
+              points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: score(p), n: p.games }))} />
+          </div>
+        )}
+
+        {!rid && data.byRep.length > 0 && (<>
+          <h3>{t('estadisticas.tuLibro')}</h3>
+          <p className="muted">{t('estadisticas.tuLibroHint')}</p>
+          <div className="table-scroll"><table className="stats-table">
+            <thead><tr><th>{t('estadisticas.repertorio')}</th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.teSaliste')}</th><th>{t('stats.enLibro')}</th></tr></thead>
+            <tbody>{data.byRep.map((x) => (
+              <tr key={x.key}><td>{repName(x.key)}</td><td>{numero(x.games)}</td><td>{res(x)}</td>
+                <td>{pct(x.mine, x.games, none)}</td><td>{numero(bookMoves(x.book_plies / x.games), { maximumFractionDigits: 1 })}</td></tr>
+            ))}</tbody>
+          </table></div>
+        </>)}
+
+        <SpotTable title={t('stats.dondeSales')} hint={t('stats.dondeSalesHint')} spots={data.mine} total={data.counts.mine} colorOf={colorOf} showRep={!rid} repName={repName}
+          arrows={(x) => [...green(x), ...red(x)]} onOpenAt={onOpenAt} onTrainAt={onTrainAt}
+          what={(x) => t('stats.jugaste', { played: label(x, true), book: x.expected.map((e) => moveLabel(x.ply, e)).join(t('partidas.o')) })} />
+        <SpotTable title={t('stats.faltaLibro')} hint={t('stats.faltaLibroHint')} spots={data.gaps} total={data.counts.gaps} colorOf={colorOf} showRep={!rid} repName={repName}
+          arrows={red} onOpenAt={onOpenAt}
+          what={(x) => t('stats.rivalJugo', { played: label(x, false), book: x.expected.map((e) => moveLabel(x.ply, e)).join(', ') })} />
+        <SpotTable title={t('stats.acabaPrep')} hint={t('stats.acabaPrepHint')} spots={data.ends} total={data.counts.ends} colorOf={colorOf} showRep={!rid} repName={repName}
+          arrows={red} onOpenAt={onOpenAt}
+          what={(x) => t('stats.luegoSeJugo', { played: label(x, true) })} />
+
+        {rid ? (() => {
+          const e = entryOf(rid);
+          return e ? <UncoveredTable key={rid} rep={e.rep} repertoireId={rid} tree={e.tree} onOpenAt={(epd) => onOpenAt(rid, epd)} /> : null;
+        })() : (<>
+          <h3>{t('stats.noCubres')}</h3>
+          <p className="muted">{t('estadisticas.eligeRepertorio')}</p>
+        </>)}
+
+        <h3>{t('stats.porApertura')}</h3>
+        {!openings ? <p className="muted">{t('comun.cargando')}</p> : (
+          <div className="table-scroll"><table className="stats-table">
+            <thead><tr><th>{t('stats.apertura')}</th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.puntuacion')}</th><th>{t('stats.eloRival')}</th></tr></thead>
+            <tbody>
+              {openings.map((o) => (
+                <tr key={o.name}><td>{o.name}</td><td>{numero(o.games)}</td><td>{res(o)}</td><td>{sc(o)} %</td><td>{avgElo(o.eloSum, o.eloN) ?? none}</td></tr>
+              ))}
+            </tbody>
+          </table></div>
+        )}
+      </>)}
+
+      {study && (<>
+        <h3>{t('stats.cuestan')}</h3>
+        {study.hardest.length === 0 ? <p className="muted">{t('stats.sinFallos')}</p> : (
+          <div className="table-scroll"><table className="stats-table">
+            <thead><tr><th></th><th>{t('stats.posicion')}</th><th>{t('stats.fallos')}</th><th>{t('stats.intentos')}</th><th></th></tr></thead>
+            <tbody>
+              {study.hardest.map((h) => (
+                <tr key={h.repertoire_id + h.epd + h.to_epd}>
+                  <td className="board-cell"><MiniBoard fen={epdToFen(h.epd)} orientation={h.color} arrows={[{ san: h.san, brush: 'green' }]} /></td>
+                  <td>{lineOf(h.repertoire_id, h.epd) && `${lineOf(h.repertoire_id, h.epd)} → `}<strong>{fmtSan(h.san)}</strong>{!rid && <><br /><span className="muted small">{repName(h.repertoire_id)}</span></>}</td>
+                  <td>{numero(h.failures)} ({pct(h.failures, h.attempts, none)})</td><td>{numero(h.attempts)}</td>
+                  <td><button className="link" onClick={() => onOpenAt(h.repertoire_id, h.epd)}>{t('stats.ver')}</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        )}
+
+        <h3>{t('estadisticas.tuEstudio')}</h3>
+        <dl className="stats-cards">
+          <div><dt>{t('estadisticas.aprendidas')}</dt><dd>{numero(study.learned)}</dd></div>
+          <div><dt>{t('estadisticas.aprendiendo')}</dt><dd>{numero(study.learning)}</dd></div>
+          <div><dt>{t('estadisticas.repasos12')}</dt><dd>{numero(study.weeks.reduce((n, w) => n + w.reviews, 0))}</dd></div>
+        </dl>
+        {study.weeks.length > 0 && (
+          <div className="week-bars" role="img" aria-label={t('estadisticas.repasosSemana')}>
+            {study.weeks.map((w) => (
+              <div key={w.week} className="week-bar" title={t('estadisticas.semana', { week: w.week, n: w.reviews, ok: w.good })}>
+                <div style={{ height: `${(100 * w.reviews) / maxWeek}%` }}><div style={{ height: `${w.reviews ? (100 * w.good) / w.reviews : 0}%` }} /></div>
+                <span>{w.week.slice(5).split('-').reverse().join('/')}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </>)}
+    </section>
+  );
+}
+
+function SpotTable({ title, hint, spots, total, what, onOpenAt, onTrainAt, colorOf, arrows, showRep, repName }: {
+  title: string; hint: string; spots: StatsSpot[]; total: number; what: (s: StatsSpot) => React.ReactNode;
+  onOpenAt: (repertoireId: string, epd: string) => void; onTrainAt?: (repertoireId: string, epd: string) => void;
+  /** Para orientar el tablero de cada fila */
+  colorOf: (repertoireId: string) => Color;
+  /** Flechas en el tablero de cada fila */
+  arrows: (s: StatsSpot) => MiniArrow[];
+  /** Con todos los repertorios, de cuál es cada fila */
+  showRep: boolean; repName: (id: string) => string;
+}) {
+  const { t } = useTranslation();
+  const [all, setAll] = useState(false);
+  if (spots.length === 0) return null;
+  const list = all ? spots : spots.slice(0, 8);
+  return (
+    <>
+      <h3>{title}</h3>
+      <p className="muted">{hint}</p>
+      <div className="table-scroll"><table className="stats-table">
+        <thead><tr><th></th><th>{t('stats.veces')}</th><th>{t('stats.quePaso')}</th><th>{t('stats.resultado')}</th><th>{t('stats.ultima')}</th><th></th></tr></thead>
+        <tbody>
+          {list.map((x) => (
+            <tr key={`${x.kind}|${x.repertoire_id}|${x.epd}|${Object.keys(x.played).join()}`}>
+              <td className="board-cell"><MiniBoard fen={epdToFen(x.epd)} orientation={colorOf(x.repertoire_id)} arrows={arrows(x)} /></td>
+              <td>{numero(x.games)}</td>
+              <td>{showRep && <><span className="muted small">{repName(x.repertoire_id)}</span><br /></>}{what(x)}</td>
+              <td className="small"><span className="ok">+{x.win}</span> ={x.draw} <span className="error">−{x.loss}</span></td>
+              <td className="muted">{x.last ?? t('comun.sinDato')}</td>
+              <td className="stats-actions">
+                <button className="link" onClick={() => onOpenAt(x.repertoire_id, x.epd)}>{t('stats.verArbol')}</button>
+                {x.kind === 'mine' && onTrainAt && <button className="link" onClick={() => onTrainAt(x.repertoire_id, x.epd)}>{t('visor.entrenar')}</button>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+      {spots.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? t('stats.verMenos') : t('stats.verTodas', { count: spots.length })}</button>}
+      {total > spots.length && <p className="muted small">{t('stats.mostradas', { count: spots.length, total })}</p>}
+    </>
+  );
+}

@@ -42,6 +42,10 @@ jobs:
         run: |
           grep -v 'create extension if not exists pg_cron' supabase/migrations/20261211000000_lichess_en_la_base.sql > "$RUNNER_TEMP/m.sql"
           psql -d pruebas -v ON_ERROR_STOP=1 -v m="$RUNNER_TEMP/m.sql" -f tools/pruebas-lichess.sql
+      - name: Probar las estadísticas
+        run: |
+          createdb pruebas_estadisticas
+          psql -d pruebas_estadisticas -v ON_ERROR_STOP=1 -v m=supabase/migrations/20261214000000_estadisticas.sql -f tools/pruebas-estadisticas.sql
 
   navegador:
     # Cuando Vercel publica la vista previa de este commit, pruebas de humo contra

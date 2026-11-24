@@ -78,12 +78,33 @@ test('el estudio arranca y pide una jugada', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+/**
+ * Estadísticas: la del menú y la de un repertorio son la misma pantalla y el mismo cálculo.
+ * Cargan (con partidas o sin ellas), la evolución responde a los botones de periodo y no sale ningún error.
+ */
+async function expectStatsWork(page: Page, root: string, errors: string[], consoleErrors: string[] = []) {
+  const sec = page.locator(root);
+  const ok = await sec.locator('.sin-partidas, h3:text-is("Cómo te va")').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  const shown = (await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ');
+  expect(ok, `Estadísticas no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
+  if (await sec.locator('.sin-partidas').count() === 0) {
+    const botones = sec.locator('.games-filters button', { hasText: /trimestre|temporada|año/i });
+    await expect(botones.first()).toBeVisible();
+    await botones.last().click();
+    const evo = await sec.locator('.pcharts, .sin-periodos, p.error').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+    expect(evo, `La evolución no carga. Se ve: «${(await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ')}»`).toBe(true);
+  }
+  await expect(sec.locator('h3:text-is("Tu estudio")')).toBeVisible({ timeout: 30_000 });
+  const avisos = await sec.locator('p.error').allInnerTexts();
+  expect(avisos, `Estadísticas enseña un error: «${avisos.join(' | ')}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toEqual([]);
+}
+
 test('las estadísticas de un repertorio se abren', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
   await openFirstRepertoire(page);
-  await page.locator('button:visible', { hasText: 'Estadísticas' }).first().click();
-  await expect(page.locator('section.stats h3').first()).toBeVisible();
+  await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
+  await expectStatsWork(page, 'section.stats', errors);
   expect(errors).toEqual([]);
 });
 
@@ -113,6 +134,23 @@ test('los ajustes van con la cuenta: se ven en otro dispositivo', async ({ page,
   await p2.getByRole('radio', { name: /Inglesa/ }).click();
   await p2.waitForTimeout(2000);
   await other.close();
+  expect(errors).toEqual([]);
+});
+
+test('estadísticas carga (con o sin partidas) y se pueden filtrar por repertorio', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await nav(page, 'Estadísticas').click();
+  const consoleErrors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+  await expect(page.locator('.global-stats h2')).toBeVisible();
+  await expectStatsWork(page, '.global-stats', errors, consoleErrors);
+  // El repertorio es un filtro más: con uno elegido salen los mismos bloques.
+  const filtro = page.locator('.global-stats .games-filters select').first();
+  if (await filtro.locator('option').count() > 1) {
+    await filtro.selectOption({ index: 1 });
+    await expectStatsWork(page, '.global-stats', errors, consoleErrors);
+  }
   expect(errors).toEqual([]);
 });
 
@@ -166,8 +204,8 @@ for (const width of [412, 360]) test(`en el móvil (${width} px), partidas, viso
 
   await page.goto('/');
   await openFirstRepertoire(page);
-  await page.locator('button:visible', { hasText: 'Estadísticas' }).first().click();
-  await expect(page.locator('section.stats h3').first()).toBeVisible();
+  await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
+  await expect(page.locator('section.stats .sin-partidas, section.stats h3:text-is("Cómo te va")').first()).toBeVisible({ timeout: 30_000 });
   await expectNoSideScroll(page, 'Estadísticas del repertorio');
   const mini = page.locator('.mini-board').first();
   if (await mini.count()) {
@@ -177,5 +215,9 @@ for (const width of [412, 360]) test(`en el móvil (${width} px), partidas, viso
     await page.locator('.mini-board-close').click();
     await expect(page.locator('.mini-board-overlay')).toHaveCount(0);
   } else info.annotations.push({ type: 'aviso', description: 'Sin tableros pequeños en las estadísticas: no se ha probado el ampliado' });
+
+  await nav(page, 'Estadísticas').click();
+  await expect(page.locator('.global-stats .sin-partidas, .global-stats h3:text-is("Cómo te va")').first()).toBeVisible({ timeout: 30_000 });
+  await expectNoSideScroll(page, 'Estadísticas generales');
   expect(errors).toEqual([]);
 });
