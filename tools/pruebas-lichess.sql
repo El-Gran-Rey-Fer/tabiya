@@ -1,8 +1,8 @@
 -- Prueba de la descarga de Lichess dentro de la base de datos (migraciones 20261203 y
--- 20261206), sobre un PostgreSQL de verdad con las tablas de la app reducidas a lo que
+-- 20261207), sobre un PostgreSQL de verdad con las tablas de la app reducidas a lo que
 -- usan estas funciones. Corre en cada PR (workflow Pruebas, job "sql"). Si algo no se
 -- cumple, el job falla y dice cuál.
--- Uso: psql -d pruebas -v ON_ERROR_STOP=1 -v m1=<migración 20261203 sin pg_cron> -v m2=<migración 20261206> -f tools/pruebas-lichess.sql
+-- Uso: psql -d pruebas -v ON_ERROR_STOP=1 -v m1=<migración 20261203 sin pg_cron> -v m2=<migración 20261207> -f tools/pruebas-lichess.sql
 
 do $$ begin create role anon; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated; exception when duplicate_object then null; end $$;
@@ -50,6 +50,10 @@ do $$ begin
   assert public.explorer_level_of('{"ratings":["abc"],"speeds":["blitz"]}') is null, 'sin tramos válidos no hay nivel';
   assert public.explorer_level_of('{"ratings":[1800.5],"speeds":["blitz"]}') is null, 'un decimal no es un tramo';
   assert public.explorer_level_of('{"ratings":[1800],"speeds":[]}') is null, 'sin ritmos no hay nivel';
+  assert public.explorer_level_of('{"ratings":["1000"],"speeds":["blitz"]}') is null, 'un tramo escrito como texto no vale, como en la app';
+  assert public.explorer_level_of('{"ratings":[1000.0, 1e3, 1800],"speeds":["blitz"]}') = '{"ratings":[1000,1800],"speeds":["blitz"]}'::jsonb, '1000.0 y 1e3 son 1000, como en la app';
+  assert public.explorer_level_of('{"ratings":[1800],"speeds":[5, null, {"a":1}, ["blitz"]]}') is null, 'un ritmo que no es texto no vale';
+  assert public.explorer_level_of('{"ratings":[[1800], {"a":1}, null, 1e400],"speeds":["blitz"]}') is null, 'tramos anidados, objetos, null o enormes no rompen';
   assert public.explorer_level_of('[1]') is null and public.explorer_level_of('esto no es json') is null and public.explorer_level_of(null) is null, 'lo que no es un nivel no rompe';
 end $$;
 

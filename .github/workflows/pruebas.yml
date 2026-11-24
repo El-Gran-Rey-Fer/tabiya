@@ -41,7 +41,7 @@ jobs:
       - name: Probar la descarga de Lichess
         run: |
           grep -v 'create extension if not exists pg_cron' supabase/migrations/20261203000000_lichess_en_la_base.sql > "$RUNNER_TEMP/m1.sql"
-          psql -d pruebas -v ON_ERROR_STOP=1 -v m1="$RUNNER_TEMP/m1.sql" -v m2=supabase/migrations/20261206000000_lichess_nivel_y_limpieza.sql -f tools/pruebas-lichess.sql
+          psql -d pruebas -v ON_ERROR_STOP=1 -v m1="$RUNNER_TEMP/m1.sql" -v m2=supabase/migrations/20261207000000_lichess_nivel_y_limpieza.sql -f tools/pruebas-lichess.sql
 
   navegador:
     # Cuando Vercel publica la vista previa de este commit, pruebas de humo contra

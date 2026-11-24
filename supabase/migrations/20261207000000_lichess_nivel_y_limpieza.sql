@@ -30,13 +30,21 @@ set search_path = ''
 as $$
   with n as (select public.jsonb_or_null(p) as j),
   r as (
-    select array_agg(distinct x::int order by x::int) as v
-      from n, jsonb_array_elements_text(case when jsonb_typeof(n.j->'ratings') = 'array' then n.j->'ratings' else '[]'::jsonb end) x
-     where x in ('0', '1000', '1200', '1400', '1600', '1800', '2000', '2200', '2500')
+    -- Tramos: solo números, como en la app (1000.0 vale, "1000" no).
+    select array_agg(distinct q.v order by q.v) as v from (
+      select (e #>> '{}')::numeric::int as v
+        from n, jsonb_array_elements(case when jsonb_typeof(n.j->'ratings') = 'array' then n.j->'ratings' else '[]'::jsonb end) e
+       where case when jsonb_typeof(e) = 'number'
+                  then (e #>> '{}')::numeric in (0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500) else false end
+    ) q
   ), s as (
-    select array_agg(distinct x order by x) as v
-      from n, jsonb_array_elements_text(case when jsonb_typeof(n.j->'speeds') = 'array' then n.j->'speeds' else '[]'::jsonb end) x
-     where x in ('ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence')
+    -- Ritmos: solo textos conocidos.
+    select array_agg(distinct q.v order by q.v) as v from (
+      select e #>> '{}' as v
+        from n, jsonb_array_elements(case when jsonb_typeof(n.j->'speeds') = 'array' then n.j->'speeds' else '[]'::jsonb end) e
+       where case when jsonb_typeof(e) = 'string'
+                  then (e #>> '{}') in ('ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence') else false end
+    ) q
   )
   select case when r.v is not null and s.v is not null
               then jsonb_build_object('ratings', to_jsonb(r.v), 'speeds', to_jsonb(s.v)) end
