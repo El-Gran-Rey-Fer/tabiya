@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
-import { gamesFacets, statsSummary, studySummary, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type Tally4 } from '../lib/gamesStore';
+import { gamesFacets, statsProgress, statsSummary, studySummary, type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type Tally4 } from '../lib/gamesStore';
 import { speedLabel, type Speed } from '../lib/games';
 import { epdToFen, listRepertoires, type RepertoireSummary } from '../lib/store';
 import { MiniBoard } from './MiniBoard';
+import { ProgressChart } from './ProgressChart';
+import { PERIODS, periodLabel, periodLabelOf, type Period } from '../lib/stats';
 import { moveLabel } from './Games';
 
 const ALL: StatsFilters = { account: '', speed: '', source: '', season: '' };
@@ -22,6 +24,8 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
   const [study, setStudy] = useState<StudySummary | null>(null);
   const [facets, setFacets] = useState<{ accounts: string[]; speeds: Speed[] }>({ accounts: [], speeds: [] });
   const [reps, setReps] = useState<RepertoireSummary[]>([]);
+  const [period, setPeriod] = useState<Period>('season');
+  const [prog, setProg] = useState<ProgressRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     gamesFacets().then(setFacets).catch(() => {});
@@ -34,6 +38,14 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
     statsSummary(filters).then((d) => { if (live) setData(d); }).catch((e) => setError(e instanceof Error ? e.message : String(e)));
     return () => { live = false; };
   }, [filters]);
+  // La evolución usa cuenta, ritmo y fuente, pero no la temporada: precisamente se compara en el tiempo.
+  const { account, speed, source } = filters;
+  useEffect(() => {
+    let live = true;
+    setProg(null);
+    statsProgress({ account, speed, source, season: '' }, period).then((d) => { if (live) setProg(d); }).catch(() => { if (live) setProg([]); });
+    return () => { live = false; };
+  }, [account, speed, source, period]);
   const rep = (id: string) => reps.find((r) => r.id === id);
   const set = (k: keyof StatsFilters) => (e: React.ChangeEvent<HTMLSelectElement>) => setFilters({ ...filters, [k]: e.target.value });
   const res = (x: Tally4) => <><span className="ok">+{x.win}</span> ={x.draw} <span className="error">−{x.loss}</span></>;
@@ -94,13 +106,24 @@ export function Stats({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
             {data.bySpeed.map((x) => <tr key={x.key}><td>{speedLabel(x.key)}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{score(x)} %</td></tr>)}
           </tbody>
         </table></div>
-        {data.bySeason.length > 1 && (<>
-          <h4>{t('estadisticas.porTemporada')}</h4>
-          <div className="table-scroll"><table className="stats-table">
-            <thead><tr><th>{t('estadisticas.temporada')}</th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.puntuacion')}</th><th>{t('estadisticas.teSaliste')}</th></tr></thead>
-            <tbody>{data.bySeason.map((x) => <tr key={x.key}><td>{seasonLabel(x.key)}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{score(x)} %</td><td>{x.mine_pct ?? '–'} %</td></tr>)}</tbody>
-          </table></div>
-        </>)}
+        <h3>{t('stats.mejoras')}</h3>
+        <div className="games-filters">
+          {PERIODS.map((p) => (
+            <button key={p} className={p === period ? 'primary' : ''} onClick={() => setPeriod(p)}>{periodLabel(p)}</button>
+          ))}
+        </div>
+        {!prog ? <p className="muted">{t('comun.cargando')}</p> : prog.length < 2 ? (
+          <p className="muted sin-periodos">{speed ? t(`stats.faltanPeriodosRitmo.${period}`) : t(`stats.faltanPeriodos.${period}`)}</p>
+        ) : (
+          <div className="pcharts">
+            <ProgressChart title={t('stats.gTeSaliste')} hint={t('stats.gTeSalisteHint')} unit=" %" max={100}
+              points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p.mine_pct ?? undefined, n: p.games }))} />
+            <ProgressChart title={t('stats.gEnLibro')} hint={t('stats.gEnLibroHint')}
+              points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p.book ?? undefined, n: p.games }))} />
+            <ProgressChart title={t('stats.gPuntuacion')} hint={t('stats.gPuntuacionHint')} unit=" %" max={100}
+              points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p.score ?? undefined, n: p.games }))} />
+          </div>
+        )}
 
         {data.byRep.length > 0 && (<>
           <h3>{t('estadisticas.tuLibro')}</h3>

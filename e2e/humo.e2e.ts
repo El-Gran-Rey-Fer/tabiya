@@ -128,6 +128,15 @@ test('estadísticas carga (con o sin partidas)', async ({ page }) => {
   const shown = (await page.locator('.app').innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ');
   expect(ok, `La página de Estadísticas no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
   await expect(page.locator('.global-stats p.error')).toHaveCount(0);
+  // Con partidas: la evolución en el tiempo, con sus botones para cambiar de periodo (como en un repertorio).
+  if (await page.locator('.global-stats .sin-partidas').count() === 0) {
+    const botones = page.locator('.global-stats .games-filters button', { hasText: /trimestre|temporada|año/i });
+    await expect(botones.first()).toBeVisible();
+    await botones.last().click();
+    await expect(page.locator('.global-stats p.error')).toHaveCount(0);
+    // Nunca se queda en "cargando" ni deja la página en blanco: o hay gráficos o el aviso de que faltan periodos.
+    await expect(page.locator('.global-stats .pcharts, .global-stats .sin-periodos')).toBeVisible({ timeout: 30_000 });
+  }
   expect(errors).toEqual([]);
 });
 

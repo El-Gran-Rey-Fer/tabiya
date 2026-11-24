@@ -396,6 +396,18 @@ export async function statsSummary(filters: StatsFilters): Promise<StatsSummary>
   }, (v) => v, (v) => normalizeStats(v));
 }
 
+export interface ProgressRow { key: string; games: number; mine_pct: number | null; book: number | null; score: number | null }
+/** Evolución en el tiempo (por trimestre, temporada o año) de todas tus partidas, calculada en el servidor. */
+export async function statsProgress(filters: StatsFilters, period: 'quarter' | 'season' | 'year'): Promise<ProgressRow[]> {
+  const clean = Object.fromEntries(Object.entries(filters).filter(([k, v]) => v && k !== 'season'));
+  return cached(`stats:progreso:${period}:${JSON.stringify(clean)}`, async () => {
+    if (navigator.onLine === false) throw new Error('Failed to fetch');
+    const { data, error } = await db().rpc('stats_progress', { p_filters: clean, p_period: period });
+    if (error) throw error;
+    return (data ?? []) as ProgressRow[];
+  }, (v) => v, (v) => v ?? []);
+}
+
 export interface StudySummary { weeks: { week: string; reviews: number; good: number }[]; learned: number; learning: number }
 /** Tu estudio: repasos de las últimas semanas y jugadas aprendidas. */
 export async function studySummary(): Promise<StudySummary> {

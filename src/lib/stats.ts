@@ -111,6 +111,13 @@ export function periodOf(date: string, p: Period): { key: string; label: string 
   return { key: `${start}`, label: `${start}-${String((start + 1) % 100).padStart(2, '0')}` };
 }
 
+/** Etiqueta de un periodo a partir de su clave ("2025-1", "2024" o "2025"), la que da `periodOf` y el servidor. */
+export function periodLabelOf(key: string, p: Period): string {
+  if (p === 'quarter') { const [year, q] = key.split('-'); return t('stats.trimestre', { year: Number(year), q: Number(q) }); }
+  if (p === 'season') { const start = Number(key); return `${start}-${String((start + 1) % 100).padStart(2, '0')}`; }
+  return key;
+}
+
 export interface ProgressPoint { key: string; label: string; games: number; minePct: number; bookMoves: number; score: number | undefined }
 
 /** Por periodo: % de partidas en las que te saliste tú, jugadas en el libro de media y puntuación. */
