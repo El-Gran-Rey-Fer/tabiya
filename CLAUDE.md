@@ -8,6 +8,8 @@ Al empezar cada sesión, lee `docs/estado.md` (dónde estamos). La hoja de ruta 
 - Responde siempre en español de España, corto y directo. Fer suele leer desde el móvil.
 - Nunca uses el guion largo (U+2014), ni en el chat ni en el código ni en los textos de la app.
 - Corrige a Fer si parte de una suposición equivocada. Sé preciso técnicamente.
+- A Fer cuéntale las cosas con poco detalle técnico (se pierde): qué hace la app, qué debe revisar, qué decide. Baja al detalle técnico solo cuando algo falla.
+- Mensajes cortos: sin pasos intermedios ni listas largas. Cuando toque responder a Fer, pega solo lo que debe contestar, una pregunta cada vez.
 - Antes de crear un documento nuevo, pide permiso.
 
 ## Forma de trabajar
@@ -15,6 +17,7 @@ Al empezar cada sesión, lee `docs/estado.md` (dónde estamos). La hoja de ruta 
 - **No se mergea ninguna PR sin que Fer diga "mergea" para esa PR concreta.** Si una petición es ambigua, confírmala antes.
 - Las PR se numeran de forma continua. No hagas force-push.
 - Ideas nuevas: a la "Bandeja de entrada" de `docs/hoja-de-ruta.md`, con fecha. No se hacen en el momento, salvo que sea un fallo que bloquea.
+- **Pasa siempre el agente `revisor` en todas las PR**, también las pequeñas, antes de pedir el "mergea".
 - Una cosa cada vez: mientras se resuelve un problema, no se mezclan otros temas.
 - Al guiar a Fer en una web (Vercel, Supabase, GitHub, Google), ve paso a paso.
 - Cada PR actualiza `docs/estado.md` y, si cambia el plan, `docs/hoja-de-ruta.md`.
