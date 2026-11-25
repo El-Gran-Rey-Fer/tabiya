@@ -1,22 +1,19 @@
 set default_transaction_read_only = on;
--- Partidas donde el rival jugó 4...Nc6 en el Morra aceptado y la app dice que falta en el libro.
-with d as (
-  select gd.repertoire_id, gd.epd, gd.expected, count(*) as n,
-         min(g.played_at) as primera, max(g.played_at) as ultima
-    from public.game_deviations gd
-    join public.games g on g.id = gd.game_id
-   where gd.kind = 'gap' and gd.played = 'Nc6'
-     and gd.expected @> array['a6','e6','e5','g6','d6']
-   group by gd.repertoire_id, gd.epd, gd.expected
-)
-select 'GAP', r.name, r.color, d.n, d.primera, d.ultima, d.expected::text,
-       (select string_agg(m.san, ',' order by m.san) from public.repertoire_moves m
-         where m.repertoire_id = d.repertoire_id and m.from_epd = d.epd) as libro_ahora,
-       (select count(*) from public.repertoire_moves m where m.repertoire_id = d.repertoire_id) as jugadas_del_rep
-  from d join public.repertoires r on r.id = d.repertoire_id;
--- Otros repertorios del mismo color que tengan esa posición y 4...Nc6.
-select 'OTROS', r.name, r.color, m.san
+-- Posición tras 1.e4 c5 2.d4 cxd4 3.c3 dxc3 4.Nxc3 (mueve el negro). Qué tienen guardado las desviaciones.
+select 'DESV', r.name, gd.kind, gd.played, count(*) as n, max(g.played_at) as ultima, gd.expected::text
+  from public.game_deviations gd
+  join public.games g on g.id = gd.game_id
+  join public.repertoires r on r.id = gd.repertoire_id
+ where gd.epd like 'rnbqkbnr/pp1ppppp/8/8/4P3/2N5/PP3PPP/R1BQKBNR b %'
+ group by r.name, gd.kind, gd.played, gd.expected
+ order by n desc limit 20;
+-- Qué jugadas hay AHORA en el libro desde esa posición, por repertorio.
+select 'LIBRO', r.name, r.color, m.san, m.ours
   from public.repertoire_moves m join public.repertoires r on r.id = m.repertoire_id
- where m.san = 'Nc6' and m.from_epd in (
-   select gd.epd from public.game_deviations gd
-    where gd.kind = 'gap' and gd.played = 'Nc6' and gd.expected @> array['a6','e6','e5','g6','d6']);
+ where m.from_epd like 'rnbqkbnr/pp1ppppp/8/8/4P3/2N5/PP3PPP/R1BQKBNR b %'
+ order by r.name, m.san;
+-- Todas las desviaciones gap con 4...Nc6 (por si la posición se guardó con otra clave).
+select 'NC6', r.name, gd.epd, gd.expected::text, count(*) as n
+  from public.game_deviations gd join public.repertoires r on r.id = gd.repertoire_id
+ where gd.kind = 'gap' and gd.played = 'Nc6'
+ group by r.name, gd.epd, gd.expected order by n desc limit 8;
