@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import {
-  gamesFacets, statsProgress, statsSummary, studySummary,
-  type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type Tally4,
+  gamesFacets, statsProgress, statsSummary, studySummary, uncoveredSummary,
+  type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type Tally4, type UncoveredRow,
 } from '../lib/gamesStore';
 import { speedLabel, type Speed } from '../lib/games';
 import { epdToFen, listRepertoires, loadRepertoire, type RepertoireSummary } from '../lib/store';
@@ -40,6 +40,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const [data, setData] = useState<StatsSummary | null>(null);
   const [prog, setProg] = useState<ProgressRow[] | null>(null);
   const [study, setStudy] = useState<StudySummary | null>(null);
+  const [uncovered, setUncovered] = useState<UncoveredRow[] | null>(null);
   const [facets, setFacets] = useState<{ accounts: string[]; speeds: Speed[] }>({ accounts: [], speeds: [] });
   const [reps, setReps] = useState<RepertoireSummary[]>([]);
   const [namesReady, setNamesReady] = useState(false);
@@ -84,6 +85,13 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
     studySummary({ repertoire: rid }).then((d) => { if (live) setStudy(d); }).catch((e) => { if (live) setErr('estudio', msg(e)); });
     return () => { live = false; };
   }, [rid]);
+  useEffect(() => {
+    let live = true;
+    setUncovered(null);
+    setErr('nocubres', null);
+    uncoveredSummary({ repertoire: rid }).then((d) => { if (live) setUncovered(d); }).catch((e) => { if (live) setErr('nocubres', msg(e)); });
+    return () => { live = false; };
+  }, [rid]);
 
   // Los árboles de los repertorios: dentro de uno ya lo tenemos; en el menú se cargan los que hacen falta
   // para poner nombre a las aperturas y para lo que no cubres.
@@ -91,8 +99,9 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const fixedEntry = useMemo(() => (repertoire ? { rep: repertoire.rep, tree: buildTree(repertoire.rep) } : undefined), [repertoire?.id, repertoire?.rep]); // eslint-disable-line react-hooks/exhaustive-deps
   const entryOf = (id: string) => (id === fixed ? fixedEntry : loaded.get(id));
   const needed = useMemo(() => [...new Set([
-    ...(data?.openings.map((o) => o.repertoire_id) ?? []), ...(study?.hardest.map((h) => h.repertoire_id) ?? []), ...(rid ? [rid] : []),
-  ])], [data, study, rid]);
+    ...(data?.openings.map((o) => o.repertoire_id) ?? []), ...(study?.hardest.map((h) => h.repertoire_id) ?? []),
+    ...(uncovered?.flatMap((u) => (u.repertoire_id ? [u.repertoire_id] : [])) ?? []), ...(rid ? [rid] : []),
+  ])], [data, study, uncovered, rid]);
   useEffect(() => {
     for (const id of needed) {
       if (id === fixed || requested.current.has(id)) continue;
@@ -112,6 +121,15 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
     const tree = entryOf(id)?.tree;
     const node = tree?.canonical.get(epd);
     return tree === undefined || node === undefined ? '' : node === '' ? t('stats.posInicial') : lineText(tree, node);
+  };
+
+  // La línea y la jugada de cada fila de "lo que no cubres", si el árbol de ese repertorio está cargado.
+  const uncoveredText = (id: string, epd: string, san: string) => {
+    const tree = entryOf(id)?.tree;
+    const node = tree?.canonical.get(epd);
+    if (tree === undefined || node === undefined) return undefined;
+    const line = node === '' ? '' : `${lineText(tree, node)} `;
+    return `${line}${moveLabel(tree.byId.get(node)!.ply + 1, san)}`;
   };
 
   const repName = (id: string) => reps.find((r) => r.id === id)?.name ?? '?';
@@ -212,13 +230,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
           arrows={red} onOpenAt={onOpenAt}
           what={(x) => t('stats.luegoSeJugo', { played: label(x, true) })} />
 
-        {rid ? (() => {
-          const e = entryOf(rid);
-          return e ? <UncoveredTable key={rid} rep={e.rep} repertoireId={rid} tree={e.tree} onOpenAt={(epd) => onOpenAt(rid, epd)} /> : null;
-        })() : (<>
-          <h3>{t('stats.noCubres')}</h3>
-          <p className="muted">{t('estadisticas.eligeRepertorio')}</p>
-        </>)}
+        {uncovered && <UncoveredTable rows={uncovered} textOf={uncoveredText} repName={repName} showRep={!rid} onOpenAt={onOpenAt} />}
 
         <h3>{t('stats.porApertura')}</h3>
         {!openings ? <p className="muted">{t('comun.cargando')}</p> : (

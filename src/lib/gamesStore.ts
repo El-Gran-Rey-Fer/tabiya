@@ -448,3 +448,18 @@ export async function studySummary(filters: StatsFilters = {}): Promise<StudySum
     return { weeks: d.weeks ?? [], learned: d.learned ?? 0, learning: d.learning ?? 0, hardest: d.hardest ?? [] };
   }, (v) => v, (v) => v);
 }
+
+export interface UncoveredRow { epd: string; san: string; uci: string; freq: number; color: Color; repertoire_id: string | null }
+/**
+ * Lo que más te puede salir y tu libro no tiene (según Lichess), calculado en el servidor para todos tus
+ * repertorios o para uno (filtro `repertoire`). Las 12 de mayor frecuencia, con los dos colores mezclados.
+ */
+export async function uncoveredSummary(filters: StatsFilters = {}): Promise<UncoveredRow[]> {
+  const clean = cleanFilters({ repertoire: filters.repertoire });
+  return cached(`stats:nocubres:${JSON.stringify(clean)}`, async () => {
+    if (navigator.onLine === false) throw new Error('Failed to fetch');
+    const { data, error } = await db().rpc('uncovered_summary', { p_filters: clean });
+    if (error) throw error;
+    return (data ?? []) as UncoveredRow[];
+  }, (v) => v, (v) => v ?? []);
+}

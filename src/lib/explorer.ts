@@ -128,32 +128,3 @@ export function gapsAt(d: ExplorerData | undefined, bookSans: string[]): Explore
   const have = new Set(bookSans);
   return d.moves.filter((m) => !have.has(m.san) && m.n / d.total >= GAP_MIN_SHARE).sort((a, b) => b.n - a.n);
 }
-
-export interface Uncovered {
-  /** Nodo del árbol (posición en la que mueve el rival) */
-  nodeId: string;
-  epd: string;
-  move: ExplorerMove;
-  /** Fracción de tus partidas que llegan a esa jugada: frecuencia de la posición × % de la jugada */
-  freq: number;
-}
-
-/**
- * Las jugadas del rival que más te pueden salir y tu libro no tiene, en todo el
- * repertorio: en cada posición donde mueve el rival, sus huecos (gapsAt),
- * pesados por lo a menudo que llegas a esa posición. De más a menos frecuente.
- */
-export function uncoveredLines(nodes: { id: string; epd: string; book: string[] }[], dataOf: (epd: string) => ExplorerData | undefined,
-  reach: (id: string) => number | undefined, limit = 12): Uncovered[] {
-  const out: Uncovered[] = [];
-  const seen = new Set<string>();
-  for (const n of nodes) {
-    if (seen.has(n.epd)) continue; // una posición, una vez (transposiciones)
-    seen.add(n.epd);
-    const d = dataOf(n.epd);
-    const r = reach(n.id);
-    if (!d || r === undefined) continue;
-    for (const m of gapsAt(d, n.book)) out.push({ nodeId: n.id, epd: n.epd, move: m, freq: r * (m.n / d.total) });
-  }
-  return out.sort((a, b) => b.freq - a.freq).slice(0, limit);
-}
