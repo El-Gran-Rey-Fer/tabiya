@@ -1,6 +1,6 @@
 # Tabiya: arquitectura, producto y plan
 
-> Desde el 24 nov 2026 esta es la copia buena de la hoja de ruta (antes era un documento de Claude). El estado del día a día va en `docs/estado.md`.
+> Desde el 24 nov 2026 esta es la copia buena de la hoja de ruta (antes era un documento de Claude). El estado del día a día va en la bitácora (issue #77 de GitHub).
 
 2026-11-14 · Fer
 
@@ -227,7 +227,7 @@ Puede llegar a tener dominio propio y ser "otro bebé", como el podcast.
 - **Calidad:** cada PR lleva tests y prueba en el navegador en claro y oscuro, en móvil y ordenador. Las pruebas automáticas (#63) se pasan solas en cada PR; cada función nueva añade la suya, que se queda para siempre. El uso real va en paralelo y no frena el desarrollo.
 - **Seguridad:** tokens y contraseñas nunca en el chat (van como secretos de GitHub o variables de Vercel). La clave secreta de Supabase nunca en la app. Las migraciones solo añaden. Reglas por fila en todas las tablas.
 - **Textos:** cuando esté la traducción, todo texto nuevo es una clave del diccionario. Español de España, sin guion largo.
-- **Este documento:** vive en el repo y lo mantiene Claude. Cada PR actualiza `docs/estado.md` y, si cambia el plan, este documento.
+- **Este documento:** vive en el repo y lo mantiene Claude. La bitácora (issue #77) se actualiza sin PR y, si cambia el plan, la PR actualiza este documento.
 
 ### Bandeja de entrada
 
