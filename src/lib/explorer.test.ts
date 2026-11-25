@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gapsAt, rivalPositions, shareOf, type ExplorerData } from './explorer';
+import sql from '../../supabase/migrations/20261215000000_lo_que_no_cubres.sql?raw';
+import { bucketOf, DEFAULT_LEVEL, GAP_MIN_SHARE, MIN_GAMES, gapsAt, rivalPositions, shareOf, type ExplorerData } from './explorer';
 import { importPgn } from './repertoire';
 
 const d: ExplorerData = { total: 1000, moves: [
@@ -35,16 +36,13 @@ describe('nivel de los rivales', () => {
   });
 });
 
-describe('lo que no cubres', () => {
-  it('huecos de todo el repertorio pesados por la frecuencia de la posición', async () => {
-    const { uncoveredLines } = await import('./explorer');
-    const data = (n: [string, number][]): ExplorerData => ({ total: 1000, moves: n.map(([san, c]) => ({ uci: san, san, n: c })) });
-    const byEpd = new Map([['A', data([['e5', 500], ['c5', 400], ['e6', 100]])], ['B', data([['Nc6', 600], ['d6', 400]])]]);
-    const reach = new Map([['a', 1], ['b', 0.2]]);
-    const list = uncoveredLines(
-      [{ id: 'a', epd: 'A', book: ['e5'] }, { id: 'b', epd: 'B', book: [] }],
-      (e) => byEpd.get(e), (id) => reach.get(id));
-    // c5: 1 × 40 % ; Nc6: 0,2 × 60 % ; e6: 1 × 10 % ; d6: 0,2 × 40 %
-    expect(list.map((u) => [u.move.san, Math.round(u.freq * 1000) / 1000])).toEqual([['c5', 0.4], ['Nc6', 0.12], ['e6', 0.1], ['d6', 0.08]]);
+describe('lo que no cubres (cálculo del servidor)', () => {
+  // El cálculo vive en la migración; sus constantes tienen que ser las de la app.
+  it('usa los mismos umbrales que la app', () => {
+    expect(sql).toContain(`c_min_games constant numeric := ${MIN_GAMES};`);
+    expect(sql).toContain(`c_min_share constant numeric := ${GAP_MIN_SHARE};`);
+  });
+  it('usa el mismo nivel de Lichess que la descarga y la app', () => {
+    expect(sql).toContain(`select '${bucketOf(DEFAULT_LEVEL)}'::text`);
   });
 });

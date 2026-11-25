@@ -108,6 +108,21 @@ test('las estadísticas de un repertorio se abren', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('lo que no cubres funciona con todos los repertorios, sin pedir elegir uno', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await nav(page, 'Estadísticas').click();
+  const sec = page.locator('.global-stats');
+  await expect(sec.locator('.sin-partidas, h3:text-is("Cómo te va")').first()).toBeVisible({ timeout: 30_000 });
+  await expect(sec.locator('h3:text-is("Tu estudio")')).toBeVisible({ timeout: 30_000 });
+  // Con "Todos los repertorios" ya no se pide elegir uno. La tabla sale si hay datos de Lichess.
+  await expect(sec.getByText(/Elige un repertorio/)).toHaveCount(0);
+  expect(await sec.locator('p.error').allInnerTexts()).toEqual([]);
+  const tabla = sec.locator('h3:text-is("Lo que más te puede salir y no tienes")');
+  if (await tabla.count()) await expect(tabla.locator('xpath=following-sibling::div[1]//tr').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('partidas carga (lista o aviso de vacío)', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');

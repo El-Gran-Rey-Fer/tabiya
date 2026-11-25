@@ -38,8 +38,7 @@
     "repasos12": "Repasos en 12 semanas",
     "repasosSemana": "Repasos por semana: en color, los acertados",
     "semana": "Semana del {{week}}: {{n}} repasos, {{ok}} acertados",
-    "todosRepertorios": "Todos los repertorios",
-    "eligeRepertorio": "Elige un repertorio arriba para ver lo que no cubres en él."
+    "todosRepertorios": "Todos los repertorios"
   },
   "tema": {
     "titulo": "Tema",
@@ -517,7 +516,7 @@
     "puntuacion": "Puntuación",
     "cuestan": "Las que más te cuestan al repasar",
     "noCubres": "Lo que más te puede salir y no tienes",
-    "noCubresHint": "Jugadas del rival que no tienes en este repertorio ni en otro del mismo color, ordenadas por cuántas de las partidas de Lichess que entran en este repertorio llegan ahí. Todo Lichess, no tus partidas.",
+    "noCubresHint": "Jugadas del rival que no tienes en tu libro (ni en otro repertorio del mismo color), ordenadas por cuántas de las partidas de Lichess que entran en tu libro llegan ahí. Con todos los repertorios se juntan los de cada color; con uno, solo cuenta su árbol. Todo Lichess, no tus partidas.",
     "frecuencia": "Frecuencia en Lichess",
     "sinFallos": "Todavía no hay posiciones con fallos repetidos.",
     "posicion": "Posición",
