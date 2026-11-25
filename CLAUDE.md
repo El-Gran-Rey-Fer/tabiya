@@ -2,7 +2,7 @@
 
 Entrenador de repertorio de aperturas (PWA) de Fer, marca Mate en Dos. Objetivo 1: que Fer deje ChessTempo.
 
-Al empezar cada sesión, lee `docs/estado.md` (dónde estamos). La hoja de ruta completa está en `docs/hoja-de-ruta.md`; léela solo cuando la tarea lo pida.
+Al empezar cada sesión, lee el issue #77 (Bitácora) y mira qué PR siguen abiertas en GitHub. La hoja de ruta completa está en `docs/hoja-de-ruta.md`; léela solo cuando la tarea lo pida.
 
 ## Idioma y estilo
 - Responde siempre en español de España, corto y directo. Fer suele leer desde el móvil.
@@ -20,7 +20,7 @@ Al empezar cada sesión, lee `docs/estado.md` (dónde estamos). La hoja de ruta 
 - **Toda PR se revisa antes de pedir el "mergea"**, también las pequeñas. La revisa la sesión principal (Opus) con el informe del `constructor` y los trozos del diff que importen.
 - Una cosa cada vez: mientras se resuelve un problema, no se mezclan otros temas.
 - Al guiar a Fer en una web (Vercel, Supabase, GitHub, Google), ve paso a paso.
-- Cada PR actualiza `docs/estado.md` y, si cambia el plan, `docs/hoja-de-ruta.md`.
+- La bitácora (issue #77) se actualiza sin PR en cuanto se decide o cambia algo, también fuera de una PR o si una PR no se mergea: su cuerpo es el estado actual (lo pendiente, decisiones abiertas, tareas de Fer) y los comentarios, el diario por fechas. Nunca lista PR abiertas (eso lo dice GitHub). Nada privado ni secreto en ella: el repo será público. Si cambia el plan, la PR actualiza `docs/hoja-de-ruta.md`.
 - Cada función nueva añade su prueba automática (vitest en `src/**/*.test.ts`, Playwright en `e2e/`).
 
 ## Seguridad (no negociable)
@@ -52,4 +52,4 @@ La sesión principal va en Opus. Habla con Fer, diseña, decide y revisa resulta
 ## Ahorrar consumo
 - Si algo falla dos veces seguidas, se para y se avisa a Fer, en vez de seguir probando.
 - No se vuelcan logs, diffs ni archivos enteros si basta con un trozo.
-- Un tema por sesión. Al acabarlo, `docs/estado.md` al día y sesión nueva para el siguiente.
+- Un tema por sesión. Al acabarlo, la bitácora al día y sesión nueva para el siguiente.
