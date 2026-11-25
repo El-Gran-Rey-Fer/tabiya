@@ -221,7 +221,7 @@ Puede llegar a tener dominio propio y ser "otro bebé", como el podcast.
 ### Cómo trabajamos
 
 - **Cambios:** todo va en una rama y una PR con vista previa. Fer la prueba y dice "mergea" o "comitea". Un cambio de texto pequeño puede ir directo si Fer lo dice.
-- **Ideas nuevas:** entran en la bandeja de entrada con su fecha, tal cual. No se hacen en el momento, salvo que sea un fallo que bloquea. Ninguna idea se cuela por ser la última.
+- **Ideas nuevas:** entran en la bandeja de entrada (`docs/bandeja.md`) con su fecha, tal cual. No se hacen en el momento, salvo que sea un fallo que bloquea. Ninguna idea se cuela por ser la última.
 - **Triage:** al empezar cada sesión, Claude pasa la bandeja a una meta con prioridad y Fer lo confirma o corrige.
 - **Ritmo:** una cosa cada vez. Al guiar en una web (Vercel, Supabase, Google), paso a paso. Mientras se resuelve un problema, no se mezclan otras cosas.
 - **Calidad:** cada PR lleva tests y prueba en el navegador en claro y oscuro, en móvil y ordenador. Las pruebas automáticas (#63) se pasan solas en cada PR; cada función nueva añade la suya, que se queda para siempre. El uso real va en paralelo y no frena el desarrollo.
@@ -231,14 +231,7 @@ Puede llegar a tener dominio propio y ser "otro bebé", como el podcast.
 
 ### Bandeja de entrada
 
-Ideas sin clasificar todavía. Se vacía en el triage.
-
-| Fecha | Idea |
-|---|---|
-| 25 nov | Recalcular las desviaciones solo, sin botón: al subir o cambiar un repertorio, o importar partidas, se recalcula todo en el servidor con el libro actual. Hoy se calcula al importar y a mano con "Recalcular con mis repertorios" |
-| 24 nov | Elo de los rivales de Lichess: si a Fer le hace falta, 3 o 4 tramos de Elo sin ritmos (el Elo cambia el orden de aprender, el ritmo casi no), quizá elegido solo según el Elo de sus rivales en sus partidas. El ritmo se descartó |
-| 24 nov | Sonido del enroque: no gusta. Hay que juntar los dos sonidos (rey y torre) y que haya menos silencio entre ellos |
-| 23 nov | No debería haber dos botones «Salir»: en ordenador, mientras estudias, están el de salir del estudio y el de cerrar sesión de la barra lateral |
+Está en `docs/bandeja.md`, para apuntar ideas sin cargar este documento.
 
 ### Meta 1: me voy de ChessTempo
 

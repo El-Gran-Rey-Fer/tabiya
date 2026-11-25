@@ -16,7 +16,7 @@ Al empezar cada sesión, lee el issue #77 (Bitácora) y mira qué PR siguen abie
 - Cada cambio va en una rama nueva y una PR, con su vista previa de Vercel: `https://tabiya-git-<rama>-rey-fer.vercel.app`.
 - **No se mergea ninguna PR sin que Fer diga "mergea" para esa PR concreta.** Si una petición es ambigua, confírmala antes.
 - Las PR se numeran de forma continua. No hagas force-push.
-- Ideas nuevas: a la "Bandeja de entrada" de `docs/hoja-de-ruta.md`, con fecha. No se hacen en el momento, salvo que sea un fallo que bloquea.
+- Ideas nuevas: a `docs/bandeja.md`, con fecha (sin abrir la hoja de ruta). No se hacen en el momento, salvo que sea un fallo que bloquea.
 - **Toda PR se revisa antes de pedir el "mergea"**, también las pequeñas. La revisa la sesión principal (Opus) con el informe del `constructor` y los trozos del diff que importen.
 - Una cosa cada vez: mientras se resuelve un problema, no se mezclan otros temas.
 - Al guiar a Fer en una web (Vercel, Supabase, GitHub, Google), ve paso a paso.
@@ -45,7 +45,8 @@ La sesión principal va en Opus. Habla con Fer, diseña, decide y revisa resulta
 - Cuando algo esté decidido, encárgaselo al `constructor` en un solo encargo cerrado: rama y base, qué cambiar y en qué archivos, criterios de aceptación y qué pruebas añadir. Una tarea por encargo.
 - Con su informe, mira solo la parte del diff que importe (`git diff origin/main...origin/<rama> -- <archivo>`), no el diff entero. Si hay que corregir algo, otro encargo al `constructor`.
 - La sesión principal puede leer trozos de código para diseñar. Una búsqueda amplia por el repo, al agente `Explore`.
-- Excepción: un cambio de una línea (un texto, una errata) lo puede hacer la sesión principal.
+- Excepción: un cambio pequeño (hasta unas 10 líneas, sin migraciones ni seguridad) lo hace la sesión principal: arrancar al `constructor` cuesta más que hacerlo.
+- Encargos con los archivos exactos (y las líneas, si se saben), para que el `constructor` no tenga que explorar.
 - El merge lo hace la sesión principal cuando Fer diga "mergea" para esa PR.
 - El agente `revisor` (Opus, contexto limpio) solo cuando Fer lo pida o la PR sea grande o delicada (migraciones, seguridad, datos de usuarios).
 
@@ -53,3 +54,6 @@ La sesión principal va en Opus. Habla con Fer, diseña, decide y revisa resulta
 - Si algo falla dos veces seguidas, se para y se avisa a Fer, en vez de seguir probando.
 - No se vuelcan logs, diffs ni archivos enteros si basta con un trozo.
 - Un tema por sesión. Al acabarlo, la bitácora al día y sesión nueva para el siguiente.
+- Una sesión por PR. Si la conversación ya es larga aunque el tema siga, se apunta en la bitácora cómo va y se sigue en otra sesión.
+- Tras una pausa de horas, sesión nueva: retomar una sesión larga cuesta casi como releerla entera.
+- Retoques pequeños (textos, colores, ajustes de diseño): se apuntan en la bandeja y salen juntos en una PR de "Retoques", no una PR por cada uno. Los fallos que bloquean van aparte.
