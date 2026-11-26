@@ -70,7 +70,7 @@ test('el árbol tiene el botón de ordenar por Lichess', async ({ page }) => {
   await page.goto('/');
   await openFirstRepertoire(page);
   // Solo se comprueba que está; se activa cuando terminan de llegar los datos de Lichess.
-  await expect(page.getByRole('button', { name: 'Ordenar por Lichess' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ordenar por frecuencia' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
