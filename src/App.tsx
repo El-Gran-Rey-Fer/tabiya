@@ -23,7 +23,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
-import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, markMove } from './lib/store';
+import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove } from './lib/store';
 import { useSession } from './lib/useSession';
 
 interface Open {
@@ -303,6 +303,7 @@ function OpenRepertoire({ open, onBack, onReload }: {
         onDelete={async (move) => { const gone = await deleteFrom(open.id, open.repertoire, move); await onReload(); return gone; }}
         onRestore={async (moves) => { await addMoves(open.id, moves); await onReload(); }}
         onPromote={async (move) => { await promoteMove(open.id, open.repertoire, move); await onReload(); }}
+        onReorder={async (moves) => { await reorderMoves(open.id, moves); await onReload(); }}
         onMark={async (move, mark) => { await markMove(open.id, move, mark); await onReload(); }} />
       {modal === 'props' && (
         <PropertiesModal id={open.id} name={open.name} color={open.repertoire.color}

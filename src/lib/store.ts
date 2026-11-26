@@ -259,6 +259,24 @@ export async function promoteMove(repertoireId: string, rep: Repertoire, move: R
 }
 
 /**
+ * Guarda de golpe la nueva prioridad de muchas jugadas (ordenar por Lichess).
+ * Sube la fila completa por trozos para no perder marcas ni hacer una petición por jugada.
+ */
+export async function reorderMoves(repertoireId: string, changed: RepMove[]) {
+  const rows: MoveRow[] = changed.map((m) => ({
+    repertoire_id: repertoireId, from_epd: m.from, uci: m.uci, san: m.san, to_epd: m.to, ours: m.ours,
+    priority: m.priority ?? 0, important: !!m.important, no_study: !!m.noStudy,
+  }));
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const { error } = await db()
+      .from('repertoire_moves')
+      .upsert(rows.slice(i, i + CHUNK), { onConflict: 'repertoire_id,from_epd,uci' });
+    if (error) throw error;
+  }
+  await db().from('repertoires').update({ updated_at: new Date().toISOString() }).eq('id', repertoireId);
+}
+
+/**
  * Tus tarjetas, una por jugada tuya y comunes a todos tus repertorios
  * (clave: cardKey(posición, posición a la que lleva la jugada)).
  */
