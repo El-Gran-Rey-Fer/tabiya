@@ -8,7 +8,7 @@ import { Modal } from './Modal';
 import { PositionStats } from './PositionStats';
 import { cardKey, type CardRow } from '../lib/srs';
 import { bookMovesAt, loadCards } from '../lib/store';
-import { fetchMissing, gapsAt, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
+import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, pruneFrom, withMoves, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
@@ -26,7 +26,7 @@ const parentId = (id: string) => id.split(' ').slice(0, -1).join(' ');
  * Con onSave se puede activar el modo introducir: las jugadas que no están en el
  * libro se añaden como provisionales hasta que se guardan o se descartan.
  */
-export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onMark, repertoireId, onTrainBranch, canEdit = true, startAt }: {
+export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorder, onMark, repertoireId, onTrainBranch, canEdit = true, startAt }: {
   rep: Repertoire; onSave?: (moves: RepMove[]) => Promise<void>;
   /** Borrar una jugada y lo que cuelga de ella; devuelve lo borrado (para deshacer) */
   onDelete?: (move: RepMove) => Promise<RepMove[]>;
@@ -34,6 +34,8 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onMark, 
   onRestore?: (moves: RepMove[]) => Promise<void>;
   /** Hacer principal una jugada */
   onPromote?: (move: RepMove) => Promise<void>;
+  /** Guardar la nueva prioridad de muchas jugadas a la vez (ordenar por Lichess) */
+  onReorder?: (moves: RepMove[]) => Promise<void>;
   /** Marcar o desmarcar ⭐ importante o sin estudiar */
   onMark?: (move: RepMove, mark: { important?: boolean; noStudy?: boolean }) => Promise<void>;
   /** Con repertorio guardado: se cargan tus datos de repaso de cada posición */
@@ -117,6 +119,8 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onMark, 
   const [toDelete, setToDelete] = useState<{ node: TreeNode; ours: number; rival: number } | null>(null);
   const [undo, setUndo] = useState<{ moves: RepMove[]; ours: number; rival: number } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+  const [askOrder, setAskOrder] = useState(false);
+  const lichessLoaded = !!lichessState && (lichessState.done >= lichessState.total || lichessState.stop !== undefined);
   useEffect(() => {
     if (!undo) return;
     const timer = window.setTimeout(() => setUndo(null), 15_000);
@@ -160,6 +164,17 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onMark, 
     // Si estabas dentro de lo que se borra, al principio de lo borrado.
     if (current === node.id || current.startsWith(`${node.id} `)) select(parentId(node.id));
     await run(async () => { const moves = await onDelete(node.move!); setUndo({ moves, ours, rival }); });
+  }
+
+  async function confirmOrder() {
+    setAskOrder(false);
+    if (!onReorder) return;
+    await run(async () => {
+      const changed = lichessOrder(rep, lichess);
+      if (!changed.length) return setNotice(t('arbol.yaOrdenado'));
+      await onReorder(changed);
+      setNotice(t('arbol.ordenadas', { count: new Set(changed.map((m) => m.from)).size }));
+    });
   }
 
   // Una línea nueva no puede quedarse en una jugada del rival: falta nuestra respuesta.
@@ -300,6 +315,11 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onMark, 
             <input type="checkbox" checked={showShares} onChange={(e) => setShowShares(e.target.checked)} /> {t('lichess.porcentajes')}
           </label>
         )}
+        {repertoireId && onReorder && (
+          <button className="tree-order-btn" disabled={!canEdit || introducing || !lichessLoaded}
+            title={!canEdit ? t('comun.necesitaConexion') : !lichessLoaded ? t('arbol.ordenarEspera') : t('arbol.ordenarLichessTitulo')}
+            onClick={() => { setNotice(null); setAskOrder(true); }}>{t('arbol.ordenarLichess')}</button>
+        )}
         <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} menuOf={menuOf} marks={marks}
           shareOf={repertoireId && showShares ? (n) => {
             // Solo donde el rival tiene varias jugadas en tu libro: ahí es donde importa.
@@ -315,6 +335,18 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onMark, 
           </div>
         )}
       </aside>
+      {askOrder && (
+        <Modal
+          title={t('arbol.ordenarTitulo')}
+          onClose={() => setAskOrder(false)}
+          footer={<>
+            <button onClick={() => setAskOrder(false)}>{t('comun.cancelar')}</button>
+            <button className="primary" onClick={() => void confirmOrder()}>{t('arbol.ordenarAplicar')}</button>
+          </>}
+        >
+          <p>{t('arbol.ordenarTexto')}</p>
+        </Modal>
+      )}
       {toDelete && (
         <Modal
           title={t('arbol.borrarTitulo')}

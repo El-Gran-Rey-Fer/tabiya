@@ -6,7 +6,7 @@
 
 import { supabase } from './supabase';
 import { getLocal, isNetworkError, putLocal } from './local';
-import type { Repertoire } from './repertoire';
+import type { RepMove, Repertoire } from './repertoire';
 
 export interface ExplorerMove { uci: string; san: string; n: number }
 export interface ExplorerData { total: number; moves: ExplorerMove[] }
@@ -127,4 +127,29 @@ export function gapsAt(d: ExplorerData | undefined, bookSans: string[]): Explore
   if (!d || d.total < MIN_GAMES) return [];
   const have = new Set(bookSans);
   return d.moves.filter((m) => !have.has(m.san) && m.n / d.total >= GAP_MIN_SHARE).sort((a, b) => b.n - a.n);
+}
+
+/**
+ * Reordena las respuestas del rival según Lichess: la más jugada pasa a ser la
+ * principal. Devuelve solo las jugadas cuya prioridad cambia, ya con la nueva.
+ * Solo toca posiciones del rival con datos suficientes y al menos 2 jugadas del
+ * libro; las jugadas se emparejan por SAN (el enroque puede estar guardado de
+ * dos formas). Las que Lichess no muestra van al final y los empates conservan
+ * el orden actual. Si el orden ya era ese, no devuelve nada de esa posición.
+ */
+export function lichessOrder(rep: Repertoire, data: Map<string, ExplorerData>): RepMove[] {
+  const changed: RepMove[] = [];
+  for (const epd of rivalPositions(rep)) {
+    const d = data.get(epd);
+    const list = rep.moves.get(epd) ?? [];
+    if (!d || d.total < MIN_GAMES || list.length < 2) continue;
+    const nOf = (m: RepMove) => d.moves.find((x) => x.san === m.san)?.n ?? 0;
+    const sorted = list.map((m, i) => ({ m, i, n: nOf(m) })).sort((a, b) => b.n - a.n || a.i - b.i);
+    if (sorted.every((x, i) => x.i === i)) continue;
+    sorted.forEach((x, i) => {
+      const priority = list.length - i;
+      if ((x.m.priority ?? 0) !== priority) changed.push({ ...x.m, priority });
+    });
+  }
+  return changed;
 }

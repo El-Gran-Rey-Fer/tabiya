@@ -505,6 +505,7 @@ p.small, span.small { font-size: 0.85rem; }
 .lichess-moves li.gap .bar > span { background: var(--bad); }
 .lichess-moves .tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-share-toggle { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+.tree-order-btn { margin: 0 0 8px; }
 .lichess-moves .n { text-align: right; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Ajustes: nivel de los rivales (doble deslizador por tramos de Lichess) y ritmos */

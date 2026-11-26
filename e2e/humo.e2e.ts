@@ -65,6 +65,15 @@ test('cada jugada del árbol tiene su menú (promover, ⭐, sin estudiar, borrar
   expect(errors).toEqual([]);
 });
 
+test('el árbol tiene el botón de ordenar por Lichess', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await openFirstRepertoire(page);
+  // Solo se comprueba que está; se activa cuando terminan de llegar los datos de Lichess.
+  await expect(page.getByRole('button', { name: 'Ordenar por Lichess' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('el estudio arranca y pide una jugada', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
