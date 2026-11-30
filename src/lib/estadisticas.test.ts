@@ -4,8 +4,8 @@ import { normalizeStats, type StatsSummary } from './gamesStore';
 describe('estadísticas: lo que llega del servidor', () => {
   it('una salida del libro sin "lo que dice el libro" no rompe la pantalla', () => {
     const raw = {
-      total: null, byColor: null, bySpeed: [], byRep: [], seasons: null, gaps: null, ends: null, openings: null,
-      mine: [{ kind: 'mine', repertoire_id: 'r', epd: 'e', ply: 5, played: null, expected: null, games: 1, win: 1, draw: 0, loss: 0, last: null }],
+      total: null, byColor: null, bySpeed: [], seasons: null, gaps: null, ends: null, openings: null,
+      mine: [{ kind: 'mine', user_color: 'white', repertoire_id: 'r', epd: 'e', ply: 5, played: null, expected: null, games: 1, win: 1, draw: 0, loss: 0, last: null }],
     } as unknown as StatsSummary;
     const d = normalizeStats(raw);
     expect(d.mine[0].expected).toEqual([]);
@@ -16,5 +16,6 @@ describe('estadísticas: lo que llega del servidor', () => {
     expect(d.ends).toEqual([]);
     expect(d.openings).toEqual([]);
     expect(d.seasons).toEqual([]);
+    expect('byRep' in d).toBe(false);
   });
 });

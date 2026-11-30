@@ -5,5 +5,4 @@ Ideas sin clasificar todavía. Se vacía en el triage: cada idea pasa a una meta
 | Fecha | Idea |
 |---|---|
 | 30 nov | Comentarios en las jugadas del repertorio, para poder leer el plan de una posición cuando la estudias. (La columna `comment` ya existe en `repertoire_moves` pero ninguna pantalla la usa, y los comentarios de un PGN importado se pierden) |
-| 25 nov | Recalcular las desviaciones solo, sin botón: al subir o cambiar un repertorio, o importar partidas, se recalcula todo en el servidor con el libro actual. Hoy se calcula al importar y a mano con "Recalcular con mis repertorios" |
 | 24 nov | Elo de los rivales de Lichess: si a Fer le hace falta, 3 o 4 tramos de Elo sin ritmos (el Elo cambia el orden de aprender, el ritmo casi no), quizá elegido solo según el Elo de sus rivales en sus partidas. El ritmo se descartó |

@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import {
-  gamesFacets, statsProgress, statsSummary, studySummary, uncoveredSummary,
+  gamesFacets, statsProgress, statsSummary, studySummary, uncoveredSummary, usePositionsProgress,
   type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type Tally4, type UncoveredRow,
 } from '../lib/gamesStore';
 import { speedLabel, type Speed } from '../lib/games';
 import { epdToFen, listRepertoires, loadRepertoire, type RepertoireSummary } from '../lib/store';
-import type { Color, Repertoire } from '../lib/repertoire';
+import type { Repertoire } from '../lib/repertoire';
 import { buildTree, lineText, type Tree } from '../lib/tree';
 import { loadOpenings } from '../lib/openings';
 import { avgElo, bookMoves, openingsTable, PERIODS, periodLabel, periodLabelOf, score, type Period } from '../lib/stats';
@@ -16,6 +16,7 @@ import { MiniBoard, type MiniArrow } from './MiniBoard';
 import { ProgressChart } from './ProgressChart';
 import { UncoveredTable } from './Uncovered';
 import { moveLabel, msg } from './Games';
+import { useOpenAt } from './PickRepertoire';
 
 const ALL: StatsFilters = { account: '', speed: '', source: '', season: '', repertoire: '' };
 const seasonLabel = (y: number) => `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
@@ -47,6 +48,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const [loaded, setLoaded] = useState<Map<string, { rep: Repertoire; tree: Tree }>>(new Map());
   const [failed, setFailed] = useState<Set<string>>(new Set());
   const requested = useRef(new Set<string>());
+  const progKey = useRef('');
   // Cada petición guarda su propio error: uno que falla no se queda al cambiar solo otra cosa.
   const [errs, setErrs] = useState<Record<string, string | null>>({});
   const setErr = (k: string, v: string | null) => setErrs((e) => (e[k] === v ? e : { ...e, [k]: v }));
@@ -61,23 +63,29 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   }, []);
 
   const { account, speed, source, season } = filters;
+  // Mientras se rellenan las posiciones de las partidas antiguas, los datos se recargan solos: sin vaciar la pantalla ni saltar.
+  const fill = usePositionsProgress();
+  const dataKey = JSON.stringify([account, speed, source, season, rid]);
+  const shownKey = useRef('');
   useEffect(() => {
     let live = true;
-    setData(null);
-    setErr('resumen', null);
+    const silent = shownKey.current === dataKey; // mismos filtros: solo se refrescan los datos
+    if (!silent) { setData(null); setErr('resumen', null); }
     statsSummary({ account, speed, source, season, repertoire: rid })
-      .then((d) => { if (live) { setData(d); setSeasons(d.seasons); } })
+      .then((d) => { if (live) { shownKey.current = dataKey; setData(d); setSeasons(d.seasons); setErr('resumen', null); } })
       .catch((e) => { if (live) setErr('resumen', msg(e)); });
     return () => { live = false; };
-  }, [account, speed, source, season, rid]);
+  }, [account, speed, source, season, rid, dataKey, fill.reloads]);
   // La evolución usa cuenta, ritmo, fuente y repertorio, pero no la temporada: precisamente se compara en el tiempo.
   useEffect(() => {
     let live = true;
-    setProg(null);
-    setErr('evolucion', null);
-    statsProgress({ account, speed, source, repertoire: rid }, period).then((d) => { if (live) setProg(d); }).catch((e) => { if (live) setErr('evolucion', msg(e)); });
+    const key = JSON.stringify([account, speed, source, rid, period]);
+    if (progKey.current !== key) { setProg(null); setErr('evolucion', null); }
+    statsProgress({ account, speed, source, repertoire: rid }, period)
+      .then((d) => { if (live) { progKey.current = key; setProg(d); setErr('evolucion', null); } })
+      .catch((e) => { if (live) setErr('evolucion', msg(e)); });
     return () => { live = false; };
-  }, [account, speed, source, rid, period]);
+  }, [account, speed, source, rid, period, fill.reloads]);
   useEffect(() => {
     let live = true;
     setStudy(null);
@@ -133,7 +141,6 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   };
 
   const repName = (id: string) => reps.find((r) => r.id === id)?.name ?? '?';
-  const colorOf = (id: string): Color => (id === fixed ? repertoire!.rep.color : reps.find((r) => r.id === id)?.color ?? 'white');
   const set = (k: keyof StatsFilters) => (e: React.ChangeEvent<HTMLSelectElement>) => setFilters({ ...filters, [k]: e.target.value });
   const res = (x: Tally4) => <><span className="ok">+{x.win}</span> ={x.draw} <span className="error">−{x.loss}</span></>;
   const sc = (x: Tally4) => score(x) ?? none;
@@ -144,6 +151,13 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
     topPlayed(x).map(([san, c]) => `${moveLabel(x.ply, san)}${withCount && c > 1 ? ` (${c})` : ''}`).join(', ');
   const green = (x: StatsSpot): MiniArrow[] => x.expected.map((san) => ({ san, brush: 'green' as const }));
   const red = (x: StatsSpot): MiniArrow[] => topPlayed(x).slice(0, 1).map(([san]) => ({ san, brush: 'red' as const }));
+
+  // Dentro de un repertorio se abre ese; en el menú, la posición puede estar en varios del mismo color: con uno se abre, con varios se pregunta.
+  const { go, picker } = useOpenAt({ open: onOpenAt, train: onTrainAt });
+  const openSpot = (action: 'open' | 'train', x: StatsSpot) => {
+    if (fixed) (action === 'open' ? onOpenAt : onTrainAt)?.(fixed, x.epd);
+    else void go(action, x.epd, x.user_color, x.repertoire_id);
+  };
 
   const total = data?.total;
   const withBook = total?.with_book ?? 0;
@@ -163,6 +177,8 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
         <select value={season ?? ''} onChange={set('season')}><option value="">{t('estadisticas.todasTemporadas')}</option>{[...new Set([...(season ? [Number(season)] : []), ...seasons])].sort((a, b) => b - a).map((y) => <option key={y} value={y}>{seasonLabel(y)}</option>)}</select>
         {filtered && <button className="link" onClick={() => setFilters(ALL)}>{t('partidas.quitarFiltros')}</button>}
       </div>
+      {fill.running && <p className="muted preparando">{t('partidas.preparando', { done: fill.done, total: fill.total })}</p>}
+      {fill.error && <p className="error">{fill.error}</p>}
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">{t('comun.cargando')}</p>}
       {data && total && total.games === 0 && <p className="muted sin-partidas">{t('estadisticas.sinPartidas')}</p>}
@@ -208,26 +224,14 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
           </div>
         )}
 
-        {!rid && data.byRep.length > 0 && (<>
-          <h3>{t('estadisticas.tuLibro')}</h3>
-          <p className="muted">{t('estadisticas.tuLibroHint')}</p>
-          <div className="table-scroll"><table className="stats-table">
-            <thead><tr><th>{t('estadisticas.repertorio')}</th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.teSaliste')}</th><th>{t('stats.enLibro')}</th></tr></thead>
-            <tbody>{data.byRep.map((x) => (
-              <tr key={x.key}><td>{repName(x.key)}</td><td>{numero(x.games)}</td><td>{res(x)}</td>
-                <td>{pct(x.mine, x.games, none)}</td><td>{numero(bookMoves(x.book_plies / x.games), { maximumFractionDigits: 1 })}</td></tr>
-            ))}</tbody>
-          </table></div>
-        </>)}
-
-        <SpotTable title={t('stats.dondeSales')} hint={t('stats.dondeSalesHint')} spots={data.mine} total={data.counts.mine} colorOf={colorOf} showRep={!rid} repName={repName}
-          arrows={(x) => [...green(x), ...red(x)]} onOpenAt={onOpenAt} onTrainAt={onTrainAt}
+        <SpotTable title={t('stats.dondeSales')} hint={t('stats.dondeSalesHint')} spots={data.mine} total={data.counts.mine} onOpenSpot={openSpot} canTrain={!!onTrainAt}
+          arrows={(x) => [...green(x), ...red(x)]}
           what={(x) => t('stats.jugaste', { played: label(x, true), book: x.expected.map((e) => moveLabel(x.ply, e)).join(t('partidas.o')) })} />
-        <SpotTable title={t('stats.faltaLibro')} hint={t('stats.faltaLibroHint')} spots={data.gaps} total={data.counts.gaps} colorOf={colorOf} showRep={!rid} repName={repName}
-          arrows={red} onOpenAt={onOpenAt}
+        <SpotTable title={t('stats.faltaLibro')} hint={t('stats.faltaLibroHint')} spots={data.gaps} total={data.counts.gaps} onOpenSpot={openSpot}
+          arrows={red}
           what={(x) => t('stats.rivalJugo', { played: label(x, false), book: x.expected.map((e) => moveLabel(x.ply, e)).join(', ') })} />
-        <SpotTable title={t('stats.acabaPrep')} hint={t('stats.acabaPrepHint')} spots={data.ends} total={data.counts.ends} colorOf={colorOf} showRep={!rid} repName={repName}
-          arrows={red} onOpenAt={onOpenAt}
+        <SpotTable title={t('stats.acabaPrep')} hint={t('stats.acabaPrepHint')} spots={data.ends} total={data.counts.ends} onOpenSpot={openSpot}
+          arrows={red}
           what={(x) => t('stats.luegoSeJugo', { played: label(x, true) })} />
 
         {uncovered && <UncoveredTable rows={uncovered} textOf={uncoveredText} repName={repName} showRep={!rid} onOpenAt={onOpenAt} />}
@@ -280,19 +284,17 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
           </div>
         )}
       </>)}
+      {picker}
     </section>
   );
 }
 
-function SpotTable({ title, hint, spots, total, what, onOpenAt, onTrainAt, colorOf, arrows, showRep, repName }: {
+function SpotTable({ title, hint, spots, total, what, onOpenSpot, canTrain, arrows }: {
   title: string; hint: string; spots: StatsSpot[]; total: number; what: (s: StatsSpot) => React.ReactNode;
-  onOpenAt: (repertoireId: string, epd: string) => void; onTrainAt?: (repertoireId: string, epd: string) => void;
-  /** Para orientar el tablero de cada fila */
-  colorOf: (repertoireId: string) => Color;
+  /** Abrir o entrenar la posición de una fila (quien la recibe decide a qué repertorio) */
+  onOpenSpot: (action: 'open' | 'train', spot: StatsSpot) => void; canTrain?: boolean;
   /** Flechas en el tablero de cada fila */
   arrows: (s: StatsSpot) => MiniArrow[];
-  /** Con todos los repertorios, de cuál es cada fila */
-  showRep: boolean; repName: (id: string) => string;
 }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
@@ -306,15 +308,15 @@ function SpotTable({ title, hint, spots, total, what, onOpenAt, onTrainAt, color
         <thead><tr><th></th><th>{t('stats.veces')}</th><th>{t('stats.quePaso')}</th><th>{t('stats.resultado')}</th><th>{t('stats.ultima')}</th><th></th></tr></thead>
         <tbody>
           {list.map((x) => (
-            <tr key={`${x.kind}|${x.repertoire_id}|${x.epd}|${Object.keys(x.played).join()}`}>
-              <td className="board-cell"><MiniBoard fen={epdToFen(x.epd)} orientation={colorOf(x.repertoire_id)} arrows={arrows(x)} /></td>
+            <tr key={`${x.kind}|${x.user_color}|${x.epd}|${Object.keys(x.played).join()}`}>
+              <td className="board-cell"><MiniBoard fen={epdToFen(x.epd)} orientation={x.user_color} arrows={arrows(x)} /></td>
               <td>{numero(x.games)}</td>
-              <td>{showRep && <><span className="muted small">{repName(x.repertoire_id)}</span><br /></>}{what(x)}</td>
+              <td>{what(x)}</td>
               <td className="small"><span className="ok">+{x.win}</span> ={x.draw} <span className="error">−{x.loss}</span></td>
               <td className="muted">{x.last ?? t('comun.sinDato')}</td>
               <td className="stats-actions">
-                <button className="link" onClick={() => onOpenAt(x.repertoire_id, x.epd)}>{t('stats.verArbol')}</button>
-                {x.kind === 'mine' && onTrainAt && <button className="link" onClick={() => onTrainAt(x.repertoire_id, x.epd)}>{t('visor.entrenar')}</button>}
+                <button className="link" onClick={() => onOpenSpot('open', x)}>{t('stats.verArbol')}</button>
+                {x.kind === 'mine' && canTrain && <button className="link" onClick={() => onOpenSpot('train', x)}>{t('visor.entrenar')}</button>}
               </td>
             </tr>
           ))}

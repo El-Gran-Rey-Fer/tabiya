@@ -29,9 +29,6 @@
     "comoTeVa": "Cómo te va",
     "conBlancas": "Con blancas",
     "conNegras": "Con negras",
-    "tuLibro": "Tu libro en la práctica",
-    "tuLibroHint": "Cada repertorio en tus partidas: cómo te va, cuántas veces te saliste tú y hasta dónde llegas en el libro.",
-    "repertorio": "Repertorio",
     "tuEstudio": "Tu estudio",
     "aprendidas": "Aprendidas",
     "aprendiendo": "Aprendiendo",
@@ -281,6 +278,10 @@
     "deshacer": "Deshacer",
     "errorEditar": "No se pudo cambiar el repertorio: {{error}}"
   },
+  "selector": {
+    "titulo": "¿En qué repertorio quieres verla?",
+    "tituloEntrenar": "¿En qué repertorio quieres entrenarla?"
+  },
   "visor": {
     "entrenar": "Entrenar esta posición",
     "desviacion": "Donde se salió",
@@ -434,15 +435,12 @@
     "quitando": "Quitando…",
     "subirPgn": "Subir PGN",
     "alRepaso": "Si te saliste del libro, que esa posición vuelva al repaso",
-    "recalcularTitulo": "Tras cambiar tus repertorios, vuelve a mirar dónde se sale cada partida",
-    "recalculando": "Recalculando…",
-    "recalculandoN": "Recalculando… {{done}}/{{total}}",
-    "recalcular": "Recalcular con mis repertorios",
     "nuevas_one": "{{from}}: {{count}} partida nueva",
     "nuevas_other": "{{from}}: {{count}} partidas nuevas",
     "yaEstaban": " · {{count}} ya estaban",
     "noTuyas": " · {{count}} no eran tuyas (revisa tus nombres)",
     "conRepertorio": " · {{count}} con repertorio",
+    "preparando": "Preparando tus partidas: {{done}} de {{total}}. Las estadísticas estarán completas al terminar.",
     "vuelven_one": " · {{count}} posición vuelve al repaso",
     "vuelven_other": " · {{count}} posiciones vuelven al repaso",
     "todasCuentas": "Todas las cuentas",

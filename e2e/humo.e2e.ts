@@ -142,6 +142,16 @@ test('partidas carga (lista o aviso de vacío)', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('partidas: ya no hay botón de recalcular (las salidas del libro se calculan solas en el servidor)', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await nav(page, 'Partidas').click();
+  await expect(page.locator('.games h2')).toBeVisible();
+  await expect(page.locator('.games-loading')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Recalcular con mis repertorios' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('los ajustes van con la cuenta: se ven en otro dispositivo', async ({ page, browser }) => {
   const errors = watchErrors(page);
   await page.goto('/');

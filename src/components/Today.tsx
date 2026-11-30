@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { Welcome } from './Welcome';
+import { useOpenAt } from './PickRepertoire';
 import { moveLabel } from './Games';
 import { gamesPage, type StoredGame } from '../lib/gamesStore';
 import { listRepertoires, loadProgress, type Progress, type RepertoireSummary } from '../lib/store';
@@ -30,6 +31,7 @@ export function Today({ onOpen, onPractice, onSeeAll, onOpenAt }: {
   // Partidas recientes en las que te saliste tú del libro: cuántas y la última (calculado en el servidor).
   const [slipsPage, setSlipsPage] = useState<{ total: number; first?: StoredGame }>({ total: 0 });
   const [error, setError] = useState<string | null>(null);
+  const { go, picker } = useOpenAt({ open: onOpenAt });
 
   const load = () => {
     listRepertoires().then(setReps).catch((e) => setError(e.message));
@@ -139,11 +141,12 @@ export function Today({ onOpen, onPractice, onSeeAll, onOpenAt }: {
                 opponent: slips[0].opponent, played: moveLabel(slips[0].deviation.ply, slips[0].deviation.played ?? ''),
                 expected: slips[0].deviation.expected.map((m) => moveLabel(slips[0].deviation!.ply, m)).join(t('hoy.o')),
               })}{' '}
-              <button className="link" onClick={() => onOpenAt(slips[0].deviation!.repertoire_id, slips[0].deviation!.epd)}>{t('hoy.verla')}</button>
+              {slips[0].user_color && <button className="link" onClick={() => void go('open', slips[0].deviation!.epd, slips[0].user_color!, slips[0].deviation!.repertoire_id)}>{t('hoy.verla')}</button>}
             </div>
           </div>
         </section>
       )}
+      {picker}
     </div>
   );
 }

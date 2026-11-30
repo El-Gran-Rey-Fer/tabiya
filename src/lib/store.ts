@@ -412,22 +412,46 @@ async function fetchProgress(): Promise<Map<string, Progress>> {
 
 /**
  * Con qué jugaste cuando fallaste una jugada tuya: en el estudio (desde que se
- * guarda, nov. 2026) y en tus partidas (donde te saliste del libro). De más a
- * menos veces. Sin conexión, nada.
+ * guarda, nov. 2026) y en tus partidas (donde te saliste del libro, calculado en el
+ * servidor con tu libro de hoy). De más a menos veces. Sin conexión, nada.
  */
 export async function failedWith(epd: string, to: string): Promise<{ san: string; count: number }[]> {
   try {
-    const { data: u } = await db().auth.getSession();
-    const uid = u.session?.user.id;
     const [study, games] = await Promise.all([
       db().from('review_log').select('played').eq('epd', epd).eq('to_epd', to).eq('grade', 'again').not('played', 'is', null).limit(500),
-      db().from('game_deviations').select('played, games!inner(user_id)').eq('epd', epd).eq('kind', 'mine').eq('games.user_id', uid ?? '').limit(500),
+      db().rpc('game_exits', { p_epd: epd }),
     ]);
     const n = new Map<string, number>();
-    for (const r of [...(study.data ?? []), ...(games.data ?? [])] as { played: string | null }[]) {
+    const exits = ((games.data ?? []) as { kind: string; played: string | null }[]).filter((x) => x.kind === 'mine');
+    for (const r of [...(study.data ?? []), ...exits] as { played: string | null }[]) {
       if (r.played) n.set(r.played, (n.get(r.played) ?? 0) + 1);
     }
     return [...n].map(([san, count]) => ({ san, count })).sort((a, b) => b.count - a.count);
+  } catch {
+    return [];
+  }
+}
+
+/** Sin repetir (por id) y por nombre: los repertorios candidatos de una posición. */
+export function dedupeRepertoires(list: { id: string; name: string }[]): { id: string; name: string }[] {
+  const byId = new Map<string, { id: string; name: string }>();
+  for (const r of list) if (!byId.has(r.id)) byId.set(r.id, { id: r.id, name: r.name });
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'es') || (a.id < b.id ? -1 : 1));
+}
+
+/**
+ * Tus repertorios de ese color que contienen esa posición (como origen o destino de alguna jugada),
+ * para saber a cuál abrir desde una partida o una estadística. Sin conexión o si falla, [].
+ */
+export async function repertoiresAt(epd: string, color: Color): Promise<{ id: string; name: string }[]> {
+  try {
+    if (navigator.onLine === false) return [];
+    const { data, error } = await db().from('repertoire_moves')
+      .select('repertoire_id, repertoires!inner(name, color)')
+      .or(`from_epd.eq."${epd}",to_epd.eq."${epd}"`).eq('repertoires.color', color).limit(500);
+    if (error) throw error;
+    return dedupeRepertoires(((data ?? []) as unknown as { repertoire_id: string; repertoires: { name: string } }[])
+      .map((r) => ({ id: r.repertoire_id, name: r.repertoires.name })));
   } catch {
     return [];
   }

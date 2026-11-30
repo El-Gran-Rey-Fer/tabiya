@@ -1,9 +1,9 @@
--- Prueba del cálculo de Estadísticas y de "un solo libro por color" (migraciones 20261214, 20261215
--- y 20261216), sobre un PostgreSQL de verdad. Solo se simula lo mínimo (auth.uid(), roles,
+-- Prueba del cálculo de Estadísticas y de "un solo libro por color" (migraciones 20261214, 20261215,
+-- 20261216 y 20261216000001), sobre un PostgreSQL de verdad. Solo se simula lo mínimo (auth.uid(), roles,
 -- auth.users, games, repertoires, repertoire_moves, can_see_games_of...); las migraciones son las
 -- reales, cargadas en orden. Corre en cada PR (workflow Pruebas, job "sql"). Si algo no se
 -- cumple, el job falla y dice cuál.
--- Uso: psql -d pruebas_estadisticas -v ON_ERROR_STOP=1 -v m0=<migración 20261201> -v m1=<20261214> -v m2=<20261215> -v m3=<20261216> -f tools/pruebas-estadisticas.sql
+-- Uso: psql -d pruebas_estadisticas -v ON_ERROR_STOP=1 -v m0=<migración 20261201> -v m1=<20261214> -v m2=<20261215> -v m3=<20261216> -v m4=<20261216000001> -f tools/pruebas-estadisticas.sql
 
 do $$ begin create role anon; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated; exception when duplicate_object then null; end $$;
@@ -55,6 +55,8 @@ grant usage on schema public to authenticated;
 \i :m2
 \i :m3
 \i :m3
+\i :m4
+\i :m4
 
 -- Los resultados de los select de preparación no se imprimen; los errores sí.
 \o /dev/null
@@ -408,10 +410,19 @@ do $$ begin
     insert into public.game_positions (game_id, user_id, epds, sans) values (current_setting('tests.nopos')::uuid, '00000000-0000-0000-0000-00000000000f', array['S w'], '{}');
     assert false, 'RLS: no se puede escribir en nombre de otro';
   exception when insufficient_privilege then null; end;
+  -- Con su propio user_id, pero de una partida ajena (la de otro usuario): tampoco.
+  begin
+    insert into public.game_positions (game_id, epds, sans) values (current_setting('tests.nopos')::uuid, array['S w'], '{}');
+    assert false, 'RLS: no se pueden guardar posiciones de una partida ajena';
+  exception when insufficient_privilege then null; end;
 end $$;
 set tests.uid = '00000000-0000-0000-0000-00000000000f';
 do $$ begin
   assert (select count(*) from public.game_positions) = 13, 'RLS: las mías sí';
+  -- Y de una partida mía se pueden guardar (y borrar).
+  insert into public.game_positions (game_id, epds, sans) values (current_setting('tests.nopos')::uuid, array['S w'], '{}');
+  assert (select count(*) from public.game_positions) = 14, 'RLS: de una partida mía sí se guardan';
+  delete from public.game_positions where game_id = current_setting('tests.nopos')::uuid;
   assert (select count(*) from public.game_exits()) = 11, 'RLS: el dueño ve sus salidas (con el rol authenticated)';
 end $$;
 reset role;

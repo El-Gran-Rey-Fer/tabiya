@@ -1,13 +1,14 @@
 import { t } from '../i18n';
 // Partidas: separar un PGN en partidas, clasificar el ritmo, saber con qué
-// color jugaste, a qué repertorio pertenece cada partida y dónde se salió del libro.
+// color jugaste y recorrer cada partida posición a posición. Dónde se sale una partida del libro
+// lo calcula el servidor (game_exits), con las posiciones que se guardan de cada partida.
 
 import { makePgn, parsePgn, startingPosition, type Game, type PgnNodeData } from 'chessops/pgn';
 import { makeSan, parseSan } from 'chessops/san';
-import { epd, type Color, type Repertoire } from './repertoire';
+import { epd, type Color } from './repertoire';
 import { makeFen } from 'chessops/fen';
 import { makeSquare } from 'chessops/util';
-import { castlingSide, type Position } from 'chessops/chess';
+import { castlingSide, Chess, type Position } from 'chessops/chess';
 import type { Move } from 'chessops/types';
 
 export type Speed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'correspondence';
@@ -124,64 +125,11 @@ export interface GameDeviation {
 }
 
 /**
- * Dónde se sale la partida del repertorio. Si el repertorio empieza en otra
- * posición, se busca esa posición en la partida; si no se llega, undefined.
- */
-export function deviation(rep: Repertoire, pgn: string): GameDeviation | undefined {
-  const [game] = parsePgn(pgn);
-  if (!game) return undefined;
-  const start = startingPosition(game.headers);
-  if (start.isErr) return undefined;
-  const pos = start.unwrap();
-  let ply = 0;
-  let inBook = epd(pos) === rep.root;
-  let bookPlies = 0;
-  for (const data of game.moves.mainline()) {
-    const move = parseSan(pos, data.san);
-    if (!move) return undefined;
-    ply++;
-    if (inBook) {
-      const key = epd(pos);
-      const book = rep.moves.get(key) ?? [];
-      const san = makeSan(pos, move);
-      const after = pos.clone();
-      after.play(move);
-      const to = epd(after);
-      if (book.length === 0) return { kind: 'end', ply, epd: key, expected: [], played: san, bookPlies };
-      if (!book.some((m) => m.to === to)) {
-        return { kind: pos.turn === rep.color ? 'mine' : 'gap', ply, epd: key, expected: book.map((m) => m.san), played: san, bookPlies };
-      }
-      bookPlies++;
-    }
-    pos.play(move);
-    if (!inBook && epd(pos) === rep.root) inBook = true;
-  }
-  if (!inBook) return undefined;
-  return { kind: 'inside', ply, epd: epd(pos), expected: [], played: null, bookPlies };
-}
-
-/**
  * Posición (0 = inicial) con la que se abre el visor: justo antes de la jugada que se salió del libro.
  * Si la partida no se salió (`inside`), la final.
  */
 export function viewerPly(d: Pick<GameDeviation, 'kind' | 'ply'>): number {
   return d.kind === 'inside' ? d.ply : Math.max(0, d.ply - 1);
-}
-
-/**
- * De tus repertorios de ese color, el que mejor encaja con la partida: el que
- * la sigue durante más jugadas. Cada partida cuenta para un solo repertorio.
- * Si ninguno coincide ni en una jugada, se queda sin repertorio.
- */
-export function bestRepertoire<T extends { id: string; rep: Repertoire }>(reps: T[], color: Color, pgn: string) {
-  let best: { item: T; dev: GameDeviation } | undefined;
-  for (const item of reps) {
-    if (item.rep.color !== color) continue;
-    const dev = deviation(item.rep, pgn);
-    if (!dev || dev.bookPlies === 0) continue;
-    if (!best || dev.bookPlies > best.dev.bookPlies) best = { item, dev };
-  }
-  return best;
 }
 
 /** Huella de una partida sin id (PGN subido), para no importarla dos veces. */
@@ -219,4 +167,30 @@ export function gameLine(pgn: string): { fens: string[]; sans: string[]; squares
     fens.push(makeFen(pos.toSetup()));
   }
   return { fens, sans, squares };
+}
+
+/**
+ * Las posiciones de una partida, para guardarlas y que el servidor calcule dónde sale del libro.
+ * epds[0] es la inicial y epds[k] la posición tras la jugada k; sans[k - 1] es esa jugada (SAN canónico),
+ * así que sans.length = epds.length - 1. Si una jugada es ilegal o el PGN no se puede leer, devuelve la
+ * parte válida con complete = false (siempre al menos la posición inicial: nunca queda una partida sin fila).
+ */
+export function gamePositions(pgn: string): { epds: string[]; sans: string[]; complete: boolean } {
+  const standard = () => Chess.default();
+  let game: Game<PgnNodeData> | undefined;
+  try { [game] = parsePgn(pgn); } catch { game = undefined; }
+  if (!game) return { epds: [epd(standard())], sans: [], complete: false };
+  const start = startingPosition(game.headers);
+  const pos = start.isErr ? standard() : start.unwrap();
+  const epds = [epd(pos)];
+  const sans: string[] = [];
+  if (start.isErr) return { epds, sans, complete: false };
+  for (const data of game.moves.mainline()) {
+    const move = parseSan(pos, data.san);
+    if (!move) return { epds, sans, complete: false };
+    sans.push(makeSan(pos, move));
+    pos.play(move);
+    epds.push(epd(pos));
+  }
+  return { epds, sans, complete: true };
 }

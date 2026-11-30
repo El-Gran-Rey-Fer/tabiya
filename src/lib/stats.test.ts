@@ -11,7 +11,7 @@ const RUY = at('e2e4 e7e5 g1f3 b8c6 f1b5');
 describe('aperturas', () => {
   beforeAll(() => loadOpenings());
   it('las salidas del libro se agrupan por el nombre de la apertura, según el árbol de su repertorio', () => {
-    const row = (epd: string, games: number, win: number) => ({ repertoire_id: 'r', epd, games, win, draw: 0, loss: games - win, elo_sum: 1700 * games, elo_n: games });
+    const row = (epd: string, games: number, win: number) => ({ user_color: 'white' as const, repertoire_id: 'r', epd, games, win, draw: 0, loss: games - win, elo_sum: 1700 * games, elo_n: games });
     const t = openingsTable([row(RUY, 2, 1), row(at('e2e4 e7e5 g1f3 b8c6'), 1, 1), row('no existe', 1, 0)], (id) => (id === 'r' ? tree : undefined));
     expect(t[0].name).toMatch(/Ruy Lopez|Spanish/i);
     expect(t[0]).toMatchObject({ games: 2, win: 1, loss: 1, eloN: 2 });
@@ -21,7 +21,7 @@ describe('aperturas', () => {
 });
 
 describe('aperturas que no caben en la lista del servidor', () => {
-  const row = { repertoire_id: 'r', epd: RUY, games: 2, win: 1, draw: 0, loss: 1, elo_sum: 3400, elo_n: 2 };
+  const row = { user_color: 'white' as const, repertoire_id: 'r', epd: RUY, games: 2, win: 1, draw: 0, loss: 1, elo_sum: 3400, elo_n: 2 };
   it('se juntan al final en "Otras aperturas" para que los totales cuadren', () => {
     const t = openingsTable([row], () => tree, { games: 5, win: 2, draw: 1, loss: 2, elo_sum: 8000, elo_n: 5 });
     expect(t.at(-1)).toMatchObject({ name: 'Otras aperturas', games: 5, win: 2, draw: 1, loss: 2, eloSum: 8000, eloN: 5 });
