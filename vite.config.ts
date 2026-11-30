@@ -14,11 +14,12 @@ const testLogin =
 
 // Versión visible en Ajustes y que va con cada comentario.
 // En producción, el número de la última PR mergeada (el commit de squash
-// acaba en "(#38)") -> "v0.38". En las vistas previas, la rama. En local, "local".
+// acaba en "(#38)") -> "v0.38". En las vistas previas, el número de su PR (v0.87), o la rama si no lo hay. En local, "local".
 const pr = env.VERCEL_GIT_COMMIT_MESSAGE?.split('\n')[0].match(/\(#(\d+)\)\s*$/)?.[1]
 const sha = env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7)
 const version =
   env.VERCEL_ENV === 'production' && pr ? `v0.${pr}`
+  : env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_PULL_REQUEST_ID ? `v0.${env.VERCEL_GIT_PULL_REQUEST_ID}`
   : env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF ? `vista previa: ${env.VERCEL_GIT_COMMIT_REF}`
   : sha ?? 'local'
 
