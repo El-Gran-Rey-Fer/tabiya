@@ -23,7 +23,7 @@ const version =
   : sha ?? 'local'
 
 export default defineConfig({
-  define: { __TEST_LOGIN__: JSON.stringify(testLogin), __APP_VERSION__: JSON.stringify(version) },
+  define: { __TEST_LOGIN__: JSON.stringify(testLogin), __APP_VERSION__: JSON.stringify(version), __APP_SHA__: JSON.stringify(env.VERCEL_GIT_COMMIT_SHA ?? null) },
   plugins: [
     react(),
     // version.json con el commit publicado: las pruebas automáticas esperan a que

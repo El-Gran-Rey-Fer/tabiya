@@ -93,6 +93,10 @@
     "sinContrasenas": "Sin contraseñas: te llega un enlace para entrar.",
     "probar": "Probar Tabiya sin registrarse"
   },
+  "version": {
+    "nueva": "Hay una versión nueva de Tabiya.",
+    "actualizar": "Actualizar"
+  },
   "offline": {
     "titulo": "Los repasos se guardan en este dispositivo y se suben solos al volver la conexión",
     "sinConexion": "Sin conexión",

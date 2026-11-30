@@ -25,6 +25,8 @@ import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
 import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove } from './lib/store';
 import { useSession } from './lib/useSession';
+import { useNewVersion } from './lib/useNewVersion';
+import { reloadFresh } from './lib/version';
 import { startPositionsBackfill } from './lib/gamesStore';
 
 interface Open {
@@ -51,6 +53,7 @@ export default function App() {
   useEffect(() => onStale((reason) => setStale(t('errores.copiaLocal', { error: reason }))), [t]);
   // Las partidas importadas antes de guardar sus posiciones se rellenan solas, una vez por sesión de la app.
   const online = useOnline();
+  const newVersion = useNewVersion();
   const uid = session?.user.id;
   useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid); }, [uid, online]);
 
@@ -103,6 +106,12 @@ export default function App() {
         </div>
       </aside>
       <div className="content">
+        {newVersion && (
+          <div className="update-banner" role="status">
+            <span>{t('version.nueva')}</span>
+            <button className="primary" onClick={() => void reloadFresh()}>{t('version.actualizar')}</button>
+          </div>
+        )}
         <div className="topbar">
           <div className="brand"><img src="/logo.png" alt="" /><span>Tabiya</span></div>
           <span style={{ flex: 1 }} />
