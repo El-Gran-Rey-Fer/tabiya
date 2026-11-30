@@ -98,6 +98,7 @@ a { color: var(--link); }
 .side-foot { margin-top: auto; display: grid; gap: 12px; padding: 0 8px; }
 .side-foot .account { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 0.85rem; color: var(--muted); min-width: 0; }
 .side-foot .account span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-foot .side-version { margin-top: -6px; font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .content { flex: 1; min-width: 0; }
 .app { max-width: 1100px; margin: 0 auto; padding: 24px 32px 48px; box-sizing: border-box; }
 .topbar { display: none; }
