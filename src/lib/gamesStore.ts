@@ -150,9 +150,24 @@ export function reviewFailures(exits: BookExit[], reps: { id: string; rep: Reper
 
 const chunks = <T,>(list: T[], n: number) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
 
+export interface PositionsRow { game_id: string; epds: string[]; sans: string[] }
+
+/**
+ * La fila de posiciones de una partida. Si el PGN no se puede leer entero (jugada ilegal, jugada nula...),
+ * solo se guarda la posición inicial: el servidor la deja sin libro en vez de dar por buena una partida
+ * cortada (que saldría como "dentro del libro" sin serlo).
+ */
+export function positionsRow(gameId: string, pgn: string): PositionsRow {
+  const p = gamePositions(pgn);
+  return p.complete ? { game_id: gameId, epds: p.epds, sans: p.sans } : { game_id: gameId, epds: p.epds.slice(0, 1), sans: [] };
+}
+
+/** Trozo de subida de posiciones: un upsert de 200 partidas pesaba ~1 MB y un 413 dejaría el relleno en error para siempre. */
+const SAVE_CHUNK = 50;
+
 /** Guarda las posiciones de las partidas (para que el servidor calcule dónde se salen del libro). */
-async function savePositions(rows: { game_id: string; epds: string[]; sans: string[] }[]) {
-  for (const part of chunks(rows, 200)) {
+async function savePositions(rows: PositionsRow[]) {
+  for (const part of chunks(rows, SAVE_CHUNK)) {
     const { error } = await db().from('game_positions').upsert(part, { onConflict: 'game_id' });
     if (error) throw error;
   }
@@ -203,13 +218,12 @@ export async function importGames(parsed: ParsedGame[], identities: string[], op
     result.duplicates += chunk.length - inserted.size;
 
     const fresh = new Map<string, { color: Color; at: Date | undefined }>();
-    const positions: { game_id: string; epds: string[]; sans: string[] }[] = [];
+    const positions: PositionsRow[] = [];
     for (const m of chunk) {
       const id = inserted.get(m.sourceId);
       if (!id) continue;
       fresh.set(id, { color: m.color, at: gameTime(m.g) });
-      const { epds, sans } = gamePositions(m.g.pgn);
-      positions.push({ game_id: id, epds, sans });
+      positions.push(positionsRow(id, m.g.pgn));
     }
     if (!positions.length) continue;
     await savePositions(positions);
@@ -275,15 +289,24 @@ export function usePositionsProgress(): PositionsProgress {
 export interface BackfillDeps {
   count: () => Promise<number>;
   missing: (limit: number) => Promise<{ id: string; pgn: string }[]>;
-  save: (rows: { game_id: string; epds: string[]; sans: string[] }[]) => Promise<void>;
+  save: (rows: PositionsRow[]) => Promise<void>;
   online: () => boolean;
   /** Cede el hilo para que la pantalla no se congele */
   yieldThread: () => Promise<void>;
 }
 
 const BACKFILL_CHUNK = 200;
+/** Cada cuántas partidas se cede el hilo dentro de un trozo (en el móvil, leer 200 PGN seguidos congela la pantalla) */
+const YIELD_EVERY = 20;
 const RELOAD_EVERY = 2000;
-let finished = false;
+/** Usuarios cuyo relleno ya acabó en esta pestaña (otra cuenta en la misma pestaña sí se rellena) */
+const finishedFor = new Set<string>();
+
+/** Cede el hilo: scheduler.yield si existe; si no, un setTimeout 0. */
+const yieldNow = (): Promise<void> => {
+  const sch = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  return sch?.yield ? sch.yield() : new Promise<void>((r) => setTimeout(r, 0));
+};
 
 const realDeps: BackfillDeps = {
   count: async () => {
@@ -298,7 +321,7 @@ const realDeps: BackfillDeps = {
   },
   save: savePositions,
   online: () => navigator.onLine !== false,
-  yieldThread: () => new Promise<void>((r) => setTimeout(r, 0)),
+  yieldThread: yieldNow,
 };
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e));
@@ -308,14 +331,14 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'o
  * corre, o ya acabó, no hace nada. Sin conexión no empieza; un error de red lo detiene en silencio (se
  * reintenta en la sesión siguiente) y los demás errores quedan en `error`.
  */
-export async function startPositionsBackfill(deps: BackfillDeps = realDeps): Promise<void> {
-  if (state.running || finished || !deps.online()) return;
+export async function startPositionsBackfill(uid: string, deps: BackfillDeps = realDeps): Promise<void> {
+  if (state.running || finishedFor.has(uid) || !deps.online()) return;
   let done = 0;
   let sinceReload = 0;
   setState({ running: true, error: null });
   try {
     const total = await deps.count();
-    if (total === 0) { finished = true; return; }
+    if (total === 0) { finishedFor.add(uid); return; }
     setState({ total, done: 0 });
     const seen = new Set<string>();
     for (;;) {
@@ -324,14 +347,19 @@ export async function startPositionsBackfill(deps: BackfillDeps = realDeps): Pro
       // Si el servidor devuelve otra vez lo ya guardado, no se avanza: mejor parar que dar vueltas.
       if (rows.every((r) => seen.has(r.id))) throw new Error('games_missing_positions devuelve partidas ya guardadas');
       rows.forEach((r) => seen.add(r.id));
-      await deps.save(rows.map((r) => { const { epds, sans } = gamePositions(r.pgn); return { game_id: r.id, epds, sans }; }));
+      const out: PositionsRow[] = [];
+      for (const r of rows) {
+        out.push(positionsRow(r.id, r.pgn));
+        if (out.length % YIELD_EVERY === 0) await deps.yieldThread();
+      }
+      await deps.save(out);
       done += rows.length;
       sinceReload += rows.length;
       setState({ done, total: Math.max(total, done) });
       if (sinceReload >= RELOAD_EVERY) { sinceReload = 0; setState({ reloads: state.reloads + 1 }); }
       await deps.yieldThread();
     }
-    finished = true;
+    finishedFor.add(uid);
   } catch (e) {
     if (!isNetworkError(e)) setState({ error: errMsg(e) });
   } finally {
@@ -341,7 +369,7 @@ export async function startPositionsBackfill(deps: BackfillDeps = realDeps): Pro
 }
 
 /** Solo para las pruebas: vuelve al estado de una sesión nueva. */
-export function resetPositionsBackfill() { finished = false; state = IDLE; listeners.forEach((fn) => fn()); }
+export function resetPositionsBackfill() { finishedFor.clear(); state = IDLE; listeners.forEach((fn) => fn()); }
 
 // --- Leer -------------------------------------------------------------------
 
@@ -481,10 +509,12 @@ const EMPTY_TOTAL: StatsTotal = { games: 0, win: 0, draw: 0, loss: 0, elo: null,
 export function normalizeStats(d: StatsSummary): StatsSummary {
   const list = <T,>(v: T[] | null | undefined) => v ?? [];
   const spots = (v: StatsSpot[] | null | undefined) => list(v).map((s) => ({ ...s, expected: s.expected ?? [], played: s.played ?? {} }));
-  return { ...d, total: { ...EMPTY_TOTAL, ...(d.total ?? {}) }, byColor: list(d.byColor), bySpeed: list(d.bySpeed),
+  const out = { ...d, total: { ...EMPTY_TOTAL, ...(d.total ?? {}) }, byColor: list(d.byColor), bySpeed: list(d.bySpeed),
     mine: spots(d.mine), gaps: spots(d.gaps), ends: spots(d.ends), openings: list(d.openings), seasons: list(d.seasons),
     openings_other: d.openings_other ?? { games: 0, win: 0, draw: 0, loss: 0, elo_sum: 0, elo_n: 0 },
     counts: d.counts ?? { mine: d.mine?.length ?? 0, gaps: d.gaps?.length ?? 0, ends: d.ends?.length ?? 0 } };
+  delete (out as { byRep?: unknown }).byRep; // el servidor aún lo manda (vacío) por las apps antiguas; esta no lo usa
+  return out;
 }
 
 const cleanFilters = (filters: StatsFilters) => Object.fromEntries(Object.entries(filters).filter(([, v]) => v));

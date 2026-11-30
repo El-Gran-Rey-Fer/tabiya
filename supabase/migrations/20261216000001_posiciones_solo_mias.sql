@@ -8,7 +8,7 @@ create policy "gestionar mis posiciones" on public.game_positions for all to aut
   using (user_id = auth.uid())
   with check (
     user_id = auth.uid()
-    and exists (select 1 from public.games g where g.id = game_id and g.user_id = auth.uid())
+    and exists (select 1 from public.games g where g.id = public.game_positions.game_id and g.user_id = auth.uid())
   );
 
 notify pgrst, 'reload schema';

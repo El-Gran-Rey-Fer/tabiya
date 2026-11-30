@@ -52,7 +52,7 @@ export default function App() {
   // Las partidas importadas antes de guardar sus posiciones se rellenan solas, una vez por sesión de la app.
   const online = useOnline();
   const uid = session?.user.id;
-  useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(); }, [uid, online]);
+  useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid); }, [uid, online]);
 
   async function openRepertoire(id: string, mode?: 'study' | 'stats', startAt?: string) {
     setError(null);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { epd, importPgn } from './repertoire';
+import { importPgn } from './repertoire';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { parseSan } from 'chessops/san';
@@ -108,18 +108,15 @@ describe('partidas', () => {
 
   it('transposición: la Apertura de alfil y los Cuatro caballos terminan en la misma posición', () => {
     const alfil = gamePositions('1. e4 e5 2. Bc4 Nf6 3. Nc3 Nc6 4. Nf3 *');
+    // El libro de los Cuatro caballos, tal como lo arma un repertorio (se mira por posición, no por jugada).
+    const libro = importPgn('1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. Bc4 *', 'white').repertoire!;
     const cuatro = gamePositions('1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. Bc4 *');
-    const fin = alfil.epds.at(-1)!;
-    expect(cuatro.epds.at(-1)).toBe(fin);
-    // Esa posición está en las posiciones de la otra línea: el libro se mira por posición, no por jugada.
-    expect(alfil.epds).toContain(fin);
-    expect(cuatro.epds).toContain(fin);
-    // ...pero por caminos distintos: a mitad de camino no coinciden.
+    expect(alfil.epds.at(-1)).toBe(cuatro.epds.at(-1));
+    // Las posiciones de la partida de alfil que están en el libro de los Cuatro caballos: la inicial, 1.e4, 1...e5 y,
+    // por transposición, la final. Las de en medio (con el alfil ya en c4) no.
+    expect(alfil.epds.map((e, i) => (libro.positions.has(e) ? i : -1)).filter((i) => i >= 0)).toEqual([0, 1, 2, 7]);
+    // Por caminos distintos: a mitad de camino no coinciden.
     expect(alfil.epds[3]).not.toBe(cuatro.epds[3]);
-    // Y es la que da un repertorio que llega a ella por el otro orden.
-    const rep = importPgn('1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. Bc4 *', 'white').repertoire!;
-    expect(rep.positions.has(fin)).toBe(true);
-    expect(epd(Chess.fromSetup(parseFen(rep.positions.get(fin)!).unwrap()).unwrap())).toBe(fin);
   });
 
   it('partida que termina dentro del libro: sus posiciones incluyen la final', () => {

@@ -70,14 +70,20 @@ export function Games({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
 
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
-  const loadPage = useCallback(async (f: Filters) => {
-    const p = await gamesPage(f, 0, PAGE);
-    if (filtersRef.current === f) setPage(p); // si cambiaron los filtros mientras tanto, se queda la última
+  // Cada carga de la lista (filtros nuevos, recarga del relleno, importación) es una "consulta": solo la última manda.
+  // Una respuesta vieja (incluida la de "ver más") se descarta en vez de mezclarse con la lista nueva.
+  const queryRef = useRef(0);
+  const loadedRef = useRef(0);
+  /** keep: recarga sin volver a la primera página (se piden tantas filas como ya se enseñaban) */
+  const loadPage = useCallback(async (f: Filters, keep = false) => {
+    const token = ++queryRef.current;
+    const p = await gamesPage(f, 0, keep ? Math.max(PAGE, loadedRef.current) : PAGE);
+    if (queryRef.current === token) setPage(p);
   }, []);
   const refresh = useCallback(async () => {
     // Las cuentas y los repertorios llegan enseguida; las partidas, aparte.
     const rest = Promise.all([listAccounts(), listRepertoires()]).then(([a, r]) => { setAccounts(a); setReps(r); });
-    const g = Promise.all([loadPage(filtersRef.current), gamesFacets().then(setFacets)]);
+    const g = Promise.all([loadPage(filtersRef.current, true), gamesFacets().then(setFacets)]);
     try { await Promise.all([rest, g]); } catch (e) { setError(msg(e)); }
   }, [loadPage]);
   useEffect(() => { refresh(); }, [refresh]);
@@ -149,14 +155,16 @@ export function Games({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
   const gameAccounts = facets.accounts;
   const sum = page?.sum ?? { win: 0, draw: 0, loss: 0, mine: 0, gap: 0, end: 0, inside: 0 };
   const games = page?.rows ?? null;
+  loadedRef.current = page?.rows.length ?? 0;
   const filtered = JSON.stringify(filters) !== JSON.stringify(ALL);
   async function more() {
     if (!page) return;
     setLoadingMore(true);
     try {
-      const f = filtersRef.current;
-      const next = await gamesPage(f, page.rows.length, PAGE_MORE);
-      if (filtersRef.current === f) setPage({ ...page, rows: [...page.rows, ...next.rows] });
+      const token = queryRef.current;
+      const next = await gamesPage(filtersRef.current, page.rows.length, PAGE_MORE);
+      // Si mientras tanto llegó otra consulta (filtros, recarga del relleno), estas filas son de la lista vieja.
+      if (queryRef.current === token) setPage((p) => (p ? { ...p, rows: [...p.rows, ...next.rows] } : p));
     } catch (e) { setError(msg(e)); } finally { setLoadingMore(false); }
   }
 

@@ -48,8 +48,13 @@ drop policy if exists "ver posiciones" on public.game_positions;
 create policy "ver posiciones" on public.game_positions for select to authenticated
   using (public.can_see_games_of(user_id));
 drop policy if exists "gestionar mis posiciones" on public.game_positions;
+-- Solo se guardan posiciones de partidas propias (no basta con poner el propio user_id).
 create policy "gestionar mis posiciones" on public.game_positions for all to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = auth.uid())
+  with check (
+    user_id = auth.uid()
+    and exists (select 1 from public.games g where g.id = public.game_positions.game_id and g.user_id = auth.uid())
+  );
 grant select, insert, update, delete on public.game_positions to authenticated;
 
 -- Dónde se sale cada partida mía del libro de su color (una fila por partida con libro).
