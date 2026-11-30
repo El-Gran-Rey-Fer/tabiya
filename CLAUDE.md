@@ -15,6 +15,8 @@ Al empezar cada sesión, lee el issue #77 (Bitácora) y mira qué PR siguen abie
 ## Forma de trabajar
 - Cada cambio va en una rama nueva y una PR, con su vista previa de Vercel: `https://tabiya-git-<rama>-rey-fer.vercel.app`.
 - **No se mergea ninguna PR sin que Fer diga "mergea" para esa PR concreta.** Si una petición es ambigua, confírmala antes.
+- Excepción: una PR que solo toca `docs/bandeja.md` se mergea sola, sin esperar el "mergea".
+- Un sprint por semana en `docs/sprints.md`: el lunes, objetivo y plan; al cerrar, se compara con lo que salió.
 - Las PR se numeran de forma continua. No hagas force-push.
 - Ideas nuevas: a `docs/bandeja.md`, con fecha (sin abrir la hoja de ruta). No se hacen en el momento, salvo que sea un fallo que bloquea.
 - **Toda PR se revisa antes de pedir el "mergea"**, también las pequeñas. La revisa la sesión principal (Opus) con el informe del `constructor` y los trozos del diff que importen.

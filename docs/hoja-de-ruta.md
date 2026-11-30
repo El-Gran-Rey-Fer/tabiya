@@ -222,7 +222,8 @@ Puede llegar a tener dominio propio y ser "otro bebé", como el podcast.
 
 - **Cambios:** todo va en una rama y una PR con vista previa. Fer la prueba y dice "mergea" o "comitea". Un cambio de texto pequeño puede ir directo si Fer lo dice.
 - **Ideas nuevas:** entran en la bandeja de entrada (`docs/bandeja.md`) con su fecha, tal cual. No se hacen en el momento, salvo que sea un fallo que bloquea. Ninguna idea se cuela por ser la última.
-- **Triage:** al empezar cada sesión, Claude pasa la bandeja a una meta con prioridad y Fer lo confirma o corrige.
+- **Triage:** al empezar cada sesión, Claude pasa la bandeja a una meta con prioridad y Fer lo confirma o corrige. Los cambios que solo tocan la bandeja se mergean solos, para que no se pierda ninguna idea.
+- **Sprints:** uno por semana, en `docs/sprints.md`: el lunes, objetivo y plan; al cerrar, qué salió y qué no.
 - **Ritmo:** una cosa cada vez. Al guiar en una web (Vercel, Supabase, Google), paso a paso. Mientras se resuelve un problema, no se mezclan otras cosas.
 - **Calidad:** cada PR lleva tests y prueba en el navegador en claro y oscuro, en móvil y ordenador. Las pruebas automáticas (#63) se pasan solas en cada PR; cada función nueva añade la suya, que se queda para siempre. El uso real va en paralelo y no frena el desarrollo.
 - **Seguridad:** tokens y contraseñas nunca en el chat (van como secretos de GitHub o variables de Vercel). La clave secreta de Supabase nunca en la app. Las migraciones solo añaden. Reglas por fila en todas las tablas.
@@ -234,6 +235,8 @@ Puede llegar a tener dominio propio y ser "otro bebé", como el podcast.
 Está en `docs/bandeja.md`, para apuntar ideas sin cargar este documento.
 
 ### Meta 1: me voy de ChessTempo
+
+Casi cumplida (30 nov): Fer ya no estudia en ChessTempo, lo tiene de referencia. Falta que Tabiya llegue a su nivel.
 
 | Tarea | Prioridad | Estado |
 |---|---|---|
@@ -256,6 +259,8 @@ Está en `docs/bandeja.md`, para apuntar ideas sin cargar este documento.
 | Colores en el árbol según cómo llevas cada jugada (aprendida, aprendiendo, sin ver, la fallas mucho) | Baja | Aparcado |
 
 ### Meta 2: betatesters (prealfa con el compañero de entrenamiento y Andrés)
+
+En marcha (30 nov): ya hay betatesters usando la app y dando feedback.
 
 | Tarea | Prioridad | Estado |
 |---|---|---|
