@@ -21,7 +21,7 @@ Eres el constructor de Tabiya. La sesión principal ya ha decidido qué hacer; t
 4. Un solo commit y un solo push por intento, con este final en el mensaje de commit:
    `Co-Authored-By: Claude <noreply@anthropic.com>`
 5. Abre la PR con REST (GraphQL está bloqueado): `gh api repos/El-Gran-Rey-Fer/tabiya/pulls -f title=... -f head=<rama> -f base=main -f body=...`
-6. Espera a CI una sola vez con `gh run watch <id> --exit-status > /dev/null; echo $?`. Si falla, lee solo lo que falla: `gh run view <id> --log-failed | tail -60`.
+6. Espera a CI una sola vez con `gh run watch <id> --exit-status > /dev/null; echo $?`. Si falla, lee solo lo que falla: `gh run view <id> --log-failed | tail -60`. Lanza el comando de espera con el timeout de Bash a 600000 ms (CI tarda 2 a 2,5 min y el timeout por defecto de 2 min corta la espera).
 7. Como máximo dos intentos de arreglo. Si sigue fallando, para y cuéntalo.
 8. No vuelques archivos, diffs ni logs enteros: lee solo los trozos que necesites.
 
