@@ -25,8 +25,7 @@ import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
 import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove } from './lib/store';
 import { useSession } from './lib/useSession';
-import { useNewVersion } from './lib/useNewVersion';
-import { reloadFresh } from './lib/version';
+import { useAutoUpdate } from './lib/useAutoUpdate';
 import { startPositionsBackfill } from './lib/gamesStore';
 
 interface Open {
@@ -44,6 +43,8 @@ export default function App() {
   const { t } = useTranslation();
   const session = useSession();
   const [open, setOpen] = useState<Open | null>(null);
+  // Estudiando (práctica, o el estudio dentro de un repertorio): no se recarga la app por una versión nueva.
+  const [studyingInside, setStudyingInside] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [local, setLocal] = useState(false);
   const [view, setView] = useState<View>('today');
@@ -53,7 +54,7 @@ export default function App() {
   useEffect(() => onStale((reason) => setStale(t('errores.copiaLocal', { error: reason }))), [t]);
   // Las partidas importadas antes de guardar sus posiciones se rellenan solas, una vez por sesión de la app.
   const online = useOnline();
-  const newVersion = useNewVersion();
+  useAutoUpdate({ studying: !!practice || open?.mode === 'study' || studyingInside });
   const uid = session?.user.id;
   useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid); }, [uid, online]);
 
@@ -106,12 +107,6 @@ export default function App() {
         </div>
       </aside>
       <div className="content">
-        {newVersion && (
-          <div className="update-banner" role="status">
-            <span>{t('version.nueva')}</span>
-            <button className="primary" onClick={() => void reloadFresh()}>{t('version.actualizar')}</button>
-          </div>
-        )}
         <div className="topbar">
           <div className="brand"><img src="/logo.png" alt="" /><span>Tabiya</span></div>
           <span style={{ flex: 1 }} />
@@ -141,6 +136,7 @@ export default function App() {
               key={open.id + (open.startAt ?? '')}
               open={open}
               onBack={() => setOpen(null)}
+              onStudying={setStudyingInside}
               onReload={() => openRepertoire(open.id)}
             />
           )}
@@ -261,8 +257,8 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
   );
 }
 
-function OpenRepertoire({ open, onBack, onReload }: {
-  open: Open; onBack: () => void; onReload: () => Promise<void>;
+function OpenRepertoire({ open, onBack, onReload, onStudying }: {
+  open: Open; onBack: () => void; onReload: () => Promise<void>; onStudying: (studying: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
@@ -273,6 +269,9 @@ function OpenRepertoire({ open, onBack, onReload }: {
     const branch = open.startAt ? buildTree(open.repertoire).canonical.get(open.startAt) : undefined;
     return branch ? { branch } : {};
   });
+  // Se avisa a quien está arriba de si se está estudiando: con una versión nueva, no se recarga en pleno estudio.
+  const isStudying = !!studying;
+  useEffect(() => { onStudying(isStudying); return () => onStudying(false); }, [isStudying, onStudying]);
   const hasImportant = useMemo(() => [...open.repertoire.moves.values()].some((l) => l.some((m) => m.important)), [open.repertoire]);
   const [stats, setStats] = useState(open.mode === 'stats');
   const [startAt, setStartAt] = useState(open.startAt);

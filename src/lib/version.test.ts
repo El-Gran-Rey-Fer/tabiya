@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchServedSha, isNewVersion } from './version';
+import { fetchServedSha, isNewVersion, shouldReload } from './version';
 
 describe('isNewVersion', () => {
   it('avisa solo si los dos commits son texto y distintos', () => {
@@ -39,5 +39,30 @@ describe('fetchServedSha', () => {
     expect(await fetchServedSha()).toBeNull();
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => { throw new SyntaxError('no json'); } })));
     expect(await fetchServedSha()).toBeNull();
+  });
+});
+
+describe('shouldReload: cuándo se recarga sola por una versión nueva', () => {
+  const base = { pendingSha: 'nueva', triedSha: null, touched: false, idleMs: 0, studying: false };
+  it('nada más entrar, sin haber tocado nada, se recarga', () => {
+    expect(shouldReload(base)).toBe(true);
+  });
+  it('si ya has tocado algo, espera a que lleves 60 s sin tocar nada', () => {
+    expect(shouldReload({ ...base, touched: true, idleMs: 5_000 })).toBe(false);
+    expect(shouldReload({ ...base, touched: true, idleMs: 59_999 })).toBe(false);
+    expect(shouldReload({ ...base, touched: true, idleMs: 60_000 })).toBe(true);
+  });
+  it('estudiando nunca se recarga, ni entrando ni parado', () => {
+    expect(shouldReload({ ...base, studying: true })).toBe(false);
+    expect(shouldReload({ ...base, studying: true, touched: true, idleMs: 600_000 })).toBe(false);
+  });
+  it('una versión que ya se intentó no se vuelve a intentar (evita bucles)', () => {
+    expect(shouldReload({ ...base, triedSha: 'nueva' })).toBe(false);
+    // Una versión aún más nueva sí.
+    expect(shouldReload({ ...base, triedSha: 'anterior' })).toBe(true);
+  });
+  it('sin versión nueva pendiente no se recarga', () => {
+    expect(shouldReload({ ...base, pendingSha: null })).toBe(false);
+    expect(shouldReload({ ...base, pendingSha: null, touched: true, idleMs: 600_000 })).toBe(false);
   });
 });
