@@ -16,7 +16,7 @@ export function SessionBadge({ session }: { session: Session }) {
   return (
     <span className="muted">
       {session.user.email}{' '}
-      <button onClick={signOut}>{t('comun.salir')}</button>
+      <button onClick={signOut}>{t('comun.cerrarSesion')}</button>
     </span>
   );
 }

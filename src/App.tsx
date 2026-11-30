@@ -92,7 +92,7 @@ export default function App() {
           <ThemePicker />
           <div className="account">
             <span title={session.user.email}>{session.user.email}</span>
-            {supabase && <button className="icon" title={t('comun.salir')} aria-label={t('comun.salir')} onClick={signOut}><Icon name="logout" /></button>}
+            {supabase && <button className="icon" title={t('comun.cerrarSesion')} aria-label={t('comun.cerrarSesion')} onClick={signOut}><Icon name="logout" /></button>}
           </div>
         </div>
       </aside>
@@ -240,7 +240,7 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
         <h3>{t('ajustes.cuenta')}</h3>
         <span>{session.user.email}</span>
         <span className="muted small">{t('ajustes.version', { version: __APP_VERSION__ })}</span>
-        {supabase && <button className="with-ico" style={{ justifySelf: 'start' }} onClick={signOut}><Icon name="logout" />{t('comun.salir')}</button>}
+        {supabase && <button className="with-ico" style={{ justifySelf: 'start' }} onClick={signOut}><Icon name="logout" />{t('comun.cerrarSesion')}</button>}
       </section>
     </div>
   );
