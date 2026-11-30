@@ -255,3 +255,9 @@ for (const width of [412, 360]) test(`en el móvil (${width} px), partidas, viso
   await expectNoSideScroll(page, 'Estadísticas generales');
   expect(errors).toEqual([]);
 });
+
+test('en el ordenador se ve la versión bajo el usuario', async ({ page }, info) => {
+  test.skip(info.project.name !== 'ordenador', 'en el móvil no hay barra lateral');
+  await page.goto('/');
+  await expect(page.locator('.side-version')).toBeVisible();
+});

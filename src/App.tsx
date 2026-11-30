@@ -99,6 +99,7 @@ export default function App() {
             <span title={session.user.email}>{session.user.email}</span>
             {supabase && <button className="icon" title={t('comun.cerrarSesion')} aria-label={t('comun.cerrarSesion')} onClick={signOut}><Icon name="logout" /></button>}
           </div>
+          <span className="side-version" title={t('ajustes.version', { version: __APP_VERSION__ })}>{__APP_VERSION__}</span>
         </div>
       </aside>
       <div className="content">
