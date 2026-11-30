@@ -1,7 +1,7 @@
 {
   "comun": {
     "necesitaConexion": "Necesita conexión: sin conexión solo se puede ver y estudiar",
-    "salir": "Salir",
+    "cerrarSesion": "Cerrar sesión",
     "entrar": "Entrar",
     "cancelar": "Cancelar",
     "cargando": "Cargando…",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { moveSound } from './sound';
+import castleWav from '../../public/sounds/castle.wav?inline';
 
 describe('sonido de cada jugada', () => {
   const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -14,5 +15,18 @@ describe('sonido de cada jugada', () => {
     expect(moveSound(before, after, false, ['e1', 'g1'])).toBe('castle');
     expect(moveSound(before, after, false, ['e1', 'h1'])).toBe('castle');
     expect(moveSound(before, 'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R4K1R b kq - 1 1', false, ['e1', 'f1'])).toBe('move');
+  });
+});
+
+describe('castle.wav', () => {
+  it('dura menos de 0,15 s: sin silencio entre el golpe del rey y el de la torre', () => {
+    const bin = atob(castleWav.split(',')[1]);
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const view = new DataView(bytes.buffer);
+    const sampleRate = view.getUint32(24, true);
+    const bytesPerFrame = view.getUint16(32, true); // canales por bytes de cada muestra
+    const dataAt = bin.indexOf('data', 12);
+    const dataBytes = view.getUint32(dataAt + 4, true);
+    expect(dataBytes / bytesPerFrame / sampleRate).toBeLessThan(0.15);
   });
 });
