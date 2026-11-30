@@ -102,55 +102,6 @@ export function cardPositions(rep: Repertoire): string[] {
   return out;
 }
 
-export type DeviationKind =
-  /** En mi turno, el libro tenía jugada y jugué otra */
-  | 'mine'
-  /** El rival jugó algo que el libro no cubre */
-  | 'gap'
-  /** Se llegó al final de una línea preparada */
-  | 'end';
-
-export interface Deviation {
-  kind: DeviationKind;
-  /** medio movimiento (1 = primera jugada de blancas) */
-  ply: number;
-  position: string;
-  expected: string[];
-  played?: string;
-}
-
-/**
- * Recorre la línea principal de una partida contra el repertorio y devuelve
- * el primer punto donde sale del libro. Compara por posición, así que las
- * transposiciones no cuentan como desviación.
- */
-export function findDeviation(rep: Repertoire, gamePgn: string): Deviation | undefined {
-  const [game] = parsePgn(gamePgn);
-  if (!game) return undefined;
-  const start = startingPosition(game.headers);
-  if (start.isErr) return undefined;
-  const pos = start.unwrap();
-  let ply = 0;
-  for (const data of game.moves.mainline()) {
-    ply++;
-    const key = epd(pos);
-    const book = rep.moves.get(key) ?? [];
-    const move = parseSan(pos, data.san);
-    if (!move) return undefined;
-    const san = makeSan(pos, move);
-    const after = pos.clone();
-    after.play(move);
-    const to = epd(after);
-    if (book.length === 0) return { kind: 'end', ply, position: key, expected: [], played: san };
-    if (!book.some((m) => m.to === to)) {
-      const ours = pos.turn === rep.color;
-      return { kind: ours ? 'mine' : 'gap', ply, position: key, expected: book.map((m) => m.san), played: san };
-    }
-    pos.play(move);
-  }
-  return undefined;
-}
-
 /**
  * Propone el color del repertorio: en un repertorio, el dueño suele tener una
  * sola jugada por posición y el rival varias. Devuelve undefined si no está claro.

@@ -25,6 +25,7 @@ import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
 import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove } from './lib/store';
 import { useSession } from './lib/useSession';
+import { startPositionsBackfill } from './lib/gamesStore';
 
 interface Open {
   id: string;
@@ -48,6 +49,10 @@ export default function App() {
   const [feedback, setFeedback] = useState(false);
   const [stale, setStale] = useState<string | null>(null);
   useEffect(() => onStale((reason) => setStale(t('errores.copiaLocal', { error: reason }))), [t]);
+  // Las partidas importadas antes de guardar sus posiciones se rellenan solas, una vez por sesión de la app.
+  const online = useOnline();
+  const uid = session?.user.id;
+  useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid); }, [uid, online]);
 
   async function openRepertoire(id: string, mode?: 'study' | 'stats', startAt?: string) {
     setError(null);

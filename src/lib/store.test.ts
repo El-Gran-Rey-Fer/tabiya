@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cardPositions, findDeviation, importPgn } from './repertoire';
+import { cardPositions, importPgn } from './repertoire';
+import { gamePositions } from './games';
 import { fromRows, toRows } from './store';
 
 const REP = '1. e4 e5 2. Nf3 Nc6 3. Bc4 (3. Bb5 a6) 3... Bc5 *';
@@ -14,9 +15,9 @@ describe('guardar y volver a cargar un repertorio', () => {
     expect(cardPositions(loaded).sort()).toEqual(cardPositions(original).sort());
   });
 
-  it('sigue detectando desviaciones igual que el original', () => {
-    const game = '1. e4 e5 2. Nf3 d6 *';
-    expect(findDeviation(loaded, game)).toEqual(findDeviation(original, game));
+  it('conserva las jugadas de cada posición, en el mismo orden', () => {
+    const shape = (r: typeof original) => [...r.moves].map(([from, list]) => [from, list.map((m) => `${m.san}>${m.to}`)]).sort();
+    expect(shape(loaded)).toEqual(shape(original));
   });
 
   it('el FEN reconstruido sirve para pintar el tablero', () => {
@@ -35,7 +36,8 @@ describe('enroque guardado de dos formas', () => {
   it('se queda con una sola jugada', () => {
     expect(loaded.moves.get(castle.from_epd)!.length).toBe(1);
   });
-  it('enrocar en una partida no cuenta como salirse del libro', () => {
-    expect(findDeviation(loaded, '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O *')).toBeUndefined();
+  it('esa jugada llega a la misma posición que enrocar en una partida (no sería salirse del libro)', () => {
+    const game = gamePositions('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O *').epds;
+    expect(loaded.moves.get(castle.from_epd)![0].to).toBe(game.at(-1));
   });
 });

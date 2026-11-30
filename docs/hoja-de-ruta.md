@@ -78,7 +78,8 @@ El repertorio se guarda como un grafo de posiciones, no como una lista de línea
 | cards | Usuario, repertorio, posición donde le toca mover, estado FSRS (estabilidad, dificultad, próximo repaso), contadores de aciertos y fallos | user_id |
 | review_log | Usuario, tarjeta, fecha, resultado, tiempo de respuesta, modo, dispositivo. Solo se añaden filas, nunca se modifican | user_id |
 | games | PGN, ritmo (etiqueta TimeControl), fecha, rival, Elo del rival, resultado, origen | user_id |
-| game_deviations | Partida, repertorio, posición, jugada esperada, jugada real, quién se desvió, tipo | user_id |
+| game_positions | Partida, posiciones (EPD) y jugadas de la partida. Dónde se sale del libro se calcula en el servidor, con el libro de hoy y sin recalcular a mano (un solo libro por color: una transposición no es salir) | user_id |
+| game_deviations | Sin uso desde dic. 2026 (antes: la desviación de cada partida contra un repertorio, calculada al importar) | user_id |
 | repertoire_members | Repertorio, usuario, rol | Del repertorio |
 | game_access_grants | Alumno, profesor, alcance, fecha de concesión y de revocación | Del alumno |
 | explorer_cache | Posición, ritmo, tramo de Elo, frecuencias de Lichess, fecha | Compartida |

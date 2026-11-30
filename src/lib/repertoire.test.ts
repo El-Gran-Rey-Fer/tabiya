@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardPositions, chaptersColor, findDeviation, importPgn, boardMove, lichessStudyId, pgnChapters } from './repertoire';
+import { cardPositions, chaptersColor, importPgn, boardMove, lichessStudyId, pgnChapters } from './repertoire';
 
 // Repertorio de negras contra 1.e4 con una variante y una transposición:
 // 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5  y  1.Nf3 Nc6 2.e4 e5 (misma posición tras 2...e5)
@@ -36,25 +36,6 @@ describe('importPgn', () => {
 
   it('genera una tarjeta por posición donde me toca mover', () => {
     expect(cardPositions(repertoire!).length).toBe(6);
-  });
-});
-
-describe('findDeviation', () => {
-  const rep = importPgn(REP, 'black').repertoire!;
-
-  it('detecta cuando me desvío yo', () => {
-    const d = findDeviation(rep, '1. e4 e5 2. Nf3 d6 *');
-    expect(d).toMatchObject({ kind: 'mine', ply: 4, expected: ['Nc6'], played: 'd6' });
-  });
-
-  it('detecta un hueco del libro cuando se desvía el rival', () => {
-    const d = findDeviation(rep, '1. e4 e5 2. Nf3 Nc6 3. d4 exd4 *');
-    expect(d).toMatchObject({ kind: 'gap', ply: 5, played: 'd4' });
-  });
-
-  it('no cuenta una transposición como desviación', () => {
-    const d = findDeviation(rep, '1. Nf3 Nc6 2. e4 e5 3. Bc4 Bc5 4. c3 *');
-    expect(d).toMatchObject({ kind: 'end', ply: 7 });
   });
 });
 

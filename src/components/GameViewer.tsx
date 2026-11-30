@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Board } from './Board';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
-import { gameLine, moveSquares, viewerPly } from '../lib/games';
+import { gameLine, gamePositions, moveSquares, viewerPly } from '../lib/games';
+import type { Color } from '../lib/repertoire';
+import { loadOpenings, openingName } from '../lib/openings';
 import { loadGamePgn, type StoredGame } from '../lib/gamesStore';
 import { fmtSan } from '../lib/notation';
 import { parseFen } from 'chessops/fen';
@@ -26,9 +28,10 @@ function arrowOf(fen: string, san: string, brush: 'green' | 'red') {
  * (con lo que se jugó en rojo y lo de tu libro en verde). Se puede avanzar y
  * retroceder por toda la partida, ir al repertorio o entrenar esa posición.
  */
-export function GameViewer({ game, repName, onClose, onOpenAt, onTrainAt }: {
-  game: StoredGame; repName?: string; onClose: () => void;
-  onOpenAt: (repertoireId: string, epd: string) => void; onTrainAt?: (repertoireId: string, epd: string) => void;
+export function GameViewer({ game, onClose, onOpenAt, onTrainAt }: {
+  game: StoredGame; onClose: () => void;
+  /** La posición puede estar en varios repertorios: quien abre decide a cuál (o pregunta). `hint` es solo una pista. */
+  onOpenAt: (epd: string, color: Color, hint: string) => void; onTrainAt?: (epd: string, color: Color, hint: string) => void;
 }) {
   const { t } = useTranslation();
   const [pgn, setPgn] = useState<string | null>(null);
@@ -38,7 +41,14 @@ export function GameViewer({ game, repName, onClose, onOpenAt, onTrainAt }: {
   const d = game.deviation;
   const devAt = d ? viewerPly(d) : 0; // posición antes de la jugada que se salió (la final si no se salió)
   const left = d?.kind !== 'inside'; // en una partida que no se salió no hay desviación que marcar
-  const hasRep = repName !== undefined; // el repertorio puede haberse borrado
+  const color = game.user_color;
+  // Nombre de la apertura, con las posiciones de la propia partida hasta donde se salió del libro.
+  const [namesReady, setNamesReady] = useState(false);
+  useEffect(() => { loadOpenings().catch(() => {}).finally(() => setNamesReady(true)); }, []);
+  const opening = useMemo(() => {
+    if (!pgn || !d || !namesReady) return undefined;
+    return openingName(gamePositions(pgn).epds.slice(0, devAt + 1));
+  }, [pgn, d, devAt, namesReady]);
   const [at, setAt] = useState<number | null>(null);
   const ply = at ?? devAt;
   const last = line ? line.fens.length - 1 : 0;
@@ -62,11 +72,11 @@ export function GameViewer({ game, repName, onClose, onOpenAt, onTrainAt }: {
 
   return (
     <Modal title={title} onClose={onClose} footer={<>
-      {d && hasRep && <button onClick={() => onOpenAt(d.repertoire_id, d.epd)}>{t('partidas.verEnRepertorio')}</button>}
-      {d && hasRep && onTrainAt && (d.kind === 'mine' || d.kind === 'gap') && <button className="primary" onClick={() => onTrainAt(d.repertoire_id, d.epd)}>{t('visor.entrenar')}</button>}
+      {d && color && <button onClick={() => onOpenAt(d.epd, color, d.repertoire_id)}>{t('partidas.verEnRepertorio')}</button>}
+      {d && color && onTrainAt && (d.kind === 'mine' || d.kind === 'gap') && <button className="primary" onClick={() => onTrainAt(d.epd, color, d.repertoire_id)}>{t('visor.entrenar')}</button>}
     </>}>
       {error && <p className="error">{error}</p>}
-      {d && <p className="muted small">{repName ? `${repName}: ` : ''}{deviationText(d)}</p>}
+      {d && <p className="muted small">{opening ? `${opening}: ` : ''}{deviationText(d)}</p>}
       {!line && !error && <p className="muted">{t('comun.cargando')}</p>}
       {line && fen && (
         <div className="game-viewer">

@@ -1,60 +1,115 @@
--- Prueba del cálculo de Estadísticas (migración 20261214), sobre un PostgreSQL de verdad con
--- las tablas de la app reducidas a lo que usan las funciones. Corre en cada PR (workflow
--- Pruebas, job "sql"). Si algo no se cumple, el job falla y dice cuál.
--- Uso: psql -d pruebas_estadisticas -v ON_ERROR_STOP=1 -v m=<migración 20261214> -v m2=<migración 20261215> -f tools/pruebas-estadisticas.sql
+-- Prueba del cálculo de Estadísticas y de "un solo libro por color" (migraciones 20261214, 20261215,
+-- 20261216 y 20261216000001), sobre un PostgreSQL de verdad. Solo se simula lo mínimo (auth.uid(), roles,
+-- auth.users, games, repertoires, repertoire_moves, can_see_games_of...); las migraciones son las
+-- reales, cargadas en orden. Corre en cada PR (workflow Pruebas, job "sql"). Si algo no se
+-- cumple, el job falla y dice cuál.
+-- Uso: psql -d pruebas_estadisticas -v ON_ERROR_STOP=1 -v m0=<migración 20261201> -v m1=<20261214> -v m2=<20261215> -v m3=<20261216> -v m4=<20261216000001> -f tools/pruebas-estadisticas.sql
 
 do $$ begin create role anon; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated; exception when duplicate_object then null; end $$;
 
 create schema auth;
-create function auth.uid() returns uuid language sql as $$ select '00000000-0000-0000-0000-00000000000f'::uuid $$;
+create table auth.users (id uuid primary key);
+-- El usuario sale de la variable tests.uid (como el JWT en Supabase); sin ella, el usuario de las pruebas.
+create function auth.uid() returns uuid language sql stable as
+$$ select coalesce(nullif(current_setting('tests.uid', true), ''), '00000000-0000-0000-0000-00000000000f')::uuid $$;
+grant usage on schema auth to authenticated;
+grant execute on function auth.uid() to authenticated;
+insert into auth.users values ('00000000-0000-0000-0000-00000000000f'), ('00000000-0000-0000-0000-00000000000e');
 
 create table public.repertoires (id uuid primary key, color text);
+create table public.repertoire_moves (
+  repertoire_id uuid not null references public.repertoires on delete cascade, from_epd text, to_epd text, san text, ours boolean);
 create table public.explorer_cache (epd text not null, bucket text not null, data jsonb not null, primary key (epd, bucket));
-create table public.repertoire_moves (repertoire_id uuid, from_epd text, to_epd text, san text, ours boolean);
 create table public.move_cards (user_id uuid, epd text, to_epd text, fsrs jsonb, successes int, failures int);
 create table public.review_log (user_id uuid, repertoire_id uuid, grade text, reviewed_at timestamptz);
 
--- Las partidas del usuario ya con su desviación, como las da my_games().
-create table public.stub_games (
-  id uuid default gen_random_uuid(), played_at date, played_ts timestamptz, speed text, user_color text, account text,
-  opponent text, opponent_elo integer, result text, source text, source_id text,
-  repertoire_id uuid, kind text, ply integer, epd text, expected text[], played text, book_plies integer, outcome text
+create table public.games (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  pgn text not null default '', played_at date, played_ts timestamptz, speed text, user_color text, account text,
+  opponent text, opponent_elo integer, result text, source text, source_id text
 );
-create function public.my_games() returns table (
-  id uuid, played_at date, played_ts timestamptz, speed text, user_color text, account text,
-  opponent text, opponent_elo integer, result text, source text, source_id text,
-  repertoire_id uuid, kind text, ply integer, epd text, expected text[], played text, book_plies integer, outcome text
-) language sql stable as $$ select * from public.stub_games $$;
+create table public.game_deviations (
+  game_id uuid, repertoire_id uuid, kind text, ply integer, epd text, expected text[], played text, book_plies integer);
+create table public.game_access_grants (student_id uuid, viewer_id uuid, revoked_at timestamptz);
+create function public.can_see_games_of(student uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select student = auth.uid() or exists (
+    select 1 from public.game_access_grants
+    where student_id = student and viewer_id = auth.uid() and revoked_at is null)
+$$;
+grant execute on function public.can_see_games_of(uuid) to authenticated;
+alter table public.games enable row level security;
+create policy "ver partidas" on public.games for select to authenticated using (public.can_see_games_of(user_id));
+create policy "gestionar mis partidas" on public.games for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+-- repertoires y repertoire_moves sin RLS en el montaje (su regla real, ser miembro, depende de más tablas).
+grant select on public.repertoires, public.repertoire_moves, public.explorer_cache, public.game_access_grants to authenticated;
+grant select, insert, update, delete on public.games to authenticated;
+grant usage on schema public to authenticated;
 
-\i :m
--- Repetir la migración no debe fallar (en staging se vuelven a ejecutar).
-\i :m
+\i :m0
+\i :m1
+-- Repetir las migraciones no debe fallar (en staging se vuelven a ejecutar).
+\i :m1
 \i :m2
 \i :m2
+\i :m3
+\i :m3
+\i :m4
+\i :m4
 
--- Dos repertorios: R1 (blancas) y R2 (negras).
+-- Los resultados de los select de preparación no se imprimen; los errores sí.
+\o /dev/null
+
+-- Cada partida con el camino de sus posiciones. p_epds[1] es la inicial; hay una jugada menos que posiciones.
+create temp table sc (name text primary key, id uuid);
+create function pg_temp.addgame(p_name text, p_played_at date, p_speed text, p_color text, p_account text, p_elo int, p_source text,
+                                p_result text, p_epds text[], p_sans text[]) returns uuid
+language plpgsql as $$
+declare v uuid := gen_random_uuid();
+begin
+  insert into public.games (id, played_at, speed, user_color, account, opponent_elo, source, result)
+    values (v, p_played_at, p_speed, p_color, p_account, p_elo, p_source, p_result);
+  if p_epds is not null then insert into public.game_positions (game_id, epds, sans) values (v, p_epds, p_sans); end if;
+  insert into sc values (p_name, v);
+  return v;
+end $$;
+
+-- Dos repertorios: R1 (blancas) y R2 (negras). Posiciones con nombres inventados, con el campo de turno real.
+--   R1: S -e4-> a1 -e5-> a2 -Nf3-> a3 -Nc6-> a4 -Bb5-> a5 -a6-> a6 -Ba4-> a7 -Nf6-> a8 (a4 tiene también d4)
+--   R2 (negras): S -e4-> c1 -e5-> c2 -Nf3-> c3 -Nc6-> c4 -Bb5-> c5 -a6-> c6 -Ba4-> c7
 insert into public.repertoires values
   ('00000000-0000-0000-0000-0000000000a1', 'white'), ('00000000-0000-0000-0000-0000000000a2', 'black');
+insert into public.repertoire_moves (repertoire_id, from_epd, to_epd, san, ours) values
+  ('00000000-0000-0000-0000-0000000000a1', 'S w', 'a1 b', 'e4', true), ('00000000-0000-0000-0000-0000000000a1', 'a1 b', 'a2 w', 'e5', false),
+  ('00000000-0000-0000-0000-0000000000a1', 'a2 w', 'a3 b', 'Nf3', true), ('00000000-0000-0000-0000-0000000000a1', 'a3 b', 'a4 w', 'Nc6', false),
+  ('00000000-0000-0000-0000-0000000000a1', 'a4 w', 'a5 b', 'Bb5', true), ('00000000-0000-0000-0000-0000000000a1', 'a5 b', 'a6 w', 'a6', false),
+  ('00000000-0000-0000-0000-0000000000a1', 'a6 w', 'a7 b', 'Ba4', true), ('00000000-0000-0000-0000-0000000000a1', 'a7 b', 'a8 w', 'Nf6', false),
+  ('00000000-0000-0000-0000-0000000000a1', 'a4 w', 'd5 b', 'd4', true),
+  ('00000000-0000-0000-0000-0000000000a2', 'S w', 'c1 b', 'e4', false), ('00000000-0000-0000-0000-0000000000a2', 'c1 b', 'c2 w', 'e5', true),
+  ('00000000-0000-0000-0000-0000000000a2', 'c2 w', 'c3 b', 'Nf3', false), ('00000000-0000-0000-0000-0000000000a2', 'c3 b', 'c4 w', 'Nc6', true),
+  ('00000000-0000-0000-0000-0000000000a2', 'c4 w', 'c5 b', 'Bb5', false), ('00000000-0000-0000-0000-0000000000a2', 'c5 b', 'c6 w', 'a6', true),
+  ('00000000-0000-0000-0000-0000000000a2', 'c6 w', 'c7 b', 'Ba4', false);
 
 -- Nueve partidas. g1 es de la temporada 2024-25 (30 de junio) y g2 de la 2025-26 (1 de julio).
-insert into public.stub_games (played_at, speed, user_color, account, opponent_elo, source, repertoire_id, kind, ply, epd, expected, played, book_plies, outcome) values
-  ('2025-06-30', 'blitz',  'white', 'A', 1500, 'lichess', '00000000-0000-0000-0000-0000000000a1', 'mine',   5, 'e1', '{Bb5}',      'Bc4', 4,  'win'),
-  ('2025-07-01', 'blitz',  'white', 'A', 1600, 'lichess', '00000000-0000-0000-0000-0000000000a1', 'mine',   5, 'e1', '{Bb5,d4}',   'Bc4', 4,  'loss'),
-  ('2025-07-02', 'rapid',  'white', 'B', 1700, 'pgn',     '00000000-0000-0000-0000-0000000000a1', 'mine',   5, 'e1', '{Bb5}',      'd4',  4,  'draw'),
-  ('2025-08-01', 'blitz',  'black', 'A', 1400, 'lichess', '00000000-0000-0000-0000-0000000000a2', 'gap',    6, 'e2', '{Be7}',      'Bc5', 5,  'win'),
-  ('2025-08-02', 'blitz',  'black', 'A', 1450, 'lichess', '00000000-0000-0000-0000-0000000000a2', 'gap',    6, 'e2', '{Be7}',      'Nf6', 5,  'win'),
-  ('2025-08-03', 'blitz',  'black', 'A', 1500, 'lichess', '00000000-0000-0000-0000-0000000000a2', 'gap',    6, 'e2', '{Be7}',      'Bc5', 5,  'loss'),
-  ('2026-01-10', 'blitz',  'white', 'A', 1800, 'lichess', '00000000-0000-0000-0000-0000000000a1', 'end',    9, 'e3', '{}',         'a3',  8,  'win'),
-  ('2026-01-11', 'blitz',  'white', 'A', 1900, 'lichess', '00000000-0000-0000-0000-0000000000a1', 'inside', 10, 'e4', '{}',         null,  10, 'draw'),
-  ('2026-01-12', 'bullet', 'white', 'A', 1000, 'lichess', null,                                   null,     null, null, null,       null,  null, 'loss');
+--   g1-g3: te sales tú en a4 (jugada 5), con 4 jugadas de libro. g4-g6: se sale el rival en c6 (jugada 7), 6 de libro.
+--   g7: acaba tu libro en a8 (jugada 9, 8 de libro). g8: acaba dentro del libro (7 jugadas). g9: 1.a3, sin libro (0 de libro).
+select pg_temp.addgame('g1', '2025-06-30', 'blitz', 'white', 'A', 1500, 'lichess', '1-0', array['S w','a1 b','a2 w','a3 b','a4 w','x5 b'], array['e4','e5','Nf3','Nc6','Bc4']);
+select pg_temp.addgame('g2', '2025-07-01', 'blitz', 'white', 'A', 1600, 'lichess', '0-1', array['S w','a1 b','a2 w','a3 b','a4 w','x5 b'], array['e4','e5','Nf3','Nc6','Bc4']);
+select pg_temp.addgame('g3', '2025-07-02', 'rapid', 'white', 'B', 1700, 'pgn',     '1/2-1/2', array['S w','a1 b','a2 w','a3 b','a4 w','x5 b'], array['e4','e5','Nf3','Nc6','Nc3']);
+select pg_temp.addgame('g4', '2025-08-01', 'blitz', 'black', 'A', 1400, 'lichess', '0-1', array['S w','c1 b','c2 w','c3 b','c4 w','c5 b','c6 w','z8 b'], array['e4','e5','Nf3','Nc6','Bb5','a6','Bxc6']);
+select pg_temp.addgame('g5', '2025-08-02', 'blitz', 'black', 'A', 1450, 'lichess', '0-1', array['S w','c1 b','c2 w','c3 b','c4 w','c5 b','c6 w','z8 b'], array['e4','e5','Nf3','Nc6','Bb5','a6','Bc4']);
+select pg_temp.addgame('g6', '2025-08-03', 'blitz', 'black', 'A', 1500, 'lichess', '1-0', array['S w','c1 b','c2 w','c3 b','c4 w','c5 b','c6 w','z8 b'], array['e4','e5','Nf3','Nc6','Bb5','a6','Bxc6']);
+select pg_temp.addgame('g7', '2026-01-10', 'blitz', 'white', 'A', 1800, 'lichess', '1-0', array['S w','a1 b','a2 w','a3 b','a4 w','a5 b','a6 w','a7 b','a8 w','x9 b'], array['e4','e5','Nf3','Nc6','Bb5','a6','Ba4','Nf6','a3']);
+select pg_temp.addgame('g8', '2026-01-11', 'blitz', 'white', 'A', 1900, 'lichess', '1/2-1/2', array['S w','a1 b','a2 w','a3 b','a4 w','a5 b','a6 w','a7 b'], array['e4','e5','Nf3','Nc6','Bb5','a6','Ba4']);
+select pg_temp.addgame('g9', '2026-01-12', 'bullet', 'white', 'A', 1000, 'lichess', '0-1', array['S w','y1 b'], array['a3']);
 
 create function pg_temp.sj(p_filters text) returns jsonb language sql as $$ select public.stats_summary(p_filters::jsonb) $$;
 
 -- Totales y filtros (cuenta, ritmo, fuente, temporada de julio a junio, repertorio).
 do $$ declare t jsonb := pg_temp.sj('{}')->'total'; begin
   assert (t->>'games')::int = 9 and (t->>'win')::int = 4 and (t->>'draw')::int = 2 and (t->>'loss')::int = 3, 'totales y resultados';
-  assert (t->>'with_book')::int = 8, 'partidas con repertorio';
+  assert (t->>'with_book')::int = 8, 'partidas con repertorio (la que sale en la primera jugada no tiene)';
   assert (t->>'mine')::int = 3 and (t->>'gap')::int = 3 and (t->>'end')::int = 1 and (t->>'inside')::int = 1, 'cuántas veces te sales, se sale el rival...';
   assert (t->>'book_plies')::int = 45, 'medias jugadas en el libro, solo de partidas con repertorio';
   assert (pg_temp.sj('{"account":"B"}')->'total'->>'games')::int = 1, 'filtro de cuenta';
@@ -62,8 +117,11 @@ do $$ declare t jsonb := pg_temp.sj('{}')->'total'; begin
   assert (pg_temp.sj('{"source":"pgn"}')->'total'->>'games')::int = 1, 'filtro de fuente';
   assert (pg_temp.sj('{"season":"2024"}')->'total'->>'games')::int = 1, 'la temporada 2024-25 acaba el 30 de junio';
   assert (pg_temp.sj('{"season":"2025"}')->'total'->>'games')::int = 8, 'la temporada 2025-26 empieza el 1 de julio';
-  assert (pg_temp.sj('{"repertoire":"00000000-0000-0000-0000-0000000000a2"}')->'total'->>'games')::int = 3, 'filtro de repertorio';
+  assert (pg_temp.sj('{"repertoire":"00000000-0000-0000-0000-0000000000a2"}')->'total'->>'games')::int = 3, 'filtro de repertorio: las partidas que salen en una posición suya';
+  assert (pg_temp.sj('{"repertoire":"00000000-0000-0000-0000-0000000000a1"}')->'total'->>'games')::int = 5, 'filtro de repertorio de blancas';
   assert (pg_temp.sj('{"speed":"blitz","repertoire":"00000000-0000-0000-0000-0000000000a1"}')->'total'->>'games')::int = 4, 'filtros juntos';
+  assert (pg_temp.sj('{"repertoire":"no-es-un-uuid"}')->'total'->>'games')::int = 0, 'un repertorio que no es un id no rompe: no hay partidas';
+  assert (pg_temp.sj('{"repertoire":"00000000-0000-0000-0000-0000000000ff"}')->'total'->>'games')::int = 0, 'un repertorio que no existe: no hay partidas';
   assert (pg_temp.sj('{"speed":""}')->'total'->>'games')::int = 9, 'un filtro vacío no filtra';
   assert pg_temp.sj('{"season":"2024"}')->'seasons' = '[2025, 2024]'::jsonb, 'las temporadas disponibles no dependen del filtro de temporada';
 end $$;
@@ -71,16 +129,17 @@ end $$;
 -- Donde te sales, donde se sale el rival, donde acaba tu libro.
 do $$ declare s jsonb := pg_temp.sj('{}'); begin
   assert jsonb_array_length(s->'mine') = 1 and (s->'mine'->0->>'games')::int = 3, 'donde te sales: una fila por posición';
-  assert s->'mine'->0->'played' = '{"Bc4": 2, "d4": 1}'::jsonb, 'lo que jugaste y cuántas veces';
-  assert jsonb_typeof(s->'mine'->0->'expected') = 'array' and jsonb_array_length(s->'mine'->0->'expected') >= 1, 'lo que dice el libro no sale vacío (aunque en cada partida tenga distinta longitud)';
+  assert s->'mine'->0->'played' = '{"Bc4": 2, "Nc3": 1}'::jsonb, 'lo que jugaste y cuántas veces';
+  assert s->'mine'->0->'expected' = '["Bb5", "d4"]'::jsonb, 'lo que dice el libro de hoy, sin repetir y ordenado';
+  assert s->'mine'->0->>'repertoire_id' = '00000000-0000-0000-0000-0000000000a1' and s->'mine'->0->>'user_color' = 'white', 'pista de repertorio y color';
   assert jsonb_array_length(s->'gaps') = 2, 'donde se sale el rival: una fila por jugada suya';
-  assert s->'gaps'->0->'played' = '{"Bc5": 2}'::jsonb and (s->'gaps'->0->>'games')::int = 2 and (s->'gaps'->0->>'win')::int = 1 and (s->'gaps'->0->>'loss')::int = 1, 'la jugada del rival más repetida va primero';
-  assert s->'gaps'->0->'expected' = '["Be7"]'::jsonb, 'lo que tenías en el libro';
+  assert s->'gaps'->0->'played' = '{"Bxc6": 2}'::jsonb and (s->'gaps'->0->>'games')::int = 2 and (s->'gaps'->0->>'win')::int = 1 and (s->'gaps'->0->>'loss')::int = 1, 'la jugada del rival más repetida va primero';
+  assert s->'gaps'->0->'expected' = '["Ba4"]'::jsonb and s->'gaps'->0->>'repertoire_id' = '00000000-0000-0000-0000-0000000000a2', 'lo que tenías en el libro';
   assert jsonb_array_length(s->'ends') = 1 and s->'ends'->0->'played' = '{"a3": 1}'::jsonb, 'donde acaba tu preparación';
   assert jsonb_array_length(s->'openings') = 4 and (s->'openings'->0->>'games')::int = 3, 'partidas por posición de salida, para nombrar la apertura';
   assert (select count(*) from jsonb_array_elements(s->'byColor') c where c->>'key' = 'white' and (c->>'games')::int = 6) = 1, 'por color';
   assert jsonb_array_length(s->'bySpeed') = 3, 'por ritmo';
-  assert (select (r->>'games')::int from jsonb_array_elements(s->'byRep') r where r->>'key' = '00000000-0000-0000-0000-0000000000a1') = 5, 'por repertorio';
+  assert s->'byRep' = '[]'::jsonb, 'byRep ya no se usa: vacío (una app antigua lo tolera)';
   assert jsonb_array_length(pg_temp.sj('{"repertoire":"00000000-0000-0000-0000-0000000000a2"}')->'mine') = 0, 'con un repertorio solo salen sus cosas';
 end $$;
 
@@ -90,17 +149,30 @@ do $$ declare s jsonb := pg_temp.sj('{}'); begin
   assert (s->'counts'->>'mine')::int = 1 and (s->'counts'->>'gaps')::int = 2 and (s->'counts'->>'ends')::int = 1, 'cuántas posiciones hay en cada lista';
   assert (s->'openings_other'->>'games')::int = 0, 'sin aperturas de más';
 end $$;
-insert into public.stub_games (played_at, speed, user_color, account, opponent_elo, source, repertoire_id, kind, ply, epd, expected, played, book_plies, outcome)
-  select '2026-02-01', 'blitz', 'white', 'A', 1500, 'lichess', '00000000-0000-0000-0000-0000000000a1', case when n <= 120 then 'mine' else 'inside' end,
-         5, 'masivo' || n, '{Bb5}', 'Bc4', 4, 'win'
-    from generate_series(1, 1600) n;
+-- 1600 partidas más, cada una con su posición de salida (120 te sales tú, el resto acaba dentro del libro).
+with n as (select i, gen_random_uuid() as id from generate_series(1, 1600) i),
+  a as (insert into public.repertoire_moves (repertoire_id, from_epd, to_epd, san, ours)
+        select '00000000-0000-0000-0000-0000000000a1', 'S w', 'masivo_p' || i || ' b', 'm1', true from n returning 1),
+  b as (insert into public.repertoire_moves (repertoire_id, from_epd, to_epd, san, ours)
+        select '00000000-0000-0000-0000-0000000000a1', 'masivo_p' || i || ' b', 'masivo_q' || i || ' w', 'm2', false from n returning 1),
+  c as (insert into public.repertoire_moves (repertoire_id, from_epd, to_epd, san, ours)
+        select '00000000-0000-0000-0000-0000000000a1', 'masivo_q' || i || ' w', 'masivo_r' || i || ' b', 'm3', true from n where i <= 120 returning 1),
+  g as (insert into public.games (id, played_at, speed, user_color, account, opponent_elo, source, result)
+        select id, '2026-02-01', 'blitz', 'white', 'masivo', 1500, 'lichess', '1-0' from n returning 1)
+insert into public.game_positions (game_id, epds, sans)
+select id,
+       case when i <= 120 then array['S w', 'masivo_p' || i || ' b', 'masivo_q' || i || ' w', 'masivo_x' || i || ' b']
+            else array['S w', 'masivo_p' || i || ' b', 'masivo_q' || i || ' w'] end,
+       case when i <= 120 then array['m1', 'm2', 'zz'] else array['m1', 'm2'] end
+  from n;
 do $$ declare s jsonb := pg_temp.sj('{}'); begin
   assert jsonb_array_length(s->'mine') = 100 and (s->'counts'->>'mine')::int = 121, 'la lista lleva 100 y dice que hay 121';
   assert jsonb_array_length(s->'openings') = 1500, 'las aperturas llevan las 1500 con más partidas';
   assert (s->'openings_other'->>'games')::int = 104, 'el resto se cuenta junto: 1604 posiciones menos las 1500 que caben';
   assert (s->'total'->>'games')::int = 1609 and (select sum((o->>'games')::int) from jsonb_array_elements(s->'openings') o) + (s->'openings_other'->>'games')::int = 1608, 'los totales cuadran';
 end $$;
-delete from public.stub_games where epd like 'masivo%';
+delete from public.games where account = 'masivo';
+delete from public.repertoire_moves where from_epd like 'masivo%' or to_epd like 'masivo%';
 
 -- Evolución en el tiempo.
 do $$ declare p jsonb; begin
@@ -138,6 +210,279 @@ do $$ declare s jsonb := public.study_summary('{}'); r jsonb := public.study_sum
   assert (r->>'learning')::int = 1, 'aprendiendo, solo de ese repertorio';
 end $$;
 
+
+
+-- ---------------------------------------------------------------------------------------------
+-- Un solo libro por color (migración 20261216). Se vacía todo y se arman tres repertorios de
+-- blancas (W1, W2, W3) y dos de negras (K1 ahora, K2 después). Cuatro caballos y Vienesa:
+--   W1: S -e4-> A -e5-> B -Nf3-> C -Nc6-> D -Nc3-> E -Nf6-> F -Bb5-> G -Bb4-> H   (H no tiene jugadas)
+--   W2: la misma hasta F, y F -Bc4-> J -Nxe4-> K
+--   W3: S -e4-> A -e5-> B -Nc3-> P -Nc6-> Q -Bb5-> R                              (Q -Nf3-> E no está: transposición)
+--   K1 (negras): S -e4-> A -c5-> M -Nf3-> N -d6-> O                              (A también está en el libro de las blancas)
+-- Los nombres acaban en el turno: 'F w' = mueven blancas.
+-- ---------------------------------------------------------------------------------------------
+delete from public.games;
+delete from public.repertoires;
+delete from sc;
+insert into public.repertoires values
+  ('00000000-0000-0000-0000-0000000000e1', 'white'), ('00000000-0000-0000-0000-0000000000e2', 'white'),
+  ('00000000-0000-0000-0000-0000000000e3', 'white'), ('00000000-0000-0000-0000-0000000000e4', 'black');
+insert into public.repertoire_moves (repertoire_id, from_epd, to_epd, san, ours) values
+  ('00000000-0000-0000-0000-0000000000e1', 'S w', 'A b', 'e4', true), ('00000000-0000-0000-0000-0000000000e1', 'A b', 'B w', 'e5', false),
+  ('00000000-0000-0000-0000-0000000000e1', 'B w', 'C b', 'Nf3', true), ('00000000-0000-0000-0000-0000000000e1', 'C b', 'D w', 'Nc6', false),
+  ('00000000-0000-0000-0000-0000000000e1', 'D w', 'E b', 'Nc3', true), ('00000000-0000-0000-0000-0000000000e1', 'E b', 'F w', 'Nf6', false),
+  ('00000000-0000-0000-0000-0000000000e1', 'F w', 'G b', 'Bb5', true), ('00000000-0000-0000-0000-0000000000e1', 'G b', 'H w', 'Bb4', false),
+  ('00000000-0000-0000-0000-0000000000e2', 'S w', 'A b', 'e4', true), ('00000000-0000-0000-0000-0000000000e2', 'A b', 'B w', 'e5', false),
+  ('00000000-0000-0000-0000-0000000000e2', 'B w', 'C b', 'Nf3', true), ('00000000-0000-0000-0000-0000000000e2', 'C b', 'D w', 'Nc6', false),
+  ('00000000-0000-0000-0000-0000000000e2', 'D w', 'E b', 'Nc3', true), ('00000000-0000-0000-0000-0000000000e2', 'E b', 'F w', 'Nf6', false),
+  ('00000000-0000-0000-0000-0000000000e2', 'F w', 'J b', 'Bc4', true), ('00000000-0000-0000-0000-0000000000e2', 'J b', 'K w', 'Nxe4', false),
+  ('00000000-0000-0000-0000-0000000000e3', 'S w', 'A b', 'e4', true), ('00000000-0000-0000-0000-0000000000e3', 'A b', 'B w', 'e5', false),
+  ('00000000-0000-0000-0000-0000000000e3', 'B w', 'P b', 'Nc3', true), ('00000000-0000-0000-0000-0000000000e3', 'P b', 'Q w', 'Nc6', false),
+  ('00000000-0000-0000-0000-0000000000e3', 'Q w', 'R b', 'Bb5', true),
+  ('00000000-0000-0000-0000-0000000000e4', 'S w', 'A b', 'e4', false), ('00000000-0000-0000-0000-0000000000e4', 'A b', 'M w', 'c5', true),
+  ('00000000-0000-0000-0000-0000000000e4', 'M w', 'N b', 'Nf3', false), ('00000000-0000-0000-0000-0000000000e4', 'N b', 'O w', 'd6', true);
+
+-- Blancas.
+select pg_temp.addgame('T1', '2026-03-01', 'blitz', 'white', 'T', 1500, 'lichess', '1-0',
+  array['S w','A b','B w','P b','Q w','E b','F w','G b','X w'], array['e4','e5','Nc3','Nc6','Nf3','Nf6','Bb5','Nd4']);
+select pg_temp.addgame('T2', '2026-03-02', 'blitz', 'white', 'T', 1500, 'lichess', '1-0',
+  array['S w','A b','B w','P b','Q w','E b','F w'], array['e4','e5','Nc3','Nc6','Nf3','Nf6']);
+select pg_temp.addgame('END', '2026-03-03', 'blitz', 'white', 'T', 1500, 'lichess', '1-0',
+  array['S w','A b','B w','C b','D w','E b','F w','G b','H w','Y b'], array['e4','e5','Nf3','Nc6','Nc3','Nf6','Bb5','Bb4','Nd5']);
+select pg_temp.addgame('MINE', '2026-03-04', 'blitz', 'white', 'T', 1500, 'lichess', '0-1',
+  array['S w','A b','B w','C b','D w','E b','F w','Z b'], array['e4','e5','Nf3','Nc6','Nc3','Nf6','Bd3']);
+select pg_temp.addgame('W2B', '2026-03-05', 'blitz', 'white', 'T', 1500, 'lichess', '1/2-1/2',
+  array['S w','A b','B w','C b','D w','E b','F w','J b','Y w'], array['e4','e5','Nf3','Nc6','Nc3','Nf6','Bc4','Bc5']);
+select pg_temp.addgame('W3', '2026-03-06', 'blitz', 'white', 'T', 1500, 'lichess', '1-0',
+  array['S w','A b','B w','P b','Q w','R b','Y w'], array['e4','e5','Nc3','Nc6','Bb5','a6']);
+select pg_temp.addgame('RET', '2026-03-07', 'blitz', 'white', 'T', 1500, 'lichess', '1-0',
+  array['S w','A b','B w','Xa b','F w'], array['e4','e5','Nh3','Nf6']);
+select pg_temp.addgame('BK4', '2026-03-08', 'blitz', 'white', 'T', 1500, 'lichess', '1-0',
+  array['S w','A b','M w'], array['e4','c5']);
+-- Negras.
+select pg_temp.addgame('BK1', '2026-03-09', 'blitz', 'black', 'T', 1500, 'lichess', '1-0',
+  array['S w','A b','B w'], array['e4','e5']);
+select pg_temp.addgame('BK2', '2026-03-10', 'blitz', 'black', 'T', 1500, 'lichess', '0-1',
+  array['S w','A b','M w','N b','O w','Y6 b'], array['e4','c5','Nf3','d6','d4']);
+select pg_temp.addgame('BK3', '2026-03-11', 'blitz', 'black', 'T', 1500, 'lichess', '0-1',
+  array['S w','A b','M w','Y4 b'], array['e4','c5','Bc4']);
+-- Sin fila: 1.a3 (0 jugadas de libro), sin posiciones guardadas, sin color, y sin ninguna posición del libro.
+select pg_temp.addgame('NOB', '2026-03-12', 'blitz', 'white', 'T', 1500, 'lichess', '1-0', array['S w','X1 b'], array['a3']);
+select pg_temp.addgame('NOPOS', '2026-03-13', 'blitz', 'white', 'T', 1500, 'lichess', '1-0', null, null);
+select pg_temp.addgame('NOCOLOR', '2026-03-14', 'blitz', null, 'T', 1500, 'lichess', '1-0', array['S w','A b','B w'], array['e4','e5']);
+select pg_temp.addgame('NOBOOK', '2026-03-15', 'blitz', 'white', 'T', 1500, 'lichess', '1-0', array['U1 w','U2 b'], array['x']);
+
+-- Comprueba la fila de una partida; kind null = sin fila.
+create function pg_temp.chk(p_name text, p_kind text, p_ply int, p_epd text, p_expected text[], p_played text, p_bp int, p_rep text) returns void
+language plpgsql as $$
+declare r record; v uuid := (select id from sc where name = p_name);
+begin
+  select * into r from public.game_exits() where game_id = v;
+  if p_kind is null then
+    if found then raise exception '% no debería tener fila y tiene %', p_name, r.kind; end if;
+    return;
+  end if;
+  if not found then raise exception '% debería tener fila', p_name; end if;
+  if r.kind is distinct from p_kind or r.ply is distinct from p_ply or r.epd is distinct from p_epd or r.expected is distinct from p_expected
+     or r.played is distinct from p_played or r.book_plies is distinct from p_bp or r.repertoire_id::text is distinct from p_rep then
+    raise exception '%: salió % ply % epd % expected % played % book_plies % rep %', p_name, r.kind, r.ply, r.epd, r.expected, r.played, r.book_plies, r.repertoire_id;
+  end if;
+end $$;
+
+-- Transposición: Nc3 Nc6 y luego Nf3 llega a E (la de Cuatro caballos) por otro camino. No es salir:
+-- se mira la posición. Se sale más tarde (G, el rival se sale con Nd4) o la partida acaba dentro.
+select pg_temp.chk('T1', 'gap', 8, 'G b', array['Bb4'], 'Nd4', 7, '00000000-0000-0000-0000-0000000000e1');
+select pg_temp.chk('T2', 'inside', 6, 'F w', '{}', null, 6, '00000000-0000-0000-0000-0000000000e1');
+-- Posición del libro sin jugadas: acaba tu libro ('end').
+select pg_temp.chk('END', 'end', 9, 'H w', '{}', 'Nd5', 8, '00000000-0000-0000-0000-0000000000e1');
+-- Dos repertorios con jugadas distintas en F (Bb5 y Bc4): valen las dos y expected las lleva juntas, ordenadas.
+select pg_temp.chk('MINE', 'mine', 7, 'F w', array['Bb5', 'Bc4'], 'Bd3', 6, '00000000-0000-0000-0000-0000000000e1');
+-- Seguir la rama de W2 desde la posición común F: sale en J (rival), solo de W2.
+select pg_temp.chk('W2B', 'gap', 8, 'J b', array['Nxe4'], 'Bc5', 7, '00000000-0000-0000-0000-0000000000e2');
+select pg_temp.chk('W3', 'end', 6, 'R b', '{}', 'a6', 5, '00000000-0000-0000-0000-0000000000e3');
+-- Sale y vuelve al libro: vale la primera salida (jugada 3, desde B, con las jugadas de W1/W2 y W3 juntas).
+select pg_temp.chk('RET', 'mine', 3, 'B w', array['Nc3', 'Nf3'], 'Nh3', 2, '00000000-0000-0000-0000-0000000000e1');
+-- El mismo epd en repertorios de blancas y de negras no se mezcla: A está en los dos libros.
+select pg_temp.chk('BK1', 'mine', 2, 'A b', array['c5'], 'e5', 1, '00000000-0000-0000-0000-0000000000e4');
+select pg_temp.chk('BK4', 'gap', 2, 'A b', array['e5'], 'c5', 1, '00000000-0000-0000-0000-0000000000e1');
+select pg_temp.chk('BK2', 'end', 5, 'O w', '{}', 'd4', 4, '00000000-0000-0000-0000-0000000000e4');
+select pg_temp.chk('BK3', 'gap', 3, 'M w', array['Nf3'], 'Bc4', 2, '00000000-0000-0000-0000-0000000000e4');
+-- Sin fila: book_plies = 0, sin posiciones guardadas, sin color, sin libro.
+select pg_temp.chk('NOB', null, null, null, null, null, null, null);
+select pg_temp.chk('NOPOS', null, null, null, null, null, null, null);
+select pg_temp.chk('NOCOLOR', null, null, null, null, null, null, null);
+select pg_temp.chk('NOBOOK', null, null, null, null, null, null, null);
+
+-- my_games() trae lo mismo y las partidas sin fila salen sin libro.
+do $$ begin
+  assert (select count(*) from public.my_games()) = 15 and (select count(*) from public.my_games() where kind is not null) = 11, 'my_games: 15 partidas, 11 con libro';
+  assert (select kind from public.my_games() g where g.id = (select id from sc where name = 'T1')) = 'gap', 'my_games lleva la salida de game_exits';
+  assert (select count(*) from public.my_games() where kind is null and repertoire_id is null and epd is null) = 4, 'my_games: sin libro, sin pista';
+end $$;
+
+-- p_game_ids y p_epd.
+do $$ declare ids uuid[] := (select array_agg(id) from sc where name in ('T1', 'T2', 'NOB')); begin
+  assert (select count(*) from public.game_exits(ids)) = 2, 'p_game_ids: solo esas partidas (y la que no tiene fila, no)';
+  assert (select count(*) from public.game_exits('{}'::uuid[])) = 0, 'p_game_ids vacío: ninguna';
+  assert (select count(*) from public.game_exits()) = 11, 'sin filtros: todas las que tienen libro';
+  -- p_epd: solo las filas cuya salida es esa posición, aunque otras partidas pasen por ella.
+  assert (select array_agg(g.name order by g.name) from public.game_exits(p_epd => 'F w') e join sc g on g.id = e.game_id) = array['MINE', 'T2'], 'p_epd: salen en F';
+  assert (select array_agg(g.name) from public.game_exits(p_epd => 'G b') e join sc g on g.id = e.game_id) = array['T1'], 'p_epd: END pasa por G pero sale en H';
+  assert (select array_agg(g.name order by g.name) from public.game_exits(p_epd => 'A b') e join sc g on g.id = e.game_id) = array['BK1', 'BK4'], 'p_epd: A, una por color';
+  assert (select count(*) from public.game_exits(p_epd => 'no existe')) = 0, 'p_epd desconocido';
+  assert (select count(*) from public.game_exits(ids, 'F w')) = 1, 'p_game_ids y p_epd juntos';
+end $$;
+
+-- Estadísticas sobre estos datos: agrupadas por posición y color, no por repertorio.
+do $$ declare s jsonb := pg_temp.sj('{}'); o jsonb; begin
+  assert (s->'total'->>'games')::int = 15 and (s->'total'->>'with_book')::int = 11, 'totales';
+  assert (s->'total'->>'mine')::int = 3 and (s->'total'->>'gap')::int = 4 and (s->'total'->>'end')::int = 3 and (s->'total'->>'inside')::int = 1, 'mine, gap, end e inside';
+  assert (s->'counts'->>'mine')::int = 3 and (s->'counts'->>'gaps')::int = 4 and (s->'counts'->>'ends')::int = 3, 'posiciones por lista';
+  assert jsonb_array_length(s->'openings') = 10, 'una apertura por posición y color';
+  assert (select count(*) from jsonb_array_elements(s->'openings') x where x->>'epd' = 'A b') = 2, 'A b: una vez por color';
+  select x into o from jsonb_array_elements(s->'openings') x where x->>'epd' = 'F w';
+  assert (o->>'games')::int = 2 and o->>'user_color' = 'white' and o->>'repertoire_id' = '00000000-0000-0000-0000-0000000000e1', 'F w: dos partidas y la pista de menor id';
+  assert (select count(*) from jsonb_array_elements(s->'mine') x where x->>'epd' = 'A b' and x->>'user_color' = 'black' and x->'expected' = '["c5"]'::jsonb) = 1, 'te sales en A como negras: el libro de las negras';
+  assert (select count(*) from jsonb_array_elements(s->'gaps') x where x->>'epd' = 'A b' and x->>'user_color' = 'white' and x->'expected' = '["e5"]'::jsonb) = 1, 'se sale el rival en A como blancas: el libro de las blancas';
+  assert s->'byRep' = '[]'::jsonb, 'byRep vacío';
+end $$;
+
+-- Filtro por repertorio: entran las partidas cuya posición de salida (o final) está en él.
+--   W1: T1 (G), T2 (F), END (H), MINE (F), RET (B), BK4 (A)   W2: T2, MINE, W2B (J), RET, BK4   W3: W3 (R), RET, BK4
+--   K1 (negras): BK1 (A), BK2 (O), BK3 (M). BK1 sale en A, que también está en W1, pero es de negras: no entra en W1.
+--   W2B sale de W1 hacia W2 y no aparece en W1; T1 y END salen en posiciones solo de W1 y no aparecen en W2.
+do $$ begin
+  assert (pg_temp.sj('{"repertoire":"00000000-0000-0000-0000-0000000000e1"}')->'total'->>'games')::int = 6, 'W1';
+  assert (pg_temp.sj('{"repertoire":"00000000-0000-0000-0000-0000000000e2"}')->'total'->>'games')::int = 5, 'W2';
+  assert (pg_temp.sj('{"repertoire":"00000000-0000-0000-0000-0000000000e3"}')->'total'->>'games')::int = 3, 'W3';
+  assert (pg_temp.sj('{"repertoire":"00000000-0000-0000-0000-0000000000e4"}')->'total'->>'games')::int = 3, 'K1';
+  assert not exists (select 1 from public.stats_games('{"repertoire":"00000000-0000-0000-0000-0000000000e1"}') g join sc on sc.id = g.id where sc.name in ('W2B', 'BK1')), 'W2B no sale en W1, ni BK1 (negras)';
+  assert not exists (select 1 from public.stats_games('{"repertoire":"00000000-0000-0000-0000-0000000000e2"}') g join sc on sc.id = g.id where sc.name in ('T1', 'END')), 'T1 y END no salen en W2';
+  assert (select count(*) from public.stats_games('{"repertoire":"00000000-0000-0000-0000-0000000000e1"}') g join sc on sc.id = g.id where sc.name in ('T2', 'MINE')) = 2
+     and (select count(*) from public.stats_games('{"repertoire":"00000000-0000-0000-0000-0000000000e2"}') g join sc on sc.id = g.id where sc.name in ('T2', 'MINE')) = 2, 'salir en F, que está en dos repertorios: aparece en ambos';
+  assert (public.games_page('{"rep":"00000000-0000-0000-0000-0000000000e1"}')->>'total')::int = 6, 'games_page con repertorio';
+  assert (public.games_page('{"rep":"00000000-0000-0000-0000-0000000000e2"}')->>'total')::int = 5, 'games_page con otro repertorio';
+  assert (public.games_page('{"rep":"-"}')->>'total')::int = 4, 'games_page: sin libro';
+  assert (public.games_page('{"rep":"no-es-un-uuid"}')->>'total')::int = 0, 'games_page: un id que no es uuid no rompe';
+  assert (public.games_page('{}')->>'total')::int = 15 and jsonb_array_length(public.games_page('{}', 0, 3)->'rows') = 3, 'games_page: todas y por páginas';
+  assert (public.games_page('{"kind":"gap"}')->>'total')::int = 4 and (public.games_page('{}')->'sum'->>'end')::int = 3, 'games_page: kind y resumen';
+end $$;
+
+-- El libro es el de hoy: si añades a W2 la jugada Bd3 desde F, MINE ya no se sale en F (Z entra en el libro) y acaba dentro.
+insert into public.repertoire_moves (repertoire_id, from_epd, to_epd, san, ours) values ('00000000-0000-0000-0000-0000000000e2', 'F w', 'Z b', 'Bd3', true);
+select pg_temp.chk('MINE', 'inside', 7, 'Z b', '{}', null, 7, '00000000-0000-0000-0000-0000000000e2');
+delete from public.repertoire_moves where to_epd = 'Z b';
+select pg_temp.chk('MINE', 'mine', 7, 'F w', array['Bb5', 'Bc4'], 'Bd3', 6, '00000000-0000-0000-0000-0000000000e1');
+-- Los repertorios de otro color no cuentan: una jugada nueva en el libro de negras no cambia a las blancas.
+insert into public.repertoire_moves (repertoire_id, from_epd, to_epd, san, ours) values ('00000000-0000-0000-0000-0000000000e4', 'F w', 'Z b', 'Bd3', false);
+select pg_temp.chk('MINE', 'mine', 7, 'F w', array['Bb5', 'Bc4'], 'Bd3', 6, '00000000-0000-0000-0000-0000000000e1');
+delete from public.repertoire_moves where to_epd = 'Z b';
+
+-- Relleno desde la app: las partidas sin posiciones.
+do $$ begin
+  assert public.games_missing_count() = 1 and (select id from public.games_missing_positions()) = (select id from sc where name = 'NOPOS'), 'una partida sin posiciones';
+  insert into public.games (account, pgn) select 'relleno', '1. e4' from generate_series(1, 600);
+  assert public.games_missing_count() = 601, 'las cuenta todas';
+  assert (select count(*) from public.games_missing_positions(1000)) = 500 and (select count(*) from public.games_missing_positions(0)) = 1
+     and (select count(*) from public.games_missing_positions(-3)) = 1 and (select count(*) from public.games_missing_positions()) = 200, 'el límite va de 1 a 500 (200 por defecto)';
+  delete from public.games where account = 'relleno';
+end $$;
+
+-- Las posiciones solo se guardan con coherencia y se borran con la partida.
+do $$ begin
+  begin
+    insert into public.game_positions (game_id, epds, sans) values ((select id from sc where name = 'NOPOS'), array['S w', 'A b'], array['e4', 'e5']);
+    assert false, 'epds y sans con longitudes incoherentes';
+  exception when check_violation then null; end;
+  delete from public.games where id = (select id from sc where name = 'NOB');
+  assert not exists (select 1 from public.game_positions where game_id = (select id from sc where name = 'NOB')), 'al borrar la partida se borran sus posiciones';
+end $$;
+
+select set_config('tests.nopos', (select id::text from sc where name = 'NOPOS'), false);
+-- RLS: con otro usuario no se ven las posiciones ajenas, ni sus salidas; con permiso (game_access_grants) las
+-- posiciones se ven (solo lectura) pero game_exits() sigue siendo solo de quien llama.
+set role authenticated;
+set tests.uid = '00000000-0000-0000-0000-00000000000e';
+do $$ begin
+  assert (select count(*) from public.game_positions) = 0, 'RLS: otro usuario no ve posiciones ajenas';
+  assert (select count(*) from public.game_exits()) = 0 and (select count(*) from public.my_games()) = 0 and public.games_missing_count() = 0, 'RLS: sin partidas propias, nada';
+  begin
+    insert into public.game_positions (game_id, user_id, epds, sans) values (current_setting('tests.nopos')::uuid, '00000000-0000-0000-0000-00000000000f', array['S w'], '{}');
+    assert false, 'RLS: no se puede escribir en nombre de otro';
+  exception when insufficient_privilege then null; end;
+  -- Con su propio user_id, pero de una partida ajena (la de otro usuario): tampoco.
+  begin
+    insert into public.game_positions (game_id, epds, sans) values (current_setting('tests.nopos')::uuid, array['S w'], '{}');
+    assert false, 'RLS: no se pueden guardar posiciones de una partida ajena';
+  exception when insufficient_privilege then null; end;
+end $$;
+set tests.uid = '00000000-0000-0000-0000-00000000000f';
+do $$ begin
+  assert (select count(*) from public.game_positions) = 13, 'RLS: las mías sí';
+  -- Y de una partida mía se pueden guardar (y borrar).
+  insert into public.game_positions (game_id, epds, sans) values (current_setting('tests.nopos')::uuid, array['S w'], '{}');
+  assert (select count(*) from public.game_positions) = 14, 'RLS: de una partida mía sí se guardan';
+  delete from public.game_positions where game_id = current_setting('tests.nopos')::uuid;
+  assert (select count(*) from public.game_exits()) = 11, 'RLS: el dueño ve sus salidas (con el rol authenticated)';
+end $$;
+reset role;
+insert into public.game_access_grants values ('00000000-0000-0000-0000-00000000000f', '00000000-0000-0000-0000-00000000000e', null);
+set role authenticated;
+set tests.uid = '00000000-0000-0000-0000-00000000000e';
+do $$ begin
+  assert (select count(*) from public.game_positions) = 13, 'RLS: con permiso del alumno, el profesor las ve';
+  assert (select count(*) from public.game_exits()) = 0, 'RLS: game_exits() es solo de quien llama';
+end $$;
+reset role;
+reset tests.uid;
+delete from public.game_access_grants;
+
+-- Partidas largas (más de 30 posiciones: el cálculo mira primero las 30 primeras y, si no se resuelve, la partida entera).
+--   W9: una línea de 45 jugadas S -l1-> L1 -l2-> L2 ... L45 (L1 es 'L1 b': tras k jugadas mueven blancas si k es par)
+insert into public.repertoires values ('00000000-0000-0000-0000-0000000000e9', 'white');
+insert into public.repertoire_moves (repertoire_id, from_epd, to_epd, san, ours)
+select '00000000-0000-0000-0000-0000000000e9', case when k = 0 then 'S w' else 'L' || k || case when k % 2 = 0 then ' w' else ' b' end end,
+       'L' || (k + 1) || case when (k + 1) % 2 = 0 then ' w' else ' b' end, 'l' || (k + 1), k % 2 = 0
+  from generate_series(0, 44) k;
+create function pg_temp.lpos(a int, b int) returns text[] language sql as
+$$ select array_agg('L' || k || case when k % 2 = 0 then ' w' else ' b' end order by k) from generate_series(a, b) k $$;
+create function pg_temp.lsans(a int, b int) returns text[] language sql as
+$$ select array_agg('l' || k order by k) from generate_series(a, b) k $$;
+select pg_temp.addgame('LONG1', '2026-03-20', 'blitz', 'white', 'T', 1500, 'lichess', '1-0', array['S w'] || pg_temp.lpos(1, 39), pg_temp.lsans(1, 39));
+select pg_temp.addgame('LONG2', '2026-03-21', 'blitz', 'white', 'T', 1500, 'lichess', '1-0', array['S w'] || pg_temp.lpos(1, 34) || array['X35 b'], pg_temp.lsans(1, 34) || array['zz']);
+-- Entrada tardía: 31 posiciones fuera del libro, luego L31 a L35 y se sale.
+select pg_temp.addgame('LONG3', '2026-03-22', 'blitz', 'white', 'T', 1500, 'lichess', '1-0',
+  (select array_agg('Q' || k || case when k % 2 = 1 then ' w' else ' b' end order by k) from generate_series(1, 31) k) || pg_temp.lpos(31, 35) || array['X37 w'],
+  (select array_agg('q' || k order by k) from generate_series(1, 31) k) || pg_temp.lsans(32, 35) || array['zz']);
+select pg_temp.chk('LONG1', 'inside', 39, 'L39 b', '{}', null, 39, '00000000-0000-0000-0000-0000000000e9');
+select pg_temp.chk('LONG2', 'mine', 35, 'L34 w', array['l35'], 'zz', 34, '00000000-0000-0000-0000-0000000000e9');
+select pg_temp.chk('LONG3', 'gap', 36, 'L35 b', array['l36'], 'zz', 4, '00000000-0000-0000-0000-0000000000e9');
+delete from public.games where id in (select id from sc where name like 'LONG%');
+delete from public.repertoires where id = '00000000-0000-0000-0000-0000000000e9';
+
+-- Un repertorio que no empieza en la posición inicial (K2: después de 1.d4, para negras): la entrada es la
+-- segunda posición y lo anterior no cuenta. Sin K1, las negras solo tienen K2.
+--   K2: D4 -d5-> D5 -c4-> D6 -e6-> D7 -Nf3-> D8
+delete from public.repertoires where id = '00000000-0000-0000-0000-0000000000e4';
+insert into public.repertoires values ('00000000-0000-0000-0000-0000000000e5', 'black');
+insert into public.repertoire_moves (repertoire_id, from_epd, to_epd, san, ours) values
+  ('00000000-0000-0000-0000-0000000000e5', 'D4 b', 'D5 w', 'd5', true), ('00000000-0000-0000-0000-0000000000e5', 'D5 w', 'D6 b', 'c4', false),
+  ('00000000-0000-0000-0000-0000000000e5', 'D6 b', 'D7 w', 'e6', true), ('00000000-0000-0000-0000-0000000000e5', 'D7 w', 'D8 b', 'Nf3', false);
+select pg_temp.addgame('EN1', '2026-04-01', 'blitz', 'black', 'T', 1500, 'lichess', '1-0',
+  array['S w','D4 b','D5 w','D6 b','D7 w','Y6 b'], array['d4','d5','c4','e6','Bg5']);
+select pg_temp.addgame('EN2', '2026-04-02', 'blitz', 'black', 'T', 1500, 'lichess', '1-0', array['S w','D4 b'], array['d4']);
+select pg_temp.addgame('EN3', '2026-04-03', 'blitz', 'black', 'T', 1500, 'lichess', '1-0', array['S w','D4 b','D5 w','D6 b'], array['d4','d5','c4']);
+select pg_temp.addgame('EN4', '2026-04-04', 'blitz', 'black', 'T', 1500, 'lichess', '1-0', array['S w','D4 b','Y3 w'], array['d4','Nf6']);
+select pg_temp.chk('EN1', 'gap', 5, 'D7 w', array['Nf3'], 'Bg5', 3, '00000000-0000-0000-0000-0000000000e5');
+select pg_temp.chk('EN2', null, null, null, null, null, null, null);
+select pg_temp.chk('EN3', 'inside', 3, 'D6 b', '{}', null, 2, '00000000-0000-0000-0000-0000000000e5');
+select pg_temp.chk('EN4', null, null, null, null, null, null, null);
+select pg_temp.chk('BK1', null, null, null, null, null, null, null);
+select pg_temp.chk('BK2', null, null, null, null, null, null, null);
+
+delete from public.games;
+delete from public.repertoires;
+delete from sc;
 
 -- Lo que no cubres (migración 20261215). Tres repertorios: B1 y B2 (blancas) y N1 (negras). Posiciones con nombres
 -- inventados cuyo segundo campo dice a quién le toca. S = la inicial.
@@ -231,18 +576,18 @@ begin
   delete from public.explorer_cache where epd like 'L%';
 end $$;
 
--- Quién puede llamarlas: usuarios con sesión, no anónimos.
-do $$ begin
-  assert has_function_privilege('authenticated', 'public.uncovered_summary(jsonb)', 'execute') and not has_function_privilege('anon', 'public.uncovered_summary(jsonb)', 'execute'), 'uncovered_summary';
-  assert (select prosecdef from pg_proc where oid = 'public.uncovered_summary(jsonb)'::regprocedure) = false, 'uncovered_summary con los permisos de quien llama';
+
+-- Quién puede llamarlas: usuarios con sesión, no anónimos; con los permisos de quien llama (no security definer).
+do $$ declare f text; begin
+  foreach f in array array['public.uncovered_summary(jsonb)', 'public.stats_summary(jsonb)', 'public.stats_progress(jsonb, text)', 'public.study_summary(jsonb)',
+                           'public.stats_games(jsonb)', 'public.my_games()', 'public.games_page(jsonb, integer, integer)', 'public.game_exits(uuid[], text)',
+                           'public.games_missing_positions(integer)', 'public.games_missing_count()'] loop
+    assert has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'), f;
+    assert (select prosecdef from pg_proc where oid = f::regprocedure) = false, f || ' con los permisos de quien llama';
+  end loop;
+  assert (select relrowsecurity from pg_class where oid = 'public.game_positions'::regclass), 'game_positions con RLS';
+  assert has_table_privilege('authenticated', 'public.game_positions', 'select') and not has_table_privilege('anon', 'public.game_positions', 'select'), 'permisos de game_positions';
 end $$;
 
--- Quién puede llamarlas: usuarios con sesión, no anónimos.
-do $$ begin
-  assert has_function_privilege('authenticated', 'public.stats_summary(jsonb)', 'execute') and not has_function_privilege('anon', 'public.stats_summary(jsonb)', 'execute'), 'stats_summary';
-  assert has_function_privilege('authenticated', 'public.stats_progress(jsonb, text)', 'execute') and not has_function_privilege('anon', 'public.stats_progress(jsonb, text)', 'execute'), 'stats_progress';
-  assert has_function_privilege('authenticated', 'public.study_summary(jsonb)', 'execute') and not has_function_privilege('anon', 'public.study_summary(jsonb)', 'execute'), 'study_summary';
-  assert has_function_privilege('authenticated', 'public.stats_games(jsonb)', 'execute') and not has_function_privilege('anon', 'public.stats_games(jsonb)', 'execute'), 'stats_games';
-end $$;
-
+\o
 \echo 'Estadísticas: todas las pruebas pasan'

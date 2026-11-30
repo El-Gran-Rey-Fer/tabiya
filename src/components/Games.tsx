@@ -4,7 +4,7 @@ import { Modal } from './Modal';
 import { outcome, parseGames, playerNames, speedLabel, type ParsedGame, type Speed } from '../lib/games';
 import i18n, { t as tr } from '../i18n';
 import {
-  addAccount, DEFAULT_LICHESS, fetchLichessGames, type LichessOptions, importGames, listAccounts, gamesPage, gamesFacets, loadAllRepertoires, recomputeDeviations, removeAccount,
+  addAccount, DEFAULT_LICHESS, fetchLichessGames, type LichessOptions, importGames, listAccounts, gamesPage, gamesFacets, removeAccount, usePositionsProgress,
   type Account, type ImportResult, type StoredGame, type GamesPage,
 } from '../lib/gamesStore';
 import { listRepertoires, type RepertoireSummary } from '../lib/store';
@@ -13,6 +13,7 @@ import { needsOnline, useOnline } from '../lib/useOnline';
 import { fmtSan } from '../lib/notation';
 import { onSettingsPulled, readSetting, saveSetting } from '../lib/settingsSync';
 import { MiniBoard } from './MiniBoard';
+import { useOpenAt } from './PickRepertoire';
 import { GameViewer } from './GameViewer';
 import { epdToFen } from '../lib/store';
 
@@ -69,20 +70,39 @@ export function Games({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
 
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
-  const loadPage = useCallback(async (f: Filters) => {
-    const p = await gamesPage(f, 0, PAGE);
-    if (filtersRef.current === f) setPage(p); // si cambiaron los filtros mientras tanto, se queda la última
+  // Cada carga de la lista (filtros nuevos, recarga del relleno, importación) es una "consulta": solo la última manda.
+  // Una respuesta vieja (incluida la de "ver más") se descarta en vez de mezclarse con la lista nueva.
+  const queryRef = useRef(0);
+  const loadedRef = useRef(0);
+  /** keep: recarga sin volver a la primera página (se piden tantas filas como ya se enseñaban) */
+  const loadPage = useCallback(async (f: Filters, keep = false) => {
+    const token = ++queryRef.current;
+    const p = await gamesPage(f, 0, keep ? Math.max(PAGE, loadedRef.current) : PAGE);
+    if (queryRef.current === token) setPage(p);
   }, []);
   const refresh = useCallback(async () => {
     // Las cuentas y los repertorios llegan enseguida; las partidas, aparte.
     const rest = Promise.all([listAccounts(), listRepertoires()]).then(([a, r]) => { setAccounts(a); setReps(r); });
-    const g = Promise.all([loadPage(filtersRef.current), gamesFacets().then(setFacets)]);
+    const g = Promise.all([loadPage(filtersRef.current, true), gamesFacets().then(setFacets)]);
     try { await Promise.all([rest, g]); } catch (e) { setError(msg(e)); }
   }, [loadPage]);
   useEffect(() => { refresh(); }, [refresh]);
 
+  // Mientras se rellenan las posiciones de las partidas antiguas, la lista cambia: se recarga sola cada tanto y al acabar.
+  const fill = usePositionsProgress();
+  const seenReloads = useRef(fill.reloads);
+  useEffect(() => {
+    if (fill.reloads === seenReloads.current) return;
+    seenReloads.current = fill.reloads;
+    void refresh();
+  }, [fill.reloads, refresh]);
+
   const identities = useMemo(() => (accounts ?? []).map((a) => a.value), [accounts]);
-  const repName = useMemo(() => new Map(reps.map((r) => [r.id, r.name])), [reps]);
+  // La posición puede estar en varios repertorios del color de la partida: con uno se abre, con varios se pregunta.
+  const { go, picker } = useOpenAt({
+    open: (r, e) => { setViewing(null); onOpenAt(r, e); },
+    train: onTrainAt ? (r, e) => { setViewing(null); onTrainAt(r, e); } : undefined,
+  });
 
   async function run(label: string, fn: () => Promise<void>) {
     setBusy(label); setError(null);
@@ -90,8 +110,7 @@ export function Games({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
   }
 
   async function doImport(parsed: ParsedGame[], ids: string[], source: 'pgn' | 'lichess', from: string) {
-    const loaded = await loadAllRepertoires(reps);
-    const r = await importGames(parsed, ids, loaded, { source, toReview });
+    const r = await importGames(parsed, ids, { source, toReview });
     setLast({ ...r, from });
   }
 
@@ -136,14 +155,16 @@ export function Games({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
   const gameAccounts = facets.accounts;
   const sum = page?.sum ?? { win: 0, draw: 0, loss: 0, mine: 0, gap: 0, end: 0, inside: 0 };
   const games = page?.rows ?? null;
+  loadedRef.current = page?.rows.length ?? 0;
   const filtered = JSON.stringify(filters) !== JSON.stringify(ALL);
   async function more() {
     if (!page) return;
     setLoadingMore(true);
     try {
-      const f = filtersRef.current;
-      const next = await gamesPage(f, page.rows.length, PAGE_MORE);
-      if (filtersRef.current === f) setPage({ ...page, rows: [...page.rows, ...next.rows] });
+      const token = queryRef.current;
+      const next = await gamesPage(filtersRef.current, page.rows.length, PAGE_MORE);
+      // Si mientras tanto llegó otra consulta (filtros, recarga del relleno), estas filas son de la lista vieja.
+      if (queryRef.current === token) setPage((p) => (p ? { ...p, rows: [...p.rows, ...next.rows] } : p));
     } catch (e) { setError(msg(e)); } finally { setLoadingMore(false); }
   }
 
@@ -183,12 +204,10 @@ export function Games({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
         </label>
         <label className="muted"><input type="checkbox" checked={toReview} onChange={(e) => { setToReview(e.target.checked); saveSetting('tabiya-desviaciones-al-repaso', e.target.checked ? '1' : '0'); }} /> {t('partidas.alRepaso')}</label>
-        <button disabled={!online || !!busy || !page?.total} title={offline ?? t('partidas.recalcularTitulo')}
-          onClick={() => run(t('partidas.recalculando'), async () => recomputeDeviations(await loadAllRepertoires(reps), (done, total) => setBusy(t('partidas.recalculandoN', { done, total }))))}>
-          {t('partidas.recalcular')}
-        </button>
       </div>
 
+      {fill.running && <p className="muted preparando">{t('partidas.preparando', { done: fill.done, total: fill.total })}</p>}
+      {fill.error && <p className="error">{fill.error}</p>}
       {busy && <p className="muted">{busy}</p>}
       {last && !busy && (
         <p className="ok">
@@ -228,10 +247,9 @@ export function Games({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
                   <span className="game-opp">{g.opponent ?? '?'}{g.opponent_elo ? ` (${g.opponent_elo})` : ''}</span>
                   <span className="muted">{g.speed ? speedLabel(g.speed) : ''}</span>
                   <span className={o === 'win' ? 'ok' : o === 'loss' ? 'error' : 'muted'}>{o ? outcomeLabel(o) : g.result ?? ''}</span>
-                  <span className="muted">{d ? repName.get(d.repertoire_id) : ''}</span>
                   <span className={`game-dev ${d?.kind ?? ''}`}>{deviationText(d)}</span>
                   <button className="link" onClick={() => setViewing(g)}>{t('visor.verPartida')}</button>
-                  {d && repName.has(d.repertoire_id) && <button className="link" onClick={() => onOpenAt(d.repertoire_id, d.epd)}>{t('partidas.verEnRepertorio')}</button>}
+                  {d && g.user_color && <button className="link" onClick={() => void go('open', d.epd, g.user_color!, d.repertoire_id)}>{t('partidas.verEnRepertorio')}</button>}
                   {g.source === 'lichess' && g.source_id && <a className="muted" href={`https://lichess.org/${g.source_id}`} target="_blank" rel="noreferrer">{t('partidas.lichessEnlace')}</a>}
                 </li>
               );
@@ -248,8 +266,9 @@ export function Games({ onOpenAt, onTrainAt }: { onOpenAt: (repertoireId: string
       )}
       {page && page.total === 0 && !filtered && !busy && <p className="muted">{t('partidas.vacio')}</p>}
 
-      {viewing && <GameViewer game={viewing} repName={viewing.deviation ? repName.get(viewing.deviation.repertoire_id) : undefined}
-        onClose={() => setViewing(null)} onOpenAt={(r, e) => { setViewing(null); onOpenAt(r, e); }} onTrainAt={onTrainAt ? (r, e) => { setViewing(null); onTrainAt(r, e); } : undefined} />}
+      {viewing && <GameViewer game={viewing} onClose={() => setViewing(null)}
+        onOpenAt={(epd, color, hint) => void go('open', epd, color, hint)} onTrainAt={onTrainAt ? (epd, color, hint) => void go('train', epd, color, hint) : undefined} />}
+      {picker}
       {dlFor && (
         <LichessModal account={dlFor.value} initial={readOpts(dlFor.value) ?? DEFAULT_LICHESS} onClose={() => setDlFor(null)}
           onGo={(o) => { const a = dlFor; setDlFor(null); syncLichess(a, o); }} />

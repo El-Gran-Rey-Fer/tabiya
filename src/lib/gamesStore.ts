@@ -1,11 +1,14 @@
 import { t } from '../i18n';
-// Partidas en Supabase: cuentas, importación, desviaciones y fallos al repaso.
+// Partidas en Supabase: cuentas, importación, posiciones de cada partida y fallos al repaso.
+// Dónde se sale cada partida del libro lo calcula el servidor (game_exits), siempre con el libro de hoy.
 
+import { useSyncExternalStore } from 'react';
 import { supabase } from './supabase';
-import { bestRepertoire, fingerprint, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
+import { fingerprint, gamePositions, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
 import type { Color, Repertoire } from './repertoire';
 import { cardKey, grade, type CardRow } from './srs';
-import { cached, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
+import { cached, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
+import { isNetworkError } from './local';
 
 function db() {
   if (!supabase) throw new Error(t('errores.sinSupabase'));
@@ -91,7 +94,7 @@ export interface ImportResult { added: number; duplicates: number; notMine: numb
 
 interface LoadedRep { id: string; name: string; rep: Repertoire }
 
-export async function loadAllRepertoires(list: RepertoireSummary[]): Promise<LoadedRep[]> {
+async function loadAllRepertoires(list: RepertoireSummary[]): Promise<LoadedRep[]> {
   const out: LoadedRep[] = [];
   for (const r of list) {
     const { repertoire } = await loadRepertoire(r.id);
@@ -111,13 +114,83 @@ async function stableUuid(text: string) {
 
 const gameTime = (g: ParsedGame) => (g.playedAt ? new Date(g.playedAt) : g.date ? new Date(`${g.date}T12:00:00Z`) : undefined);
 
+/** Una salida tuya del libro (kind 'mine') en una partida recién importada. */
+export interface BookExit { gameId: string; color: Color; epd: string; played: string | null; at: Date }
+/** Una jugada tuya del libro que cuenta como fallo, en el repertorio al que se apunta el repaso. */
+export interface ReviewFailure { gameId: string; repId: string; epd: string; to: string; at: Date; played: string | null }
+
 /**
- * Guarda las partidas tuyas (según tus cuentas y nombres), con el repertorio
- * que mejor encaja y dónde se salieron del libro. Las repetidas se ignoran.
- * Con toReview, cada vez que te saliste tú del libro esa posición cuenta como
- * fallo y vuelve antes al repaso (si la partida es posterior a tu último repaso).
+ * Qué fallos se registran al importar. De las salidas tuyas, por posición y color solo la más
+ * reciente (por fecha de partida). En esa posición falla cada jugada tuya (`ours`) del libro de ese
+ * color: los repertorios de ese color unidos, sin repetir por destino; el repaso se apunta al primer
+ * repertorio (menor id) que tenga esa jugada.
  */
-export async function importGames(parsed: ParsedGame[], identities: string[], reps: LoadedRep[], opts: { source: 'pgn' | 'lichess'; toReview: boolean }): Promise<ImportResult> {
+export function reviewFailures(exits: BookExit[], reps: { id: string; rep: Repertoire }[]): ReviewFailure[] {
+  const latest = new Map<string, BookExit>();
+  for (const x of exits) {
+    const k = `${x.color} ${x.epd}`;
+    const prev = latest.get(k);
+    if (!prev || prev.at < x.at) latest.set(k, x);
+  }
+  const sorted = [...reps].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const out: ReviewFailure[] = [];
+  for (const x of latest.values()) {
+    const seen = new Set<string>();
+    for (const r of sorted) {
+      if (r.rep.color !== x.color) continue;
+      for (const m of r.rep.moves.get(x.epd) ?? []) {
+        if (!m.ours || seen.has(m.to)) continue;
+        seen.add(m.to);
+        out.push({ gameId: x.gameId, repId: r.id, epd: x.epd, to: m.to, at: x.at, played: x.played });
+      }
+    }
+  }
+  return out;
+}
+
+const chunks = <T,>(list: T[], n: number) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+
+export interface PositionsRow { game_id: string; epds: string[]; sans: string[] }
+
+/**
+ * La fila de posiciones de una partida. Si el PGN no se puede leer entero (jugada ilegal, jugada nula...),
+ * solo se guarda la posición inicial: el servidor la deja sin libro en vez de dar por buena una partida
+ * cortada (que saldría como "dentro del libro" sin serlo).
+ */
+export function positionsRow(gameId: string, pgn: string): PositionsRow {
+  const p = gamePositions(pgn);
+  return p.complete ? { game_id: gameId, epds: p.epds, sans: p.sans } : { game_id: gameId, epds: p.epds.slice(0, 1), sans: [] };
+}
+
+/** Trozo de subida de posiciones: un upsert de 200 partidas pesaba ~1 MB y un 413 dejaría el relleno en error para siempre. */
+const SAVE_CHUNK = 50;
+
+/** Guarda las posiciones de las partidas (para que el servidor calcule dónde se salen del libro). */
+async function savePositions(rows: PositionsRow[]) {
+  for (const part of chunks(rows, SAVE_CHUNK)) {
+    const { error } = await db().from('game_positions').upsert(part, { onConflict: 'game_id' });
+    if (error) throw error;
+  }
+}
+
+/** Dónde sale del libro cada una de esas partidas (las que tienen libro), calculado en el servidor. */
+async function fetchExits(ids: string[]): Promise<{ game_id: string; kind: GameDeviation['kind']; epd: string; played: string | null }[]> {
+  const out: { game_id: string; kind: GameDeviation['kind']; epd: string; played: string | null }[] = [];
+  for (const part of chunks(ids, 200)) {
+    const { data, error } = await db().rpc('game_exits', { p_game_ids: part });
+    if (error) throw error;
+    out.push(...((data ?? []) as typeof out));
+  }
+  return out;
+}
+
+/**
+ * Guarda las partidas tuyas (según tus cuentas y nombres), con sus posiciones. Las repetidas se ignoran.
+ * Dónde se salió cada una del libro lo calcula el servidor; `withRepertoire` cuenta las que tienen libro.
+ * Con toReview, cada vez que te saliste tú del libro esa posición cuenta como fallo y vuelve antes al
+ * repaso (si la partida es posterior a tu último repaso).
+ */
+export async function importGames(parsed: ParsedGame[], identities: string[], opts: { source: 'pgn' | 'lichess'; toReview: boolean }): Promise<ImportResult> {
   const result: ImportResult = { added: 0, duplicates: 0, notMine: 0, withRepertoire: 0, toReview: 0 };
   const mine: { g: ParsedGame; color: Color; account: string; sourceId: string }[] = [];
   for (const g of parsed) {
@@ -127,10 +200,8 @@ export async function importGames(parsed: ParsedGame[], identities: string[], re
     mine.push({ g, color, account: color === 'white' ? g.white : g.black, sourceId });
   }
 
-  let cards: Map<string, CardRow> | undefined;
-  const latestMine = new Map<string, { repId: string; epd: string; at: Date; gameId: string; played: string | null }>();
-  for (let i = 0; i < mine.length; i += 200) {
-    const chunk = mine.slice(i, i + 200);
+  const exits: BookExit[] = [];
+  for (const chunk of chunks(mine, 200)) {
     const rows = chunk.map(({ g, color, account, sourceId }) => ({
       pgn: g.pgn, played_at: g.date ?? null, played_ts: g.playedAt ?? null, time_control: g.timeControl ?? null,
       speed: g.speed ?? null, user_color: color, account,
@@ -146,93 +217,159 @@ export async function importGames(parsed: ParsedGame[], identities: string[], re
     result.added += inserted.size;
     result.duplicates += chunk.length - inserted.size;
 
-    const devRows: Record<string, unknown>[] = [];
+    const fresh = new Map<string, { color: Color; at: Date | undefined }>();
+    const positions: PositionsRow[] = [];
     for (const m of chunk) {
       const id = inserted.get(m.sourceId);
       if (!id) continue;
-      const best = bestRepertoire(reps, m.color, m.g.pgn);
-      if (!best) continue;
-      result.withRepertoire++;
-      devRows.push(devRow(id, best.item.id, best.dev));
-      const at = gameTime(m.g);
-      if (opts.toReview && best.dev.kind === 'mine' && at) {
-        // Por posición, solo la desviación más reciente (se aplica al final).
-        const k = `${best.item.id} ${best.dev.epd}`;
-        const prev = latestMine.get(k);
-        if (!prev || prev.at < at) latestMine.set(k, { repId: best.item.id, epd: best.dev.epd, at, gameId: id, played: best.dev.played ?? null });
-      }
+      fresh.set(id, { color: m.color, at: gameTime(m.g) });
+      positions.push(positionsRow(id, m.g.pgn));
     }
-    if (devRows.length) {
-      const { error: e } = await db().from('game_deviations').upsert(devRows, { onConflict: 'game_id,repertoire_id' });
-      if (e) throw e;
+    if (!positions.length) continue;
+    await savePositions(positions);
+    const found = await fetchExits([...fresh.keys()]);
+    result.withRepertoire += found.length;
+    if (!opts.toReview) continue;
+    for (const x of found) {
+      const g = fresh.get(x.game_id);
+      if (x.kind === 'mine' && g?.at) exits.push({ gameId: x.game_id, color: g.color, epd: x.epd, played: x.played, at: g.at });
     }
   }
-  // Que tus desviaciones vuelvan al repaso: una vez por posición, con la partida
-  // más reciente, y solo si es posterior a tu último repaso de esa posición.
-  // Cuenta como fallo de cada jugada tuya del libro en esa posición (no jugaste ninguna).
-  for (const d of latestMine.values()) {
-    cards ??= await loadCards();
-    const rep = reps.find((r) => r.id === d.repId)?.rep;
-    const book = (rep?.moves.get(d.epd) ?? []).filter((m) => m.ours);
-    let any = false;
-    for (const m of book) {
-      const k = cardKey(d.epd, m.to);
-      const prev = cards.get(k);
-      const last = prev?.fsrs?.last_review ? new Date(prev.fsrs.last_review) : undefined;
-      if (last && last >= d.at) continue;
-      const row = grade(prev, d.epd, false, d.at, m.to);
-      // Que vuelva ya al repaso, aunque la partida sea antigua.
-      const due = new Date(Math.min(new Date(row.due!).getTime(), Date.now()));
-      const card = { ...row, due: due.toISOString(), fsrs: row.fsrs ? { ...row.fsrs, due } : null };
-      cards.set(k, card);
-      await saveReview(d.repId, card, {
-        correct: false, source: 'game', responseMs: 0, at: d.at, played: d.played ?? undefined,
-        id: await stableUuid(`${d.gameId}:${d.repId}:${m.to}`),
-      });
-      any = true;
-    }
-    if (any) result.toReview++;
+  if (!exits.length) return result;
+
+  // Que tus salidas vuelvan al repaso: una vez por posición, con la partida más reciente, y solo si es
+  // posterior a tu último repaso de esa posición. Cuenta como fallo de cada jugada tuya del libro en esa
+  // posición (no jugaste ninguna).
+  const failures = reviewFailures(exits, await loadAllRepertoires(await listRepertoires()));
+  const cards: Map<string, CardRow> = await loadCards();
+  const counted = new Set<string>();
+  for (const f of failures) {
+    const k = cardKey(f.epd, f.to);
+    const prev = cards.get(k);
+    const last = prev?.fsrs?.last_review ? new Date(prev.fsrs.last_review) : undefined;
+    if (last && last >= f.at) continue;
+    const row = grade(prev, f.epd, false, f.at, f.to);
+    // Que vuelva ya al repaso, aunque la partida sea antigua.
+    const due = new Date(Math.min(new Date(row.due!).getTime(), Date.now()));
+    const card = { ...row, due: due.toISOString(), fsrs: row.fsrs ? { ...row.fsrs, due } : null };
+    cards.set(k, card);
+    await saveReview(f.repId, card, {
+      correct: false, source: 'game', responseMs: 0, at: f.at, played: f.played ?? undefined,
+      id: await stableUuid(`${f.gameId}:${f.repId}:${f.to}`),
+    });
+    counted.add(`${f.gameId} ${f.epd}`);
   }
+  result.toReview = counted.size;
   return result;
 }
 
-const devRow = (gameId: string, repId: string, d: GameDeviation) => ({
-  game_id: gameId, repertoire_id: repId, kind: d.kind, ply: d.ply, epd: d.epd,
-  expected: d.expected, played: d.played, book_plies: d.bookPlies,
-});
+// --- Relleno de posiciones ----------------------------------------------------
+// Las partidas importadas antes de este cambio no tienen sus posiciones guardadas. La app las rellena
+// sola, una vez, desde el PGN de cada una, en trozos y cediendo el hilo entre ellos.
 
-/** Vuelve a calcular a qué repertorio pertenece cada partida (tras cambiar tus repertorios). */
-export async function recomputeDeviations(reps: LoadedRep[], onProgress?: (done: number, total: number) => void) {
-  const games = await fetchGamePgns();
-  const { error } = await db().from('game_deviations').delete().not('game_id', 'is', null);
-  if (error) throw error;
-  const rows: Record<string, unknown>[] = [];
-  games.forEach((g, i) => {
-    const best = g.user_color ? bestRepertoire(reps, g.user_color, g.pgn) : undefined;
-    if (best) rows.push(devRow(g.id, best.item.id, best.dev));
-    if (i % 50 === 0) onProgress?.(i, games.length);
-  });
-  for (let i = 0; i < rows.length; i += 500) {
-    const { error: e } = await db().from('game_deviations').insert(rows.slice(i, i + 500));
-    if (e) throw e;
-  }
+export interface PositionsProgress {
+  total: number; done: number; running: boolean;
+  /** Sube cada ~2000 partidas y al acabar: las pantallas que lo leen vuelven a cargar sus datos */
+  reloads: number;
+  /** Un fallo que no es de red (los de red se reintentan en la sesión siguiente) */
+  error: string | null;
+}
+const IDLE: PositionsProgress = { total: 0, done: 0, running: false, reloads: 0, error: null };
+let state: PositionsProgress = IDLE;
+const listeners = new Set<() => void>();
+function setState(p: Partial<PositionsProgress>) { state = { ...state, ...p }; listeners.forEach((fn) => fn()); }
+
+export const getPositionsProgress = () => state;
+export function subscribePositions(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
+/** Cómo va el relleno (para el aviso en Partidas y Estadísticas). */
+export function usePositionsProgress(): PositionsProgress {
+  return useSyncExternalStore(subscribePositions, getPositionsProgress, getPositionsProgress);
 }
 
-/** Solo para recalcular: el PGN de cada partida, por páginas. */
-async function fetchGamePgns(): Promise<{ id: string; pgn: string; user_color: Color | null }[]> {
-  const { data: u } = await db().auth.getSession();
-  const uid = u.session?.user.id;
-  const out: { id: string; pgn: string; user_color: Color | null }[] = [];
-  for (let from = 0; ; from += 1000) {
-    let q = db().from('games').select('id, pgn, user_color').order('id').range(from, from + 999);
-    if (uid) q = q.eq('user_id', uid);
-    const { data, error } = await q;
+export interface BackfillDeps {
+  count: () => Promise<number>;
+  missing: (limit: number) => Promise<{ id: string; pgn: string }[]>;
+  save: (rows: PositionsRow[]) => Promise<void>;
+  online: () => boolean;
+  /** Cede el hilo para que la pantalla no se congele */
+  yieldThread: () => Promise<void>;
+}
+
+const BACKFILL_CHUNK = 200;
+/** Cada cuántas partidas se cede el hilo dentro de un trozo (en el móvil, leer 200 PGN seguidos congela la pantalla) */
+const YIELD_EVERY = 20;
+const RELOAD_EVERY = 2000;
+/** Usuarios cuyo relleno ya acabó en esta pestaña (otra cuenta en la misma pestaña sí se rellena) */
+const finishedFor = new Set<string>();
+
+/** Cede el hilo: scheduler.yield si existe; si no, un setTimeout 0. */
+const yieldNow = (): Promise<void> => {
+  const sch = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  return sch?.yield ? sch.yield() : new Promise<void>((r) => setTimeout(r, 0));
+};
+
+const realDeps: BackfillDeps = {
+  count: async () => {
+    const { data, error } = await db().rpc('games_missing_count');
     if (error) throw error;
-    out.push(...((data ?? []) as { id: string; pgn: string; user_color: Color | null }[]));
-    if (!data || data.length < 1000) break;
+    return Number(data ?? 0);
+  },
+  missing: async (limit) => {
+    const { data, error } = await db().rpc('games_missing_positions', { p_limit: limit });
+    if (error) throw error;
+    return (data ?? []) as { id: string; pgn: string }[];
+  },
+  save: savePositions,
+  online: () => navigator.onLine !== false,
+  yieldThread: yieldNow,
+};
+
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e));
+
+/**
+ * Rellena las posiciones de las partidas que aún no las tienen. Una vez por sesión de la app: si ya
+ * corre, o ya acabó, no hace nada. Sin conexión no empieza; un error de red lo detiene en silencio (se
+ * reintenta en la sesión siguiente) y los demás errores quedan en `error`.
+ */
+export async function startPositionsBackfill(uid: string, deps: BackfillDeps = realDeps): Promise<void> {
+  if (state.running || finishedFor.has(uid) || !deps.online()) return;
+  let done = 0;
+  let sinceReload = 0;
+  setState({ running: true, error: null });
+  try {
+    const total = await deps.count();
+    if (total === 0) { finishedFor.add(uid); return; }
+    setState({ total, done: 0 });
+    const seen = new Set<string>();
+    for (;;) {
+      const rows = await deps.missing(BACKFILL_CHUNK);
+      if (!rows.length) break;
+      // Si el servidor devuelve otra vez lo ya guardado, no se avanza: mejor parar que dar vueltas.
+      if (rows.every((r) => seen.has(r.id))) throw new Error('games_missing_positions devuelve partidas ya guardadas');
+      rows.forEach((r) => seen.add(r.id));
+      const out: PositionsRow[] = [];
+      for (const r of rows) {
+        out.push(positionsRow(r.id, r.pgn));
+        if (out.length % YIELD_EVERY === 0) await deps.yieldThread();
+      }
+      await deps.save(out);
+      done += rows.length;
+      sinceReload += rows.length;
+      setState({ done, total: Math.max(total, done) });
+      if (sinceReload >= RELOAD_EVERY) { sinceReload = 0; setState({ reloads: state.reloads + 1 }); }
+      await deps.yieldThread();
+    }
+    finishedFor.add(uid);
+  } catch (e) {
+    if (!isNetworkError(e)) setState({ error: errMsg(e) });
+  } finally {
+    // Al acabar (o al pararse con algo hecho), que las pantallas vuelvan a cargar.
+    setState({ running: false, ...(done > 0 ? { reloads: state.reloads + 1 } : {}) });
   }
-  return out;
 }
+
+/** Solo para las pruebas: vuelve al estado de una sesión nueva. */
+export function resetPositionsBackfill() { finishedFor.clear(); state = IDLE; listeners.forEach((fn) => fn()); }
 
 // --- Leer -------------------------------------------------------------------
 
@@ -248,6 +385,7 @@ export interface StoredGame {
   result: string | null;
   source: 'pgn' | 'lichess';
   source_id: string | null;
+  /** `repertoire_id` es solo una pista (un repertorio de ese color que tiene la posición), no "el" repertorio de la partida */
   deviation: (GameDeviation & { repertoire_id: string }) | null;
 }
 
@@ -294,41 +432,6 @@ export async function gamesFacets(): Promise<{ accounts: string[]; speeds: Speed
   }, (v) => v, (v) => v);
 }
 
-/** Tus partidas (no las de alumnos que te dejen verlas), más recientes primero. Sin conexión, la copia del dispositivo. */
-/** Tus partidas, sin el PGN. `onProgress`: cuántas van descargadas (vienen de mil en mil). */
-export async function listGames(onProgress?: (n: number) => void): Promise<StoredGame[]> {
-  return cached('games', () => fetchGames(onProgress), (v) => v, (v) => v);
-}
-async function fetchGames(onProgress?: (n: number) => void): Promise<StoredGame[]> {
-  const { data: u } = await db().auth.getSession();
-  const uid = u.session?.user.id;
-  const out: StoredGame[] = [];
-  for (let from = 0; ; from += 1000) {
-    let q = db().from('games')
-      // Sin el PGN: con miles de partidas son muchos megas en cada visita, y la lista no lo necesita.
-      .select('id, played_at, played_ts, speed, user_color, account, opponent, opponent_elo, result, source, source_id, game_deviations(repertoire_id, kind, ply, epd, expected, played, book_plies)')
-      .order('played_at', { ascending: false, nullsFirst: false })
-      .order('id') // desempate: sin él, partidas del mismo día pueden repetirse o perderse entre páginas
-      .range(from, from + 999);
-    if (uid) q = q.eq('user_id', uid);
-    const { data, error } = await q;
-    if (error) throw error;
-    for (const r of data ?? []) {
-      const d = (r.game_deviations as unknown as Record<string, unknown>[])[0];
-      out.push({
-        ...(r as unknown as StoredGame),
-        deviation: d ? {
-          repertoire_id: d.repertoire_id as string, kind: d.kind as GameDeviation['kind'], ply: d.ply as number,
-          epd: d.epd as string, expected: (d.expected as string[]) ?? [], played: (d.played as string) ?? null, bookPlies: (d.book_plies as number) ?? 0,
-        } : null,
-      });
-    }
-    if (!data || data.length < 1000) break;
-    onProgress?.(out.length);
-  }
-  return out;
-}
-
 export async function deleteAllGames() {
   const { error } = await db().from('games').delete().not('id', 'is', null);
   if (error) throw error;
@@ -373,16 +476,21 @@ export interface StatsTotal extends Tally4 {
 }
 /** Donde te sales (mine), donde se sale el rival (gap) o donde acaba tu libro (end). played: lo jugado y cuántas veces. */
 export interface StatsSpot extends Tally4 {
-  kind: 'mine' | 'gap' | 'end'; repertoire_id: string; epd: string; ply: number;
+  kind: 'mine' | 'gap' | 'end';
+  /** Con qué libro se juega esa posición: las filas se agrupan por posición y color, no por repertorio */
+  user_color: Color;
+  /** Solo una pista (el de menor id de ese color que tiene la posición): para nombrar la apertura, la línea y abrir el árbol si no hay más candidatos */
+  repertoire_id: string;
+  epd: string; ply: number;
   expected: string[]; played: Record<string, number>; last: string | null;
 }
 /** Partidas que salen del libro en una posición: sirve para poner nombre a la apertura. */
-export interface StatsOpeningRow extends Tally4 { repertoire_id: string; epd: string; elo_sum: number; elo_n: number }
+/** `repertoire_id` es solo una pista para dar nombre a la apertura (se agrupa por color y posición). */
+export interface StatsOpeningRow extends Tally4 { user_color: Color; repertoire_id: string; epd: string; elo_sum: number; elo_n: number }
 export interface StatsSummary {
   total: StatsTotal;
   byColor: (Tally4 & { key: Color })[];
   bySpeed: (Tally4 & { key: Speed })[];
-  byRep: (Tally4 & { key: string; mine: number; book_plies: number })[];
   mine: StatsSpot[];
   gaps: StatsSpot[];
   ends: StatsSpot[];
@@ -401,10 +509,12 @@ const EMPTY_TOTAL: StatsTotal = { games: 0, win: 0, draw: 0, loss: 0, elo: null,
 export function normalizeStats(d: StatsSummary): StatsSummary {
   const list = <T,>(v: T[] | null | undefined) => v ?? [];
   const spots = (v: StatsSpot[] | null | undefined) => list(v).map((s) => ({ ...s, expected: s.expected ?? [], played: s.played ?? {} }));
-  return { ...d, total: { ...EMPTY_TOTAL, ...(d.total ?? {}) }, byColor: list(d.byColor), bySpeed: list(d.bySpeed), byRep: list(d.byRep),
+  const out = { ...d, total: { ...EMPTY_TOTAL, ...(d.total ?? {}) }, byColor: list(d.byColor), bySpeed: list(d.bySpeed),
     mine: spots(d.mine), gaps: spots(d.gaps), ends: spots(d.ends), openings: list(d.openings), seasons: list(d.seasons),
     openings_other: d.openings_other ?? { games: 0, win: 0, draw: 0, loss: 0, elo_sum: 0, elo_n: 0 },
     counts: d.counts ?? { mine: d.mine?.length ?? 0, gaps: d.gaps?.length ?? 0, ends: d.ends?.length ?? 0 } };
+  delete (out as { byRep?: unknown }).byRep; // el servidor aún lo manda (vacío) por las apps antiguas; esta no lo usa
+  return out;
 }
 
 const cleanFilters = (filters: StatsFilters) => Object.fromEntries(Object.entries(filters).filter(([, v]) => v));

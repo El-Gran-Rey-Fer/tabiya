@@ -3,7 +3,7 @@ import { importPgn } from './repertoire';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { parseSan } from 'chessops/san';
-import { bestRepertoire, classifySpeed, deviation, gameLine, moveSquares, outcome, parseGames, viewerPly, playerNames, userColor } from './games';
+import { classifySpeed, gameLine, gamePositions, moveSquares, outcome, parseGames, viewerPly, playerNames, userColor } from './games';
 
 const two = `[Event "Liga de rápidas"]
 [Date "2025.03.15"]
@@ -57,27 +57,73 @@ describe('partidas', () => {
     expect(outcome('1-0', 'black')).toBe('loss');
   });
 
-  it('dónde se sale del libro, y qué repertorio encaja mejor', () => {
-    const italiana = importPgn('1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 (3... Bc5 4. c3) 4. d3 Be7 *', 'white').repertoire!;
-    const otro = importPgn('1. e4 e5 2. Nf3 Nc6 3. Bb5 *', 'white').repertoire!;
+  it('gamePositions: una posición más que jugadas, empezando por la inicial', () => {
     const [a] = parseGames(two);
-    // 4...Bc5 no está en el libro tras 4.d3 (el libro espera Be7): se salió el rival.
-    expect(deviation(italiana, a.pgn)).toMatchObject({ kind: 'gap', ply: 8, expected: ['Be7'], played: 'Bc5', bookPlies: 7 });
-    // En el otro repertorio te saliste tú en 3.Bc4 (libro: Bb5).
-    expect(deviation(otro, a.pgn)).toMatchObject({ kind: 'mine', ply: 5, expected: ['Bb5'], played: 'Bc4' });
-    const best = bestRepertoire([{ id: 'o', rep: otro }, { id: 'i', rep: italiana }], 'white', a.pgn)!;
-    expect(best.item.id).toBe('i');
-    // Fin de la preparación
-    const corto = importPgn('1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 *', 'white').repertoire!;
-    expect(deviation(corto, a.pgn)).toMatchObject({ kind: 'end', ply: 7, played: 'd3' });
-    // Un repertorio de negras no cuenta para una partida con blancas
-    expect(bestRepertoire([{ id: 'n', rep: importPgn('1. e4 e5 *', 'black').repertoire! }], 'white', a.pgn)).toBeUndefined();
+    const p = gamePositions(a.pgn);
+    expect(p.complete).toBe(true);
+    expect(p.sans).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'd3', 'Bc5', 'c3']);
+    expect(p.epds).toHaveLength(p.sans.length + 1);
+    expect(p.epds[0]).toBe('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -');
+    // Tras 1.e4 la casilla de captura al paso solo cuenta si hay peón que pueda tomar: el EPD de chessops no la pone.
+    expect(p.epds[1]).toBe('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -');
+    // Las mismas posiciones y jugadas que el visor.
+    const line = gameLine(a.pgn)!;
+    expect(p.sans).toEqual(line.sans);
+    expect(p.epds.slice(0, -1)).toEqual(line.fens.slice(0, -1).map((f) => f.split(' ').slice(0, 4).join(' ')));
   });
 
-  it('partida que termina dentro del libro', () => {
+  it('gamePositions: el enroque y el SAN canónico', () => {
+    const p = gamePositions('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O Nf6 5. Nc3 *');
+    expect(p.sans[6]).toBe('O-O');
+    expect(p.epds).toHaveLength(10);
+    // Tras 4.O-O el rey blanco está en g1 y la torre en f1.
+    expect(p.epds[7]).toContain('RNBQ1RK1');
+    // Una jugada con otra escritura (Nbd7 sin ambigüedad se escribe Nd7) se guarda en su forma canónica.
+    expect(gamePositions('1. d4 d5 2. Nf3 Nf6 3. Nc3 Nbd7 *').sans[5]).toBe('Nbd7');
+    expect(gamePositions('1. e4 e5 2. Ng1f3 *').sans[2]).toBe('Nf3');
+  });
+
+  it('gamePositions: la posición inicial sale de la cabecera FEN', () => {
+    const fen = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
+    const p = gamePositions(`[SetUp "1"]\n[FEN "${fen}"]\n\n1. e4 Kd7 *`);
+    expect(p.epds[0]).toBe('4k3/8/8/8/8/8/4P3/4K3 w - -');
+    expect(p.sans).toEqual(['e4', 'Kd7']);
+    expect(p.complete).toBe(true);
+    // Si ni la cabecera FEN vale, la inicial estándar y sin jugadas.
+    const bad = gamePositions('[SetUp "1"]\n[FEN "esto no es un FEN"]\n\n1. e4 e5 *');
+    expect(bad).toEqual({ epds: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -'], sans: [], complete: false });
+  });
+
+  it('gamePositions: una jugada ilegal o un PGN ilegible devuelven la parte válida, con complete = false', () => {
+    const p = gamePositions('1. e4 e5 2. Ke4 Nc6 *');
+    expect(p.complete).toBe(false);
+    expect(p.sans).toEqual(['e4', 'e5']);
+    expect(p.epds).toHaveLength(3);
+    // Nunca queda una partida sin fila: al menos la posición inicial.
+    const vacia = gamePositions('');
+    expect(vacia).toEqual({ epds: ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -'], sans: [], complete: false });
+    expect(gamePositions('esto no es un PGN').epds).toEqual(vacia.epds);
+    expect(gamePositions('1. Ke4 *')).toEqual({ ...vacia, complete: false });
+  });
+
+  it('transposición: la Apertura de alfil y los Cuatro caballos terminan en la misma posición', () => {
+    const alfil = gamePositions('1. e4 e5 2. Bc4 Nf6 3. Nc3 Nc6 4. Nf3 *');
+    // El libro de los Cuatro caballos, tal como lo arma un repertorio (se mira por posición, no por jugada).
+    const libro = importPgn('1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. Bc4 *', 'white').repertoire!;
+    const cuatro = gamePositions('1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. Bc4 *');
+    expect(alfil.epds.at(-1)).toBe(cuatro.epds.at(-1));
+    // Las posiciones de la partida de alfil que están en el libro de los Cuatro caballos: la inicial, 1.e4, 1...e5 y,
+    // por transposición, la final. Las de en medio (con el alfil ya en c4) no.
+    expect(alfil.epds.map((e, i) => (libro.positions.has(e) ? i : -1)).filter((i) => i >= 0)).toEqual([0, 1, 2, 7]);
+    // Por caminos distintos: a mitad de camino no coinciden.
+    expect(alfil.epds[3]).not.toBe(cuatro.epds[3]);
+  });
+
+  it('partida que termina dentro del libro: sus posiciones incluyen la final', () => {
     const rep = importPgn('1. e4 c6 2. d4 d5 3. e5 *', 'black').repertoire!;
     const [, b] = parseGames(two);
-    expect(deviation(rep, b.pgn)).toMatchObject({ kind: 'inside', bookPlies: 4 });
+    const p = gamePositions(b.pgn);
+    expect(p.epds.every((e) => rep.positions.has(e))).toBe(true);
   });
 
   it('gameLine: la partida jugada a jugada para el visor', () => {
@@ -115,18 +161,15 @@ describe('partidas', () => {
   });
 
   it('viewerPly: el visor se abre antes de la jugada que se salió, o en la final si no se salió', () => {
-    const italiana = importPgn('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 *', 'white').repertoire!;
-    const [a] = parseGames(two);
-    // El rival se sale en 3...Nf6 (jugada 6): se abre en la posición 5, justo antes.
-    const d = deviation(italiana, a.pgn)!;
-    expect(d).toMatchObject({ kind: 'gap', ply: 6 });
-    expect(viewerPly(d)).toBe(5);
+    // El rival se sale en la jugada 6: se abre en la posición 5, justo antes.
+    expect(viewerPly({ kind: 'gap', ply: 6 })).toBe(5);
+    expect(viewerPly({ kind: 'mine', ply: 5 })).toBe(4);
+    expect(viewerPly({ kind: 'end', ply: 7 })).toBe(6);
     // Partida que acaba dentro del libro: se abre en la posición final, no en la penúltima.
-    const rep = importPgn('1. e4 c6 2. d4 d5 3. e5 *', 'black').repertoire!;
     const [, b] = parseGames(two);
-    const inside = deviation(rep, b.pgn)!;
-    expect(inside.kind).toBe('inside');
-    expect(viewerPly(inside)).toBe(gameLine(b.pgn)!.sans.length);
+    expect(viewerPly({ kind: 'inside', ply: gameLine(b.pgn)!.sans.length })).toBe(4);
+    // Nunca antes de la inicial.
     expect(viewerPly({ kind: 'mine', ply: 1 })).toBe(0);
+    expect(viewerPly({ kind: 'mine', ply: 0 })).toBe(0);
   });
 });
