@@ -45,6 +45,7 @@ Al empezar cada sesión, lee el issue #77 (Bitácora) y mira qué PR siguen abie
 ## Reparto de trabajo: Opus piensa, Sonnet construye
 La sesión principal va en Opus. Habla con Fer, diseña, decide y revisa resultados. **No construye**: escribir código, pasar pruebas, hacer push y esperar a CI es trabajo del agente `constructor` (Sonnet).
 - Cuando algo esté decidido, encárgaselo al `constructor` en un solo encargo cerrado: rama y base, qué cambiar y en qué archivos, criterios de aceptación y qué pruebas añadir. Una tarea por encargo.
+- Encargos sencillos y bien acotados (textos, retoques, cambios pequeños con su prueba): al `constructor` con el modelo Haiku (parámetro `model: "haiku"` del encargo). Migraciones, seguridad o lógica delicada: Sonnet, el modelo por defecto del `constructor`.
 - Con su informe, mira solo la parte del diff que importe (`git diff origin/main...origin/<rama> -- <archivo>`), no el diff entero. Si hay que corregir algo, otro encargo al `constructor`.
 - La sesión principal puede leer trozos de código para diseñar. Una búsqueda amplia por el repo, al agente `Explore`.
 - Excepción: un cambio pequeño (hasta unas 10 líneas, sin migraciones ni seguridad) lo hace la sesión principal: arrancar al `constructor` cuesta más que hacerlo.
@@ -56,6 +57,6 @@ La sesión principal va en Opus. Habla con Fer, diseña, decide y revisa resulta
 - Si algo falla dos veces seguidas, se para y se avisa a Fer, en vez de seguir probando.
 - No se vuelcan logs, diffs ni archivos enteros si basta con un trozo.
 - Un tema por sesión. Al acabarlo, la bitácora al día y sesión nueva para el siguiente.
-- Una sesión por PR. Si la conversación ya es larga aunque el tema siga, se apunta en la bitácora cómo va y se sigue en otra sesión.
+- Una sesión por PR. Si surge algo del mismo problema (por ejemplo, un fallo en producción de esa PR) y la sesión aún es pequeña, se sigue en ella. Si la sesión ya es grande o el tema es otro, sesión nueva con un resumen de dos líneas en la bitácora. Si conviene seguir en la misma, se compacta con /compact. Un hook (`.claude/hooks/aviso-contexto.mjs`) avisa cuando la conversación pasa de 150.000 tokens.
 - Tras una pausa de horas, sesión nueva: retomar una sesión larga cuesta casi como releerla entera.
 - Retoques pequeños (textos, colores, ajustes de diseño): se apuntan en la bandeja y salen juntos en una PR de "Retoques", no una PR por cada uno. Los fallos que bloquean van aparte.
