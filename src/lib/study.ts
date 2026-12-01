@@ -44,7 +44,7 @@ export interface PlanOptions {
   reach?: Map<string, number>;
   /** Lo nuevo, de lo más frecuente a lo menos (necesita `reach`); si no, en el orden del libro. */
   byFrequency?: boolean;
-  /** Fracción mínima (0,01 = 1 %): las posiciones a las que se llega menos no entran. Con rama, no se aplica. */
+  /** Fracción mínima (0,01 = 1 %): las posiciones a las que se llega menos no entran. Con rama, se cuenta sobre la rama (ella vale 1). */
   minShare?: number;
   /** ⭐ y sin estudiar (marksOf). Sin ellas, todo cuenta igual. */
   marks?: Marks;
@@ -116,6 +116,8 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
   const visited = new Set<string>();
   const first = opts.branch ? tree.byId.get(opts.branch) ?? tree.root : tree.root;
   const maxDepth = branchMaxDepth(tree, opts.branch, opts.maxDepth);
+  // En una rama, la frecuencia se cuenta sobre la rama: la propia rama vale 1.
+  const branchReach = (opts.branch !== undefined && opts.reach?.get(canonical(tree, first).id)) || 1;
   // Cada entrada lleva el camino por el que se ha llegado (ids desde la raíz).
   // En una transposición se sigue por la posición donde se despliega, pero
   // conservando el camino propio: así una rama sigue a través de ella.
@@ -126,7 +128,7 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
     if (visited.has(n.id)) continue;
     visited.add(n.id);
     routeOf.set(n.id, route);
-    const often = !opts.minShare || opts.branch !== undefined || (opts.reach?.get(n.id) ?? 1) >= opts.minShare;
+    const often = !opts.minShare || (opts.reach?.get(n.id) ?? 1) / branchReach >= opts.minShare;
     if (isCard(n) && depthOf(tree, n) <= maxDepth && often) {
       // Cada jugada tuya en esta posición tiene su tarjeta; la posición toma lo más urgente.
       let due: number | undefined;
