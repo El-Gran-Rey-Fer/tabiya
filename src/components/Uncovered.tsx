@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import { fmtSan } from '../lib/notation';
 import { MiniBoard } from './MiniBoard';
+import { Skeleton } from './Skeleton';
 import { epdToFen } from '../lib/store';
 import type { UncoveredRow } from '../lib/gamesStore';
 
@@ -12,7 +13,8 @@ import type { UncoveredRow } from '../lib/gamesStore';
  * sin él, la fila enseña solo la jugada.
  */
 export function UncoveredTable({ rows, textOf, repName, showRep, onOpenAt }: {
-  rows: UncoveredRow[];
+  /** null: aún cargando (esqueleto con su título); vacía: sin sección */
+  rows: UncoveredRow[] | null;
   textOf: (repertoireId: string, epd: string, san: string) => string | undefined;
   repName: (repertoireId: string) => string;
   /** Con todos los repertorios, de cuál es cada fila */
@@ -20,12 +22,12 @@ export function UncoveredTable({ rows, textOf, repName, showRep, onOpenAt }: {
   onOpenAt: (repertoireId: string, epd: string) => void;
 }) {
   const { t } = useTranslation();
-  if (!rows.length) return null;
+  if (rows && !rows.length) return null;
   return (
     <>
       <h3>{t('stats.noCubres')}</h3>
       <p className="muted">{t('stats.noCubresHint')}</p>
-      <div className="table-scroll"><table className="stats-table">
+      {!rows ? <Skeleton kind="boardTable" /> : <div className="table-scroll"><table className="stats-table">
         <thead><tr><th></th><th>{t('stats.posicion')}</th><th>{t('stats.frecuencia')}</th><th></th></tr></thead>
         <tbody>
           {rows.map((u) => {
@@ -44,7 +46,7 @@ export function UncoveredTable({ rows, textOf, repName, showRep, onOpenAt }: {
             );
           })}
         </tbody>
-      </table></div>
+      </table></div>}
     </>
   );
 }

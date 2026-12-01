@@ -534,8 +534,6 @@
     "quePaso": "Qué pasó",
     "ultima": "Última",
     "verArbol": "ver en el árbol",
-    "verMenos": "ver menos",
-    "verTodas": "ver las {{count}}",
     "sinNombre": "Sin nombre",
     "trimestre": "{{year, raw}} T{{q}}",
     "posInicial": "Posición inicial",

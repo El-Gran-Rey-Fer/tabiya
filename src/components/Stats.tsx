@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import {
@@ -15,6 +15,8 @@ import { fmtSan } from '../lib/notation';
 import { MiniBoard, type MiniArrow } from './MiniBoard';
 import { ProgressChart } from './ProgressChart';
 import { UncoveredTable } from './Uncovered';
+import { Skeleton } from './Skeleton';
+import { statsPlan, type SectionId, type SectionState } from '../lib/statsLayout';
 import { moveLabel, msg } from './Games';
 import { useOpenAt } from './PickRepertoire';
 
@@ -54,6 +56,10 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const setErr = (k: string, v: string | null) => setErrs((e) => (e[k] === v ? e : { ...e, [k]: v }));
   const error = Object.values(errs).find((v) => v) ?? null;
   const [seasons, setSeasons] = useState<number[]>([]);
+
+  // Al abrir la pantalla se empieza arriba. Antes la pantalla cargaba corta y el navegador recortaba el
+  // desplazamiento que traías de la anterior; con los huecos reservados ya es alta desde el principio y se quedaba abajo.
+  useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, []);
 
   useEffect(() => {
     gamesFacets().then(setFacets).catch(() => {});
@@ -161,6 +167,11 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
 
   const total = data?.total;
   const withBook = total?.with_book ?? 0;
+  const plan = statsPlan({
+    games: total ? total.games : null, prog: !!prog, uncovered: !!uncovered, openings: !!openings, study: !!study,
+    failed: { resumen: !!errs.resumen, evolucion: !!errs.evolucion, nocubres: !!errs.nocubres, estudio: !!errs.estudio },
+  });
+  const st = Object.fromEntries(plan.map((p) => [p.id, p.state])) as Record<SectionId, SectionState>;
   return (
     <section className={`stats${fixed ? '' : ' global-stats'}`}>
       {!fixed && <h2>{t('estadisticas.titulo')}</h2>}
@@ -180,30 +191,39 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
       {fill.running && <p className="muted preparando">{t('partidas.preparando', { done: fill.done, total: fill.total })}</p>}
       {fill.error && <p className="error">{fill.error}</p>}
       {error && <p className="error">{error}</p>}
-      {!data && !error && <p className="muted">{t('comun.cargando')}</p>}
+      {/* Un solo aviso de carga, para lectores de pantalla: los esqueletos no se repiten ni empujan nada. */}
+      {!error && plan.some((p) => p.state === 'skeleton') && <span className="sr-only" role="status">{t('comun.cargando')}</span>}
       {data && total && total.games === 0 && <p className="muted sin-partidas">{t('estadisticas.sinPartidas')}</p>}
-      {data && total && total.games > 0 && (<>
-        <h3>{t('estadisticas.comoTeVa')}</h3>
-        <dl className="stats-cards">
-          <div><dt>{t('stats.partidas')}</dt><dd>{numero(total.games)}</dd></div>
-          <div><dt>{t('stats.resultado')}</dt><dd>{res(total)} · {sc(total)} %</dd></div>
-          <div><dt>{t('stats.eloRival')}</dt><dd>{avgElo(total.elo_sum, total.elo_n) ?? none}</dd></div>
-          {withBook > 0 && <>
-            <div><dt>{t('stats.enLibro')}</dt><dd>{t('stats.enLibroValor', { value: numero(bookMoves(total.book_plies / withBook), { maximumFractionDigits: 1 }) })}</dd></div>
-            <div><dt>{t('stats.teSaliste')}</dt><dd>{numero(total.mine)} ({pct(total.mine, withBook, none)})</dd></div>
-            <div><dt>{t('stats.seSalio')}</dt><dd>{numero(total.gap)} ({pct(total.gap, withBook, none)})</dd></div>
-            <div><dt>{t('stats.finPrep')}</dt><dd>{numero(total.end)} ({pct(total.end, withBook, none)})</dd></div>
-            <div><dt>{t('stats.dentro')}</dt><dd>{numero(total.inside)} ({pct(total.inside, withBook, none)})</dd></div>
-          </>}
-        </dl>
-        <div className="table-scroll"><table className="stats-table">
-          <thead><tr><th></th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.puntuacion')}</th></tr></thead>
-          <tbody>
-            {data.byColor.map((x) => <tr key={x.key}><td>{x.key === 'white' ? t('estadisticas.conBlancas') : t('estadisticas.conNegras')}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{sc(x)} %</td></tr>)}
-            {data.bySpeed.map((x) => <tr key={x.key}><td>{speedLabel(x.key)}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{sc(x)} %</td></tr>)}
-          </tbody>
-        </table></div>
 
+      {/* Las secciones, siempre en este orden y con su título desde el primer pintado (ver statsLayout.ts). */}
+      {st.comoTeVa !== 'none' && <>
+        <h3>{t('estadisticas.comoTeVa')}</h3>
+        {!data || !total ? <Skeleton kind="cards" /> : (
+          <div className="stats-resumen">
+            <dl className="stats-cards">
+              <div><dt>{t('stats.partidas')}</dt><dd>{numero(total.games)}</dd></div>
+              <div><dt>{t('stats.resultado')}</dt><dd>{res(total)} · {sc(total)} %</dd></div>
+              <div><dt>{t('stats.eloRival')}</dt><dd>{avgElo(total.elo_sum, total.elo_n) ?? none}</dd></div>
+              {withBook > 0 && <>
+                <div><dt>{t('stats.enLibro')}</dt><dd>{t('stats.enLibroValor', { value: numero(bookMoves(total.book_plies / withBook), { maximumFractionDigits: 1 }) })}</dd></div>
+                <div><dt>{t('stats.teSaliste')}</dt><dd>{numero(total.mine)} ({pct(total.mine, withBook, none)})</dd></div>
+                <div><dt>{t('stats.seSalio')}</dt><dd>{numero(total.gap)} ({pct(total.gap, withBook, none)})</dd></div>
+                <div><dt>{t('stats.finPrep')}</dt><dd>{numero(total.end)} ({pct(total.end, withBook, none)})</dd></div>
+                <div><dt>{t('stats.dentro')}</dt><dd>{numero(total.inside)} ({pct(total.inside, withBook, none)})</dd></div>
+              </>}
+            </dl>
+            <div className="table-scroll"><table className="stats-table">
+              <thead><tr><th></th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.puntuacion')}</th></tr></thead>
+              <tbody>
+                {data.byColor.map((x) => <tr key={x.key}><td>{x.key === 'white' ? t('estadisticas.conBlancas') : t('estadisticas.conNegras')}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{sc(x)} %</td></tr>)}
+                {data.bySpeed.map((x) => <tr key={x.key}><td>{speedLabel(x.key)}</td><td>{numero(x.games)}</td><td>{res(x)}</td><td>{sc(x)} %</td></tr>)}
+              </tbody>
+            </table></div>
+          </div>
+        )}
+      </>}
+
+      {st.evolucion !== 'none' && <>
         <h3>{t('stats.mejoras')}</h3>
         <div className="games-filters">
           {PERIODS.map((p) => (
@@ -211,7 +231,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
           ))}
           <span className="muted">{t('stats.huecos')}</span>
         </div>
-        {!prog ? (error ? null : <p className="muted">{t('comun.cargando')}</p>) : prog.length < 2 ? (
+        {st.evolucion === 'skeleton' ? <Skeleton kind="evolucion" /> : !prog ? null : prog.length < 2 ? (
           <p className="muted sin-periodos">{speed ? t(`stats.faltanPeriodosRitmo.${period}`) : t(`stats.faltanPeriodos.${period}`)}</p>
         ) : (
           <div className="pcharts">
@@ -223,21 +243,29 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
               points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: score(p), n: p.games }))} />
           </div>
         )}
+      </>}
 
-        <SpotTable title={t('stats.dondeSales')} hint={t('stats.dondeSalesHint')} spots={data.mine} total={data.counts.mine} onOpenSpot={openSpot} canTrain={!!onTrainAt}
+      {st.dondeSales !== 'none' && (
+        <SpotTable title={t('stats.dondeSales')} hint={t('stats.dondeSalesHint')} spots={data?.mine ?? null} total={data?.counts.mine ?? 0} onOpenSpot={openSpot} canTrain={!!onTrainAt}
           arrows={(x) => [...green(x), ...red(x)]}
           what={(x) => t('stats.jugaste', { played: label(x, true), book: x.expected.map((e) => moveLabel(x.ply, e)).join(t('partidas.o')) })} />
-        <SpotTable title={t('stats.faltaLibro')} hint={t('stats.faltaLibroHint')} spots={data.gaps} total={data.counts.gaps} onOpenSpot={openSpot}
+      )}
+      {st.faltaLibro !== 'none' && (
+        <SpotTable title={t('stats.faltaLibro')} hint={t('stats.faltaLibroHint')} spots={data?.gaps ?? null} total={data?.counts.gaps ?? 0} onOpenSpot={openSpot}
           arrows={red}
           what={(x) => t('stats.rivalJugo', { played: label(x, false), book: x.expected.map((e) => moveLabel(x.ply, e)).join(', ') })} />
-        <SpotTable title={t('stats.acabaPrep')} hint={t('stats.acabaPrepHint')} spots={data.ends} total={data.counts.ends} onOpenSpot={openSpot}
+      )}
+      {st.acabaPrep !== 'none' && (
+        <SpotTable title={t('stats.acabaPrep')} hint={t('stats.acabaPrepHint')} spots={data?.ends ?? null} total={data?.counts.ends ?? 0} onOpenSpot={openSpot}
           arrows={red}
           what={(x) => t('stats.luegoSeJugo', { played: label(x, true) })} />
+      )}
 
-        {uncovered && <UncoveredTable rows={uncovered} textOf={uncoveredText} repName={repName} showRep={!rid} onOpenAt={onOpenAt} />}
+      {st.noCubres !== 'none' && <UncoveredTable rows={uncovered} textOf={uncoveredText} repName={repName} showRep={!rid} onOpenAt={onOpenAt} />}
 
+      {st.porApertura !== 'none' && <>
         <h3>{t('stats.porApertura')}</h3>
-        {!openings ? <p className="muted">{t('comun.cargando')}</p> : (
+        {!openings ? <Skeleton kind="openings" /> : (
           <div className="table-scroll"><table className="stats-table">
             <thead><tr><th>{t('stats.apertura')}</th><th>{t('stats.partidas')}</th><th>{t('stats.resultado')}</th><th>{t('stats.puntuacion')}</th><th>{t('stats.eloRival')}</th></tr></thead>
             <tbody>
@@ -247,11 +275,11 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
             </tbody>
           </table></div>
         )}
-      </>)}
+      </>}
 
-      {study && (<>
+      {st.cuestan !== 'none' && <>
         <h3>{t('stats.cuestan')}</h3>
-        {study.hardest.length === 0 ? <p className="muted">{t('stats.sinFallos')}</p> : (
+        {!study ? <Skeleton kind="boardTable" /> : study.hardest.length === 0 ? <p className="muted">{t('stats.sinFallos')}</p> : (
           <div className="table-scroll"><table className="stats-table">
             <thead><tr><th></th><th>{t('stats.posicion')}</th><th>{t('stats.fallos')}</th><th>{t('stats.intentos')}</th><th></th></tr></thead>
             <tbody>
@@ -266,48 +294,52 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
             </tbody>
           </table></div>
         )}
+      </>}
 
+      {st.estudio !== 'none' && <>
         <h3>{t('estadisticas.tuEstudio')}</h3>
-        <dl className="stats-cards">
-          <div><dt>{t('estadisticas.aprendidas')}</dt><dd>{numero(study.learned)}</dd></div>
-          <div><dt>{t('estadisticas.aprendiendo')}</dt><dd>{numero(study.learning)}</dd></div>
-          <div><dt>{t('estadisticas.repasos12')}</dt><dd>{numero(study.weeks.reduce((n, w) => n + w.reviews, 0))}</dd></div>
-        </dl>
-        {study.weeks.length > 0 && (
-          <div className="week-bars" role="img" aria-label={t('estadisticas.repasosSemana')}>
-            {study.weeks.map((w) => (
-              <div key={w.week} className="week-bar" title={t('estadisticas.semana', { week: w.week, n: w.reviews, ok: w.good })}>
-                <div style={{ height: `${(100 * w.reviews) / maxWeek}%` }}><div style={{ height: `${w.reviews ? (100 * w.good) / w.reviews : 0}%` }} /></div>
-                <span>{w.week.slice(5).split('-').reverse().join('/')}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </>)}
+        {!study ? <Skeleton kind="study" /> : <>
+          <dl className="stats-cards">
+            <div><dt>{t('estadisticas.aprendidas')}</dt><dd>{numero(study.learned)}</dd></div>
+            <div><dt>{t('estadisticas.aprendiendo')}</dt><dd>{numero(study.learning)}</dd></div>
+            <div><dt>{t('estadisticas.repasos12')}</dt><dd>{numero(study.weeks.reduce((n, w) => n + w.reviews, 0))}</dd></div>
+          </dl>
+          {study.weeks.length > 0 && (
+            <div className="week-bars" role="img" aria-label={t('estadisticas.repasosSemana')}>
+              {study.weeks.map((w) => (
+                <div key={w.week} className="week-bar" title={t('estadisticas.semana', { week: w.week, n: w.reviews, ok: w.good })}>
+                  <div style={{ height: `${(100 * w.reviews) / maxWeek}%` }}><div style={{ height: `${w.reviews ? (100 * w.good) / w.reviews : 0}%` }} /></div>
+                  <span>{w.week.slice(5).split('-').reverse().join('/')}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>}
+      </>}
       {picker}
     </section>
   );
 }
 
 function SpotTable({ title, hint, spots, total, what, onOpenSpot, canTrain, arrows }: {
-  title: string; hint: string; spots: StatsSpot[]; total: number; what: (s: StatsSpot) => React.ReactNode;
+  title: string; hint: string;
+  /** null: aún cargando (esqueleto con su título); vacía: sin sección */
+  spots: StatsSpot[] | null; total: number; what: (s: StatsSpot) => React.ReactNode;
   /** Abrir o entrenar la posición de una fila (quien la recibe decide a qué repertorio) */
   onOpenSpot: (action: 'open' | 'train', spot: StatsSpot) => void; canTrain?: boolean;
   /** Flechas en el tablero de cada fila */
   arrows: (s: StatsSpot) => MiniArrow[];
 }) {
   const { t } = useTranslation();
-  const [all, setAll] = useState(false);
-  if (spots.length === 0) return null;
-  const list = all ? spots : spots.slice(0, 8);
+  if (spots && spots.length === 0) return null;
   return (
     <>
       <h3>{title}</h3>
       <p className="muted">{hint}</p>
-      <div className="table-scroll"><table className="stats-table">
+      {!spots ? <Skeleton kind="boardTable" /> : <div className="table-scroll"><table className="stats-table">
         <thead><tr><th></th><th>{t('stats.veces')}</th><th>{t('stats.quePaso')}</th><th>{t('stats.resultado')}</th><th>{t('stats.ultima')}</th><th></th></tr></thead>
         <tbody>
-          {list.map((x) => (
+          {spots.map((x) => (
             <tr key={`${x.kind}|${x.user_color}|${x.epd}|${Object.keys(x.played).join()}`}>
               <td className="board-cell"><MiniBoard fen={epdToFen(x.epd)} orientation={x.user_color} arrows={arrows(x)} /></td>
               <td>{numero(x.games)}</td>
@@ -321,9 +353,8 @@ function SpotTable({ title, hint, spots, total, what, onOpenSpot, canTrain, arro
             </tr>
           ))}
         </tbody>
-      </table></div>
-      {spots.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? t('stats.verMenos') : t('stats.verTodas', { count: spots.length })}</button>}
-      {total > spots.length && <p className="muted small">{t('stats.mostradas', { count: spots.length, total })}</p>}
+      </table></div>}
+      {spots && total > spots.length && <p className="muted small">{t('stats.mostradas', { count: spots.length, total })}</p>}
     </>
   );
 }

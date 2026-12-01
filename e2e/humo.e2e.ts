@@ -93,7 +93,7 @@ test('el estudio arranca y pide una jugada', async ({ page }) => {
  */
 async function expectStatsWork(page: Page, root: string, errors: string[], consoleErrors: string[] = []) {
   const sec = page.locator(root);
-  const ok = await sec.locator('.sin-partidas, h3:text-is("Cómo te va")').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  const ok = await sec.locator('.sin-partidas, .stats-resumen').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
   const shown = (await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ');
   expect(ok, `Estadísticas no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
   if (await sec.locator('.sin-partidas').count() === 0) {
@@ -103,7 +103,8 @@ async function expectStatsWork(page: Page, root: string, errors: string[], conso
     const evo = await sec.locator('.pcharts, .sin-periodos, p.error').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
     expect(evo, `La evolución no carga. Se ve: «${(await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ')}»`).toBe(true);
   }
-  await expect(sec.locator('h3:text-is("Tu estudio")')).toBeVisible({ timeout: 30_000 });
+  // El título sale desde el primer pintado (con un esqueleto): se espera a que lleguen las tarjetas del estudio.
+  await expect(sec.locator('h3:text-is("Tu estudio") + dl.stats-cards, p.error').first()).toBeVisible({ timeout: 30_000 });
   const avisos = await sec.locator('p.error').allInnerTexts();
   expect(avisos, `Estadísticas enseña un error: «${avisos.join(' | ')}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toEqual([]);
 }
@@ -122,8 +123,10 @@ test('lo que no cubres funciona con todos los repertorios, sin pedir elegir uno'
   await page.goto('/');
   await nav(page, 'Estadísticas').click();
   const sec = page.locator('.global-stats');
-  await expect(sec.locator('.sin-partidas, h3:text-is("Cómo te va")').first()).toBeVisible({ timeout: 30_000 });
-  await expect(sec.locator('h3:text-is("Tu estudio")')).toBeVisible({ timeout: 30_000 });
+  await expect(sec.locator('.sin-partidas, .stats-resumen').first()).toBeVisible({ timeout: 30_000 });
+  await expect(sec.locator('h3:text-is("Tu estudio") + dl.stats-cards, p.error').first()).toBeVisible({ timeout: 30_000 });
+  // Los títulos salen desde el principio con un esqueleto: se espera a que todo haya cargado antes de mirar las tablas.
+  await expect(sec.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
   // Con "Todos los repertorios" ya no se pide elegir uno. La tabla sale si hay datos de Lichess.
   await expect(sec.getByText(/Elige un repertorio/)).toHaveCount(0);
   expect(await sec.locator('p.error').allInnerTexts()).toEqual([]);
