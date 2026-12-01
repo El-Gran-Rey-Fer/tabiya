@@ -306,4 +306,26 @@ describe('orden por frecuencia (datos de Lichess)', () => {
     const branch = buildPlan(tree, known(tree), { maxDepth: 0, now, reach, minShare: 0.5, branch: 'e2e4 c7c5' });
     expect(branch.order.length).toBeGreaterThan(0);
   });
+
+  it('entrenando una rama, el mínimo se cuenta sobre la rama, no sobre el repertorio', () => {
+    const rep = importPgn('1. e4 c5 (1... e5 2. Nf3) 2. d4 cxd4 3. c3 d5 (3... dxc3 4. Nxc3) 4. exd5 *', 'white').repertoire!;
+    const tree = buildTree(rep);
+    const epd = (id: string) => tree.byId.get(id)!.epd;
+    const data = new Map([
+      [epd('e2e4'), { total: 100, moves: [{ uci: 'e7e5', san: 'e5', n: 60 }, { uci: 'c7c5', san: 'c5', n: 40 }] }],
+      [epd('e2e4 c7c5 d2d4 c5d4 c2c3'), { total: 100, moves: [{ uci: 'd4c3', san: 'dxc3', n: 90 }, { uci: 'd7d5', san: 'd5', n: 10 }] }],
+    ]);
+    const reach = reachOf(tree, (e) => data.get(e));
+    const common = 'e2e4 c7c5 d2d4 c5d4 c2c3 d4c3';
+    const rare = 'e2e4 c7c5 d2d4 c5d4 c2c3 d7d5';
+    const ids = (p: ReturnType<typeof buildPlan>) => p.order.map((o) => o.node.id);
+    // Sobre el repertorio: dxc3 es el 36 % (< 50 %), no entra.
+    expect(ids(buildPlan(tree, new Map(), { maxDepth: 0, now, reach, minShare: 0.5 }))).not.toContain(common);
+    // Sobre la rama (que vale 40 %): dxc3 es el 90 % y entra; d5 es el 10 % y no.
+    const branch = ids(buildPlan(tree, new Map(), { maxDepth: 0, now, reach, minShare: 0.5, branch: 'e2e4 c7c5' }));
+    expect(branch).toContain(common);
+    expect(branch).not.toContain(rare);
+    // Con un mínimo bajo, entra todo lo de la rama.
+    expect(ids(buildPlan(tree, new Map(), { maxDepth: 0, now, reach, minShare: 0.05, branch: 'e2e4 c7c5' }))).toContain(rare);
+  });
 });

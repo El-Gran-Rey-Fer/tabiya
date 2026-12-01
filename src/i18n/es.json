@@ -362,7 +362,7 @@
     "minimoPct": "{{pct}} %",
     "minimoTitulo": "Partidas de todo Lichess, no las tuyas.",
     "minimoNota": "Se corta donde llegan menos de ese % de las partidas de Lichess que entran en este repertorio. Todo Lichess, no tus partidas.",
-    "minimoRama": "Entrenando una rama, la frecuencia no corta: se estudia entera.",
+    "minimoRama": "Se corta donde llegan menos de ese % de las partidas de Lichess que entran en esta rama.",
     "desvio": "<strong>{{played}} también es tuya.</strong> Pero lo que toca repasar va por <strong>{{via}}</strong>: seguimos por ahí.",
     "chip": "{{subtitle}} · {{juegas}}",
     "siguiente": "Siguiente línea",
