@@ -20,13 +20,13 @@ const scheduler = fsrs(SRS_PARAMS);
 
 /**
  * Una posición está aprendida cuando su próximo repaso está a estos días o más:
- * con los plazos de arriba, al tercer acierto seguido en días distintos (los
- * repasos tocan al día siguiente, a los 2 días y a los 5). Antes eran 7 días
- * (cuatro aciertos, más de una semana) y todo parecía sin aprender. Mientras no
+ * con los plazos de arriba (1, 2, 4, 7 días... acertando siempre), al tercer
+ * acierto seguido en días distintos. Antes eran 5 días y, antes aún, 7 (cuatro
+ * aciertos, más de una semana: todo parecía sin aprender). Mientras no
  * lo esté, la juegas tú aunque vayas camino de otra; si la fallas, deja de estarlo.
- * Misma regla en rep_progress (supabase/migrations).
+ * Misma regla en rep_progress y study_summary (supabase/migrations).
  */
-export const LEARNED_DAYS = 5;
+export const LEARNED_DAYS = 4;
 
 /** Las primeras veces una posición se juega siempre a mano, hasta llevar estos aciertos. */
 export const MANUAL_FIRST_SUCCESSES = 3;
