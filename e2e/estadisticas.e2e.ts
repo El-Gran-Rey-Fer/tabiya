@@ -92,3 +92,17 @@ test('Estadísticas: el contenido no se mueve al cargar', async ({ page }) => {
   expect(cls, `CLS durante la carga de Estadísticas: ${cls.toFixed(3)}`).toBeLessThan(0.1);
   expect(errors).toEqual([]);
 });
+
+test('Estadísticas: se abre arriba aunque vengas desplazado de otra pantalla', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.today-date, .welcome').first()).toBeVisible();
+  // Se simula una pantalla anterior larga y desplazada hacia abajo.
+  await page.evaluate(() => {
+    document.body.style.minHeight = '4000px';
+    window.scrollTo(0, 1500);
+  });
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  await nav(page, 'Estadísticas').click();
+  await expect(page.locator('.global-stats h3').first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});

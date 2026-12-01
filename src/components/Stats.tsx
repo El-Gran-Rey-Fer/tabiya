@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import {
@@ -56,6 +56,10 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const setErr = (k: string, v: string | null) => setErrs((e) => (e[k] === v ? e : { ...e, [k]: v }));
   const error = Object.values(errs).find((v) => v) ?? null;
   const [seasons, setSeasons] = useState<number[]>([]);
+
+  // Al abrir la pantalla se empieza arriba. Antes la pantalla cargaba corta y el navegador recortaba el
+  // desplazamiento que traías de la anterior; con los huecos reservados ya es alta desde el principio y se quedaba abajo.
+  useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, []);
 
   useEffect(() => {
     gamesFacets().then(setFacets).catch(() => {});
