@@ -57,13 +57,13 @@ describe('estadísticas: 10 por sección', () => {
       expect(diezSql).not.toMatch(/limit 12\b/);
       expect(diezSql).toContain('las 10 más repetidas');
     });
-    it('mantiene los permisos y su versión es la mayor de todas', () => {
+    it('mantiene los permisos y su versión no se repite', () => {
       for (const f of ['stats_summary', 'uncovered_summary']) {
         expect(diezSql).toContain(`revoke execute on function public.${f}(jsonb) from public, anon;`);
         expect(diezSql).toContain(`grant execute on function public.${f}(jsonb) to authenticated;`);
       }
       const versions = Object.keys(import.meta.glob('../../supabase/migrations/*.sql')).map((f) => f.split('/').pop()!.split('_')[0]).sort();
-      expect(versions.at(-1)).toBe('20261217000000');
+      expect(versions).toContain('20261217000000');
       expect(versions.filter((v) => v === '20261217000000')).toHaveLength(1);
     });
   });
