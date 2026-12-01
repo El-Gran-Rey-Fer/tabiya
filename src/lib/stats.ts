@@ -5,7 +5,7 @@ import { t } from '../i18n';
 
 import { openingName } from './openings';
 import { pathTo, type Tree } from './tree';
-import type { StatsOpeningRow } from './gamesStore';
+import { TOP, type StatsOpeningRow } from './gamesStore';
 
 /** Puntuación en %: victoria 1, tablas ½ (sobre las partidas con resultado). */
 export const score = (x: { win: number; draw: number; loss: number }) => {
@@ -42,9 +42,16 @@ export function openingsTable(
     o.games += r.games; o.win += r.win; o.draw += r.draw; o.loss += r.loss; o.eloSum += r.elo_sum; o.eloN += r.elo_n;
     by.set(name, o);
   }
-  const list = [...by.values()].sort((a, b) => b.games - a.games);
-  // Las salidas de libro que no caben en la lista del servidor, juntas al final: así los totales cuadran.
-  if (other && other.games > 0) list.push({ name: t('stats.otras'), games: other.games, win: other.win, draw: other.draw, loss: other.loss, eloSum: other.elo_sum, eloN: other.elo_n });
+  const otras = t('stats.otras');
+  const sorted = [...by.values()].sort((a, b) => b.games - a.games);
+  // Se enseñan las TOP con más partidas; el resto, con las salidas de libro que no caben en la lista del
+  // servidor, se junta en una sola fila "Otras" al final: así los totales cuadran.
+  const list = sorted.filter((o) => o.name !== otras).slice(0, TOP);
+  const rest = [...sorted.filter((o) => o.name !== otras).slice(TOP), ...sorted.filter((o) => o.name === otras)];
+  const sum: OpeningResult = { name: otras, games: 0, win: 0, draw: 0, loss: 0, eloSum: 0, eloN: 0 };
+  for (const o of rest) { sum.games += o.games; sum.win += o.win; sum.draw += o.draw; sum.loss += o.loss; sum.eloSum += o.eloSum; sum.eloN += o.eloN; }
+  if (other) { sum.games += other.games; sum.win += other.win; sum.draw += other.draw; sum.loss += other.loss; sum.eloSum += other.elo_sum; sum.eloN += other.elo_n; }
+  if (sum.games > 0) list.push(sum);
   return list;
 }
 

@@ -497,10 +497,15 @@ export interface StatsSummary {
   openings: StatsOpeningRow[];
   /** Las partidas de las aperturas que no caben en la lista anterior, juntas, para que los totales cuadren */
   openings_other: Tally4 & { elo_sum: number; elo_n: number };
-  /** Cuántas posiciones hay en cada lista (las listas llevan las 100 más repetidas) */
+  /** Cuántas posiciones hay en cada lista (las listas llevan las 10 más repetidas) */
   counts: { mine: number; gaps: number; ends: number };
   seasons: number[];
 }
+
+/** Filas que enseña como mucho cada lista de Estadísticas (las más repetidas). El servidor ya manda solo estas. */
+export const TOP = 10;
+/** Tope defensivo del cliente: si el servidor (sin la migración aplicada, o una copia vieja en caché) manda más, se recorta. */
+export const top = <T,>(list: T[]): T[] => (list.length > TOP ? list.slice(0, TOP) : list);
 
 const EMPTY_TOTAL: StatsTotal = { games: 0, win: 0, draw: 0, loss: 0, elo: null, elo_sum: 0, elo_n: 0, with_book: 0, mine: 0, gap: 0, end: 0, inside: 0, book_plies: 0 };
 
@@ -508,7 +513,7 @@ const EMPTY_TOTAL: StatsTotal = { games: 0, win: 0, draw: 0, loss: 0, elo: null,
  *  (p. ej. una salida del libro guardada sin "lo que dice el libro"). */
 export function normalizeStats(d: StatsSummary): StatsSummary {
   const list = <T,>(v: T[] | null | undefined) => v ?? [];
-  const spots = (v: StatsSpot[] | null | undefined) => list(v).map((s) => ({ ...s, expected: s.expected ?? [], played: s.played ?? {} }));
+  const spots = (v: StatsSpot[] | null | undefined) => top(list(v)).map((s) => ({ ...s, expected: s.expected ?? [], played: s.played ?? {} }));
   const out = { ...d, total: { ...EMPTY_TOTAL, ...(d.total ?? {}) }, byColor: list(d.byColor), bySpeed: list(d.bySpeed),
     mine: spots(d.mine), gaps: spots(d.gaps), ends: spots(d.ends), openings: list(d.openings), seasons: list(d.seasons),
     openings_other: d.openings_other ?? { games: 0, win: 0, draw: 0, loss: 0, elo_sum: 0, elo_n: 0 },
@@ -560,9 +565,11 @@ export async function studySummary(filters: StatsFilters = {}): Promise<StudySum
 }
 
 export interface UncoveredRow { epd: string; san: string; uci: string; freq: number; color: Color; repertoire_id: string | null }
+/** Recorte defensivo a las TOP de mayor frecuencia (el servidor ya las manda así). */
+export const normalizeUncovered = (v: UncoveredRow[] | null | undefined): UncoveredRow[] => top(v ?? []);
 /**
  * Lo que más te puede salir y tu libro no tiene (según Lichess), calculado en el servidor para todos tus
- * repertorios o para uno (filtro `repertoire`). Las 12 de mayor frecuencia, con los dos colores mezclados.
+ * repertorios o para uno (filtro `repertoire`). Las 10 de mayor frecuencia, con los dos colores mezclados.
  */
 export async function uncoveredSummary(filters: StatsFilters = {}): Promise<UncoveredRow[]> {
   const clean = cleanFilters({ repertoire: filters.repertoire });
@@ -570,6 +577,6 @@ export async function uncoveredSummary(filters: StatsFilters = {}): Promise<Unco
     if (navigator.onLine === false) throw new Error('Failed to fetch');
     const { data, error } = await db().rpc('uncovered_summary', { p_filters: clean });
     if (error) throw error;
-    return (data ?? []) as UncoveredRow[];
-  }, (v) => v, (v) => v ?? []);
+    return normalizeUncovered(data as UncoveredRow[] | null);
+  }, (v) => v, (v) => normalizeUncovered(v));
 }
