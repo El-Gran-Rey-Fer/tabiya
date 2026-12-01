@@ -100,3 +100,10 @@ export function lineText(tree: Tree, id: string): string {
     return (white ? `${number}.` : i === 0 ? `${number}...` : '') + fmtSan(n.move!.san);
   }).join(' ');
 }
+
+/** Cuánto hay que mover el scroll interno de una caja para que `item` quede a la vista (0 si ya se ve). */
+export function scrollDelta(box: { top: number; bottom: number }, item: { top: number; bottom: number }): number {
+  if (item.top < box.top) return item.top - box.top;
+  if (item.bottom > box.bottom) return item.bottom - box.bottom;
+  return 0;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { importPgn } from './repertoire';
-import { buildTree, moveNumber, pathTo, segment } from './tree';
+import { buildTree, moveNumber, pathTo, scrollDelta, segment } from './tree';
 
 const REP = `
 1. e4 e5 2. Nf3 Nc6 3. Bc4 (3. Bb5 a6) 3... Bc5 *
@@ -37,5 +37,18 @@ describe('moveNumber', () => {
   it('numera si el repertorio empieza con negras', () => {
     expect(moveNumber(1, true)).toEqual({ number: 1, white: false });
     expect(moveNumber(2, true)).toEqual({ number: 2, white: true });
+  });
+});
+
+describe('scrollDelta', () => {
+  const box = { top: 100, bottom: 300 };
+  it('no mueve nada si la jugada ya se ve', () => {
+    expect(scrollDelta(box, { top: 120, bottom: 140 })).toBe(0);
+  });
+  it('sube si la jugada queda por encima', () => {
+    expect(scrollDelta(box, { top: 80, bottom: 100 })).toBe(-20);
+  });
+  it('baja si la jugada queda por debajo', () => {
+    expect(scrollDelta(box, { top: 290, bottom: 320 })).toBe(20);
   });
 });
