@@ -4,6 +4,7 @@ Ideas sin clasificar todavía. Se vacía en el triage: cada idea pasa a una meta
 
 | Fecha | Idea |
 |---|---|
+| 1 dic | Fallo real en el móvil (v0.88): al abrir las estadísticas de un repertorio sale "canceling statement due to statement timeout" (la base corta la consulta por tardar demasiado). Es el caso que preveía la fila de escala del 30 nov: pasa de posible a real. No bloquea el estudio, solo las estadísticas. Decidido: se sigue la hoja de ruta y se fija en el triage cuándo se arregla (guardar las salidas del libro por versión, y no repetir el cálculo pesado en resumen y evolución) |
 | 1 dic | Subpáginas con dirección propia (por ejemplo `/estadisticas`, `/repertorio/<id>/estadisticas`), para que al refrescar no te lleve a la principal y se pueda abrir una pantalla directamente (también para medir el rendimiento de las estadísticas) |
 | 1 dic | Retoque (para la PR de Retoques): el botón "Estudiar esta rama" tiene que ir en azul, como "Estudiar", para que no se pierda |
 | 30 nov | Escala de las estadísticas de partidas: cada pantalla recalcula las salidas de todas las partidas (1,3 a 2,5 s con 10 000 partidas medidas con datos sintéticos) y el libro se arma leyendo toda repertoire_moves con RLS fila a fila. Si crece o se acerca al límite de tiempo de Supabase, guardar el resultado por versión del libro o aligerar la RLS |
