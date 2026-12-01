@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './Icon';
-import { moveClass, moveNumber, segment, type Tree, type TreeNode } from '../lib/tree';
+import { moveClass, moveNumber, scrollDelta, segment, type Tree, type TreeNode } from '../lib/tree';
 import type { Marks } from '../lib/study';
 import { fmtSan } from '../lib/notation';
 
@@ -58,9 +58,12 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
       return n;
     });
 
-  // Mantiene visible la jugada actual.
+  // Mantiene visible la jugada actual dentro del árbol. No usar scrollIntoView: también mueve la
+  // página entera y en el móvil, al añadir una jugada, dejaba el tablero fuera de la pantalla.
   useEffect(() => {
-    box.current?.querySelector('.tree-move.current')?.scrollIntoView({ block: 'nearest' });
+    const el = box.current;
+    const cur = el?.querySelector('.tree-move.current');
+    if (el && cur) el.scrollTop += scrollDelta(el.getBoundingClientRect(), cur.getBoundingClientRect());
   }, [current]);
 
   if (tree.root.children.length === 0) return <p className="muted">{t('arbol.vacio')}</p>;
