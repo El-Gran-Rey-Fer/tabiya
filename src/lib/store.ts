@@ -4,7 +4,7 @@ import { t } from '../i18n';
 // cada consulta devuelve solo lo que el usuario actual puede ver.
 
 import { supabase } from './supabase';
-import { promotedPriority, pruneFrom, type Color, type RepMove, type Repertoire } from './repertoire';
+import { promotedPriority, pruneFrom, type Color, type NoteShape, type PositionNote, type RepMove, type Repertoire } from './repertoire';
 import { cardKey, type CardRow } from './srs';
 import { dequeue, enqueue, getLocal, isNetworkError, localUser, putLocal, queued, withQueued } from './local';
 
@@ -80,7 +80,21 @@ export function toRows(repertoireId: string, rep: Repertoire): MoveRow[] {
   return rows;
 }
 
-export function fromRows(color: Color, root: string, rows: Omit<MoveRow, 'repertoire_id'>[]): Repertoire {
+/** Fila de position_notes (nota del plan de una posición de un repertorio). */
+export interface NoteRow {
+  repertoire_id: string;
+  epd: string;
+  comment: string;
+  shapes: NoteShape[];
+}
+
+export function toNoteRows(repertoireId: string, notes: Map<string, PositionNote> | undefined): NoteRow[] {
+  return [...(notes ?? [])]
+    .filter(([, n]) => n.text || n.shapes.length > 0)
+    .map(([epd, n]) => ({ repertoire_id: repertoireId, epd, comment: n.text, shapes: n.shapes }));
+}
+
+export function fromRows(color: Color, root: string, rows: Omit<MoveRow, 'repertoire_id'>[], noteRows: Omit<NoteRow, 'repertoire_id'>[] = []): Repertoire {
   const positions = new Map<string, string>([[root, epdToFen(root)]]);
   const moves = new Map<string, RepMove[]>();
   for (const r of rows) {
@@ -94,7 +108,9 @@ export function fromRows(color: Color, root: string, rows: Omit<MoveRow, 'repert
   }
   // La principal primero; a igualdad, como venían (estable).
   for (const list of moves.values()) list.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
-  return { color, root, positions, moves };
+  const rep: Repertoire = { color, root, positions, moves };
+  if (noteRows.length > 0) rep.notes = new Map(noteRows.map((n) => [n.epd, { text: n.comment, shapes: Array.isArray(n.shapes) ? n.shapes : [] }]));
+  return rep;
 }
 
 function db() {
@@ -117,6 +133,14 @@ export async function saveRepertoire(name: string, rep: Repertoire): Promise<str
     const { error: e } = await db().from('repertoire_moves').insert(rows.slice(i, i + CHUNK));
     if (e) {
       // Si falla a medias, no dejamos un repertorio incompleto.
+      await db().from('repertoires').delete().eq('id', id);
+      throw e;
+    }
+  }
+  const noteRows = toNoteRows(id, rep.notes);
+  for (let i = 0; i < noteRows.length; i += CHUNK) {
+    const { error: e } = await db().from('position_notes').insert(noteRows.slice(i, i + CHUNK));
+    if (e) {
       await db().from('repertoires').delete().eq('id', id);
       throw e;
     }
@@ -146,11 +170,12 @@ async function fetchList(): Promise<RepertoireSummary[]> {
   }));
 }
 
-interface StoredRep { name: string; color: Color; root: string; rows: Omit<MoveRow, 'repertoire_id'>[] }
+// `notes` es opcional: una copia guardada antes de existir las notas sigue siendo válida.
+interface StoredRep { name: string; color: Color; root: string; rows: Omit<MoveRow, 'repertoire_id'>[]; notes?: Omit<NoteRow, 'repertoire_id'>[] }
 
 export async function loadRepertoire(id: string): Promise<{ name: string; repertoire: Repertoire }> {
   const r = await cached(`rep:${id}`, () => fetchRepRows(id), same, same, (c) => c.rows.length > 0);
-  return { name: r.name, repertoire: fromRows(r.color, r.root, r.rows) };
+  return { name: r.name, repertoire: fromRows(r.color, r.root, r.rows, r.notes) };
 }
 
 async function fetchRepRows(id: string): Promise<StoredRep> {
@@ -169,7 +194,30 @@ async function fetchRepRows(id: string): Promise<StoredRep> {
     rows.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
-  return { name: rep.name, color: rep.color as Color, root: rep.root_epd, rows };
+  const notes: Omit<NoteRow, 'repertoire_id'>[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error: e } = await db()
+      .from('position_notes')
+      .select('epd, comment, shapes')
+      .eq('repertoire_id', id)
+      .order('epd')
+      .range(from, from + 999);
+    if (e) throw e;
+    notes.push(...((data ?? []) as Omit<NoteRow, 'repertoire_id'>[]));
+    if (!data || data.length < 1000) break;
+  }
+  return { name: rep.name, color: rep.color as Color, root: rep.root_epd, rows, notes };
+}
+
+/** Guarda notas de posiciones; las posiciones que ya tienen nota no se tocan. */
+export async function addNotes(repertoireId: string, notes: Map<string, PositionNote>) {
+  const rows = toNoteRows(repertoireId, notes);
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const { error } = await db()
+      .from('position_notes')
+      .upsert(rows.slice(i, i + CHUNK), { onConflict: 'repertoire_id,epd', ignoreDuplicates: true });
+    if (error) throw error;
+  }
 }
 
 export async function renameRepertoire(id: string, name: string) {

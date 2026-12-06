@@ -14,6 +14,7 @@ import { play } from '../lib/sound';
 import { moveNumber } from '../lib/tree';
 import { Icon } from './Icon';
 import { fmtSan } from '../lib/notation';
+import { planNotesOf, shapesToDraw } from '../lib/studyNotes';
 
 type Phase = 'loading' | 'auto' | 'answer' | 'fix' | 'end' | 'done';
 
@@ -65,7 +66,8 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   const [phase, setPhase] = useState<Phase>('loading');
   const [animMs, setAnimMs] = useState(200); // animación de las piezas: más corta cuando va deprisa
   const [preview, setPreview] = useState(false);
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  // `plan`: posiciones cuyas notas se enseñan junto al aviso (la de la pregunta y la que sigue a la jugada correcta).
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string; plan?: { from: string; to?: string } } | null>(null);
   useEffect(() => { if (feedback) play(feedback.ok ? 'correct' : 'wrong'); }, [feedback]);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0); // recoloca el tablero tras una jugada no válida
@@ -291,7 +293,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
         return setTick((t) => t + 1);
       }
       record(true, 'learn', hit);
-      setFeedback({ ok: true, text: t('estudio.correcto', { san: fmtSan(hit.move!.san) }) });
+      setFeedback({ ok: true, text: t('estudio.correcto', { san: fmtSan(hit.move!.san) }), plan: { from: here.epd, to: hit.move!.to } });
       return goOn(hit.id);
     }
     if (phase === 'answer') {
@@ -315,10 +317,10 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
           timers.current.push(window.setTimeout(() => setDetourNote(null), 4200));
           return;
         }
-        setFeedback({ ok: true, text: t('estudio.correcto', { san: fmtSan(hit.move!.san) }) });
+        setFeedback({ ok: true, text: t('estudio.correcto', { san: fmtSan(hit.move!.san) }), plan: { from: here.epd, to: hit.move!.to } });
         return goOn(hit.id);
       }
-      setFeedback({ ok: false, text: t('estudio.era', { moves: [...new Set(ours.map((c) => fmtSan(c.move!.san)))].join(t('estudio.o')) }) });
+      setFeedback({ ok: false, text: t('estudio.era', { moves: [...new Set(ours.map((c) => fmtSan(c.move!.san)))].join(t('estudio.o')) }), plan: { from: here.epd, to: guide?.move!.to } });
       setPhase('fix');
       return setTick((t) => t + 1);
     }
@@ -331,10 +333,15 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
 
   const c = useMemo(() => (cards ? counts(buildPlan(tree, cards, { ...planOpts(settings, new Date(Math.max(clock, Date.now()))), only: undefined })) : null), [cards, tree, settings, clock, branch, reach]); // eslint-disable-line react-hooks/exhaustive-deps
   const showArrows = (phase === 'answer' && preview) || phase === 'fix';
-  const arrows = useMemo(
-    () => (showArrows && guide ? [arrowOf(guide.move!)] : detourNote ? [detourNote.arrow] : undefined),
-    [showArrows, here.id, detourNote, guide], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  // Notas del plan: solo tras responder (el aviso las trae). Sus formas se dibujan en la posición que se ve.
+  const planNotes = useMemo(() => (feedback?.plan ? planNotesOf(rep, feedback.plan.from, feedback.plan.to) : []), [rep, feedback]);
+  const arrows = useMemo(() => {
+    const guideArrow = showArrows && guide ? [arrowOf(guide.move!)] : undefined;
+    if (!guideArrow && detourNote) return [detourNote.arrow];
+    const drawn = [...(guideArrow ?? []), ...shapesToDraw(planNotes, shown.epd, guideArrow)];
+    return drawn.length ? drawn : undefined;
+  }, [showArrows, here.id, detourNote, guide, planNotes, shown.epd]); // eslint-disable-line react-hooks/exhaustive-deps
+  const planTexts = planNotes.filter((n) => n.note.text);
   const lastMove = shown.move ? ([shown.move.uci.slice(0, 2), shown.move.uci.slice(2, 4)] as [string, string]) : undefined;
 
   // Atajos: Espacio o Intro, siguiente línea; A, ver el árbol.
@@ -462,6 +469,12 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
               <Icon name={feedback.ok ? 'check' : 'alert'} size={24} />
               <strong>{feedback.text}</strong>
             </div>
+          )}
+          {planTexts.length > 0 && (
+            <section className="study-plan" aria-label={t('estudio.plan')}>
+              <p className="study-plan-title">{t('estudio.plan')}</p>
+              {planTexts.map((n) => <p key={n.epd} className="study-plan-text">{n.note.text}</p>)}
+            </section>
           )}
           {error && <p className="error">{error}</p>}
 

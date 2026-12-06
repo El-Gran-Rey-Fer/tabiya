@@ -3,10 +3,10 @@ import { Chess } from 'chessops/chess';
 import { Trans, useTranslation } from 'react-i18next';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
-import { chaptersColor, detectColor, emptyRepertoire, importPgn, lichessStudyId, newMoves, pgnChapters, type Color, type PgnChapter, type RepMove, type Repertoire } from '../lib/repertoire';
+import { chaptersColor, detectColor, emptyRepertoire, importPgn, lichessStudyId, newMoves, newNotes, pgnChapters, type Color, type PgnChapter, type RepMove, type Repertoire } from '../lib/repertoire';
 import { fetchLichessStudy } from '../lib/gamesStore';
 import { loadOpenings, suggestName } from '../lib/openings';
-import { addMoves, saveRepertoire, updateRepertoire } from '../lib/store';
+import { addMoves, addNotes, saveRepertoire, updateRepertoire } from '../lib/store';
 
 const ourCount = (moves: RepMove[]) => moves.filter((m) => m.ours).length;
 const allMoves = (rep: Repertoire) => [...rep.moves.values()].flat();
@@ -55,6 +55,7 @@ export function AddPgnModal({ id, name, rep, onClose, onAdded }: {
     setError(null);
     try {
       await addMoves(id, fresh, rep);
+      if (parsed?.repertoire) await addNotes(id, newNotes(rep, parsed.repertoire));
       onAdded();
     } catch (e) {
       setError(errMsg(e));
