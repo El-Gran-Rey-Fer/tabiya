@@ -145,9 +145,9 @@ test('con el ajuste desactivado no hay pausa ni caja del plan', async ({ page })
   await mockData(page);
   await startStudy(page);
   await page.getByRole('button', { name: 'Ajustes del estudio' }).click();
-  const ajuste = page.getByLabel('Parar tras acertar y enseñar la nota del plan');
-  await expect(ajuste).toBeChecked();
-  await ajuste.uncheck();
+  const ajuste = page.getByLabel('Comentarios del plan');
+  await expect(ajuste).toHaveValue('show');
+  await ajuste.selectOption('hide');
   await playE4(page);
   await expect(page.locator('.study-feedback')).toContainText('Correcto');
   await page.waitForTimeout(1500);
