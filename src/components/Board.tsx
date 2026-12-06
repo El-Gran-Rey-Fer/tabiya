@@ -18,8 +18,8 @@ interface Props {
   onMove?: (orig: string, dest: string) => void;
   /** false = no se puede mover (p. ej. mientras la app juega sola) */
   interactive?: boolean;
-  /** Flechas a dibujar, de casilla a casilla */
-  arrows?: { orig: string; dest: string; brush?: 'green' | 'red' | 'blue' }[];
+  /** Formas a dibujar: flechas de casilla a casilla, o círculos (sin `dest`) */
+  arrows?: { orig: string; dest?: string; brush?: 'green' | 'red' | 'blue' | 'yellow' }[];
   /** Al cambiar, el tablero vuelve a la posición fen (deshace una jugada rechazada) sin rehacerse */
   reset?: number;
   /** Duración de la animación de las piezas (ms); más corta cuando la app juega deprisa */
@@ -88,7 +88,7 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
         events: { after: (orig, dest) => onMoveRef.current?.(orig, dest) },
       },
       drawable: {
-        autoShapes: (arrows ?? []).map((a) => ({ orig: a.orig as Key, dest: a.dest as Key, brush: a.brush ?? 'green' })),
+        autoShapes: (arrows ?? []).map((a) => (a.dest ? { orig: a.orig as Key, dest: a.dest as Key, brush: a.brush ?? 'green' } : { orig: a.orig as Key, brush: a.brush ?? 'green' })),
       },
     });
   }, [fen, orientation, lastMove, interactive, arrows, reset, animationMs]);

@@ -2,10 +2,10 @@
 // Cada posición se identifica por su EPD (FEN sin contadores de jugadas),
 // así dos órdenes de jugadas que transponen comparten nodo.
 
-import { makePgn, parsePgn, startingPosition, type Node, type PgnNodeData } from 'chessops/pgn';
+import { makePgn, parseComment, parsePgn, startingPosition, type Node, type PgnNodeData } from 'chessops/pgn';
 import { parseSan, makeSan } from 'chessops/san';
 import { makeFen, parseFen } from 'chessops/fen';
-import { makeUci, parseUci } from 'chessops/util';
+import { makeSquare, makeUci, parseUci } from 'chessops/util';
 import { Chess, normalizeMove, type Position } from 'chessops/chess';
 import type { Color } from 'chessops/types';
 import { t } from '../i18n';
@@ -27,6 +27,19 @@ export interface RepMove {
   noStudy?: boolean;
 }
 
+/** Forma dibujada en una nota: flecha (con `dest`) o círculo (sin `dest`). */
+export interface NoteShape {
+  orig: string;
+  dest?: string;
+  brush: 'green' | 'red' | 'blue' | 'yellow';
+}
+
+/** Nota del plan de una posición: texto y formas dibujadas (puede haber solo una de las dos cosas). */
+export interface PositionNote {
+  text: string;
+  shapes: NoteShape[];
+}
+
 export interface Repertoire {
   color: Color;
   root: string;
@@ -34,6 +47,8 @@ export interface Repertoire {
   positions: Map<string, string>;
   /** EPD de origen -> jugadas del libro desde esa posición */
   moves: Map<string, RepMove[]>;
+  /** EPD -> nota del plan de esa posición (en este repertorio) */
+  notes?: Map<string, PositionNote>;
 }
 
 export const epd = (pos: Position): string => makeFen(pos.toSetup(), { epd: true });
@@ -65,6 +80,51 @@ function addMove(rep: Repertoire, before: Position, san: string): Position | und
   return after;
 }
 
+const shapeKey = (s: NoteShape) => `${s.brush}:${s.orig}:${s.dest ?? ''}`;
+
+/** Une dos notas sin perder nada: textos separados por una línea en blanco (salvo que sean iguales) y formas sin repetir. */
+export function mergeNotes(base: PositionNote | undefined, extra: PositionNote): PositionNote {
+  if (!base) return { text: extra.text, shapes: mergeShapes([], extra.shapes) };
+  const text = !extra.text || base.text === extra.text ? base.text : base.text ? `${base.text}\n\n${extra.text}` : extra.text;
+  return { text, shapes: mergeShapes(base.shapes, extra.shapes) };
+}
+
+function mergeShapes(base: NoteShape[], extra: NoteShape[]): NoteShape[] {
+  const seen = new Set(base.map(shapeKey));
+  const out = [...base];
+  for (const s of extra) {
+    if (seen.has(shapeKey(s))) continue;
+    seen.add(shapeKey(s));
+    out.push(s);
+  }
+  return out;
+}
+
+/** Nota de un PGN: el texto y las formas de los comentarios; el resto de etiquetas ([%clk], [%eval]...) se descarta. */
+function noteFromComments(comments: string[] | undefined): PositionNote | undefined {
+  if (!comments?.length) return undefined;
+  const texts: string[] = [];
+  const shapes: NoteShape[] = [];
+  for (const c of comments) {
+    const parsed = parseComment(c);
+    const text = parsed.text.replace(/[ \t]{2,}/g, ' ').trim();
+    if (text) texts.push(text);
+    for (const s of parsed.shapes) {
+      if (!s) continue;
+      shapes.push(s.from === s.to ? { orig: makeSquare(s.from), brush: s.color } : { orig: makeSquare(s.from), dest: makeSquare(s.to), brush: s.color });
+    }
+  }
+  const note = { text: texts.join('\n\n'), shapes: mergeShapes([], shapes) };
+  return note.text || note.shapes.length ? note : undefined;
+}
+
+function addNote(rep: Repertoire, at: string, comments: string[] | undefined) {
+  const note = noteFromComments(comments);
+  if (!note) return;
+  if (!rep.notes) rep.notes = new Map();
+  rep.notes.set(at, mergeNotes(rep.notes.get(at), note));
+}
+
 function walkTree(rep: Repertoire, node: Node<PgnNodeData>, pos: Position, errors: string[]) {
   for (const child of node.children) {
     const after = addMove(rep, pos, child.data.san);
@@ -72,6 +132,8 @@ function walkTree(rep: Repertoire, node: Node<PgnNodeData>, pos: Position, error
       errors.push(t('errores.jugadaIlegal', { san: child.data.san }));
       continue;
     }
+    // El comentario tras una jugada es la nota de la posición a la que lleva.
+    addNote(rep, epd(after), child.data.comments);
     walkTree(rep, child, after, errors);
   }
 }
@@ -90,6 +152,7 @@ export function importPgn(pgn: string, color: Color, into?: Repertoire) {
     const pos = start.unwrap();
     if (!rep) rep = emptyRepertoire(color, pos);
     if (!rep.positions.has(epd(pos))) rep.positions.set(epd(pos), makeFen(pos.toSetup()));
+    addNote(rep, epd(pos), game.comments);
     walkTree(rep, game.moves, pos, errors);
   }
   return { repertoire: rep, errors, games: games.length };
@@ -125,6 +188,13 @@ export function newMoves(base: Repertoire, incoming: Repertoire): RepMove[] {
     const have = base.moves.get(from) ?? [];
     for (const m of list) if (!have.some((h) => h.to === m.to)) out.push({ ...m, ours: m.ours });
   }
+  return out;
+}
+
+/** Notas de `incoming` en posiciones donde `base` aún no tiene nota (nunca se pisa una nota existente). */
+export function newNotes(base: Repertoire, incoming: Repertoire): Map<string, PositionNote> {
+  const out = new Map<string, PositionNote>();
+  for (const [at, note] of incoming.notes ?? []) if (!base.notes?.has(at)) out.set(at, note);
   return out;
 }
 

@@ -323,6 +323,10 @@
     "partidas_other": "{{count}} partidas"
   },
   "estudio": {
+    "plan": "Plan",
+    "planHint": "Lee el plan y sigue cuando quieras.",
+    "continuar": "Continuar",
+    "pausarComentarios": "Pausar y mostrar comentarios",
     "errorGuardar": "No se pudo guardar el repaso: {{error}}",
     "esaNo": "Esa no: juega la de la flecha.",
     "correcto": "Correcto: {{san}}",

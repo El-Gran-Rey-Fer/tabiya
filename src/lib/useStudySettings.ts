@@ -14,9 +14,11 @@ export interface StudySettings {
   pauseAtEnd: boolean;
   /** Lo nuevo: en el orden del libro, o primero las líneas a las que más se llega (datos de Lichess) */
   order: 'book' | 'frequent';
+  /** Tras acertar, parar y enseñar la nota del plan (si la posición tiene nota con texto); además activa las notas y sus formas */
+  stopOnNote: boolean;
 }
 
-const DEFAULTS: StudySettings = { limit: 'end', maxDepth: 12, minSharePct: 1, pauseAtEnd: true, order: 'frequent' };
+const DEFAULTS: StudySettings = { limit: 'end', maxDepth: 12, minSharePct: 1, pauseAtEnd: true, order: 'frequent', stopOnNote: true };
 /** Opciones de frecuencia mínima, en %. */
 export const MIN_SHARE_OPTIONS = [0.5, 1, 2, 5, 10];
 
