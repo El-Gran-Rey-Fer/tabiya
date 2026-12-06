@@ -96,8 +96,16 @@ jobs:
       - name: Ver qué falta por aplicar
         run: supabase migration list --remote
 
+      # En staging, con --include-all: la base recuerda migraciones de otras ramas y puede
+      # tener una posterior sin tener una anterior de main; sin esto la CLI se niega a aplicarla.
+      # En producción no: ahí un hueco en el historial sería una alarma real.
       - name: Aplicar migraciones pendientes
-        run: supabase db push --remote --yes
+        run: |
+          if [ "$PROD" = "true" ]; then
+            supabase db push --remote --yes
+          else
+            supabase db push --remote --yes --include-all
+          fi
 
       # La descarga de Lichess vive en la base de datos (pg_cron): comprobar que
       # sigue programada y cerrada a la app. Solo lee.
