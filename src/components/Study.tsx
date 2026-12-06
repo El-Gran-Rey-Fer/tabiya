@@ -456,12 +456,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
               <option value="frequent">{t('estudio.ordenFrecuente')}</option>
             </select>
           </label>
-          <label>
-            <select aria-label={t('estudio.comentarios')} value={settings.stopOnNote ? 'show' : 'hide'} onChange={(e) => setSettings({ stopOnNote: e.target.value === 'show' })}>
-              <option value="show">{t('estudio.mostrarComentarios')}</option>
-              <option value="hide">{t('estudio.noMostrarComentarios')}</option>
-            </select>
-          </label>
+          <label><input type="checkbox" checked={settings.stopOnNote} onChange={(e) => setSettings({ stopOnNote: e.target.checked })} /> {t('estudio.pausarComentarios')}</label>
           <label><input type="checkbox" checked={settings.pauseAtEnd} onChange={(e) => setSettings({ pauseAtEnd: e.target.checked })} /> {t('estudio.pausa')}</label>
           {lichessState && (
             <p className="muted small">{lichessState.stop === 'sin_token' ? t('lichess.sinToken') : lichessState.stop ? t('lichess.noResponde')
