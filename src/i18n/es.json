@@ -324,6 +324,9 @@
   },
   "estudio": {
     "plan": "Plan",
+    "planHint": "Lee el plan y sigue cuando quieras.",
+    "continuar": "Continuar",
+    "pararNota": "Parar tras acertar y enseñar la nota del plan",
     "errorGuardar": "No se pudo guardar el repaso: {{error}}",
     "esaNo": "Esa no: juega la de la flecha.",
     "correcto": "Correcto: {{san}}",

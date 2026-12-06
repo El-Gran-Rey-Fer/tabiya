@@ -34,7 +34,7 @@ async function reply(route: Route, body: unknown) {
   await route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
-async function mockData(page: Page) {
+async function mockData(page: Page, withNotes = true) {
   const { epds, rows } = line();
   const [start, afterE4] = epds;
   const only = (match: (u: URL) => boolean, body: unknown) => async (route: Route) => {
@@ -44,10 +44,18 @@ async function mockData(page: Page) {
   await page.route(/\/rest\/v1\/repertoires\?/, only((u) => (u.searchParams.get('select') ?? '').includes('root_epd'),
     { name: 'Prueba de notas', color: 'white', root_epd: start }));
   await page.route(/\/rest\/v1\/repertoire_moves\?/, only((u) => (u.searchParams.get('select') ?? '').startsWith('from_epd'), rows));
-  await page.route(/\/rest\/v1\/position_notes\?/, only(() => true, [
+  await page.route(/\/rest\/v1\/position_notes\?/, only(() => true, !withNotes ? [] : [
     { epd: start, comment: 'Plan general de prueba: ocupar el centro.', shapes: [{ orig: 'e2', dest: 'e4', brush: 'green' }] },
     { epd: afterE4, comment: 'Segunda nota de prueba.', shapes: [{ orig: 'e4', brush: 'yellow' }, { orig: 'g1', dest: 'f3', brush: 'blue' }] },
   ]));
+  // Los ajustes no se suben a la cuenta de prueba.
+  await page.route(/\/rest\/v1\/rpc\/set_user_setting/, (route) =>
+    route.fulfill({
+      status: route.request().method() === 'OPTIONS' ? 204 : 200,
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' },
+      contentType: 'application/json',
+      body: route.request().method() === 'OPTIONS' ? '' : 'null',
+    }));
   // Sin tarjetas: la primera jugada es nueva (sale con su flecha). Y los repasos no se suben.
   await page.route(/\/rest\/v1\/move_cards\?/, only(() => true, []));
   await page.route(/\/rest\/v1\/rpc\/save_(move_)?review/, (route) =>
@@ -69,31 +77,80 @@ async function squareAt(page: Page, square: string) {
   return { x: box.x + ((file + 0.5) * box.width) / 8, y: box.y + ((8 - rank + 0.5) * box.height) / 8 };
 }
 
-test('tras responder, el estudio enseña el plan de la posición; antes no', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await mockData(page);
+/** Abre el estudio con los datos simulados y espera a la primera pregunta (jugada nueva, con su flecha). */
+async function startStudy(page: Page) {
   await page.goto('/');
   await page.locator('button:visible', { hasText: 'Repertorios' }).first().click();
   await page.locator('.rep-item').first().click();
   await page.getByRole('button', { name: 'Estudiar', exact: true }).click();
-
-  // La pregunta está lista cuando sale la flecha de la jugada nueva. Aún no hay ninguna nota.
   // (una flecha vertical no tiene ancho: Playwright la da por oculta, así que se cuentan, no se miran.)
   await expect(page.locator('.study .cg-shapes line')).not.toHaveCount(0, { timeout: 30_000 });
-  await expect(page.locator('.study-plan')).toHaveCount(0);
-  await expect(page.getByText('Plan general de prueba')).toHaveCount(0);
+}
 
-  // Se juega e4 (la de la flecha).
+/** Juega e4 (la de la flecha) con dos toques. */
+async function playE4(page: Page) {
   const from = await squareAt(page, 'e2');
   await page.mouse.click(from.x, from.y);
   const to = await squareAt(page, 'e4');
   await page.mouse.click(to.x, to.y);
+}
+
+const CONTINUAR = (page: Page) => page.getByRole('button', { name: 'Continuar', exact: true });
+
+test('tras acertar, el estudio se para y enseña el plan hasta pulsar Continuar; antes no hay nada', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await mockData(page);
+  await startStudy(page);
+
+  // Aún no hay ninguna nota.
+  await expect(page.locator('.study-plan')).toHaveCount(0);
+  await expect(CONTINUAR(page)).toHaveCount(0);
+  await expect(page.getByText('Plan general de prueba')).toHaveCount(0);
+
+  await playE4(page);
 
   const plan = page.locator('.study-plan');
   await expect(plan).toBeVisible();
   await expect(plan.locator('.study-plan-title')).toHaveText('Plan');
   // Primero la nota de la posición de la pregunta y después la de la posición a la que lleva la jugada.
   await expect(plan.locator('.study-plan-text')).toHaveText(['Plan general de prueba: ocupar el centro.', 'Segunda nota de prueba.']);
+  await expect(CONTINUAR(page)).toBeVisible();
+
+  // No avanza solo: pasado el tiempo que tardaría en jugar la respuesta rival, sigue parado.
+  await page.waitForTimeout(2000);
+  await expect(plan).toBeVisible();
+  await expect(CONTINUAR(page)).toBeVisible();
+
+  await CONTINUAR(page).click();
+  // La caja se va y la partida sigue: llega la siguiente pregunta (2. Nf3, con su flecha) sin chivar nada.
+  await expect(plan).toHaveCount(0);
+  await expect(CONTINUAR(page)).toHaveCount(0);
+  await expect(page.locator('.study .cg-shapes line')).not.toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator('.study-plan')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('sin nota con texto no hay pausa', async ({ page }) => {
+  await mockData(page, false);
+  await startStudy(page);
+  await playE4(page);
+  await expect(page.locator('.study-feedback')).toContainText('Correcto');
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.study-plan')).toHaveCount(0);
+  await expect(CONTINUAR(page)).toHaveCount(0);
+});
+
+test('con el ajuste desactivado no hay pausa ni caja del plan', async ({ page }) => {
+  await mockData(page);
+  await startStudy(page);
+  await page.getByRole('button', { name: 'Ajustes del estudio' }).click();
+  const ajuste = page.getByLabel('Parar tras acertar y enseñar la nota del plan');
+  await expect(ajuste).toBeChecked();
+  await ajuste.uncheck();
+  await playE4(page);
+  await expect(page.locator('.study-feedback')).toContainText('Correcto');
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.study-plan')).toHaveCount(0);
+  await expect(CONTINUAR(page)).toHaveCount(0);
 });

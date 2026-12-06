@@ -44,3 +44,12 @@ export function shapesToDraw(notes: PlanNote[], shownEpd: string, existing: Boar
   }
   return out;
 }
+
+/**
+ * ¿Se para tras acertar para que se lea el plan? Solo con el ajuste activado y si alguna
+ * de las notas (la de la pregunta o la de la jugada correcta) tiene texto: una nota con
+ * solo formas no para. Con el ajuste desactivado tampoco se enseñan notas ni formas.
+ */
+export function pausesForNote(enabled: boolean, notes: PlanNote[]): boolean {
+  return enabled && notes.some((n) => n.note.text.trim() !== '');
+}

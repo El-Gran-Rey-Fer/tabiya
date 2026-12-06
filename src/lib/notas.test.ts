@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { epd, importPgn, newNotes, type Repertoire } from './repertoire';
 import { exportPgn } from './pgnExport';
 import { fromRows, toNoteRows } from './store';
-import { planNotesOf, shapesToDraw } from './studyNotes';
+import { pausesForNote, planNotesOf, shapesToDraw } from './studyNotes';
 import { Chess } from 'chessops/chess';
 import { parseSan } from 'chessops/san';
 import sql from '../../supabase/migrations/20261219000000_notas_del_plan.sql?raw';
@@ -156,6 +156,27 @@ describe('notas del plan: el estudio', () => {
     expect(shapesToDraw(n, after('e4'))).toEqual([{ orig: 'd2', dest: 'd4', brush: 'green' }, { orig: 'e4', brush: 'yellow' }]);
     expect(shapesToDraw(n, after('e4'), [{ orig: 'd2', dest: 'd4', brush: 'green' }])).toEqual([{ orig: 'e4', brush: 'yellow' }]);
     expect(shapesToDraw(n, after('d4'))).toEqual([]);
+  });
+});
+
+describe('notas del plan: parar tras acertar', () => {
+  const rep = importPgn('1. e4 {Centro.} e5 2. Nf3 {[%cal Gg1f3]} *', 'white').repertoire!;
+
+  it('para solo con el ajuste activado y alguna nota con texto', () => {
+    const conTexto = planNotesOf(rep, START, after('e4'));
+    expect(pausesForNote(true, conTexto)).toBe(true);
+    expect(pausesForNote(false, conTexto)).toBe(false);
+  });
+
+  it('sin notas, o con notas de solo formas o texto en blanco, no para', () => {
+    expect(pausesForNote(true, [])).toBe(false);
+    expect(pausesForNote(true, planNotesOf(rep, after('e4', 'e5'), after('e4', 'e5', 'Nf3')))).toBe(false);
+    expect(pausesForNote(true, [{ epd: START, note: { text: '  ', shapes: [] } }])).toBe(false);
+  });
+
+  it('basta con la nota de la posición de la pregunta o con la de la jugada correcta', () => {
+    expect(pausesForNote(true, planNotesOf(rep, after('e4'), after('e4', 'e5')))).toBe(true);
+    expect(pausesForNote(true, planNotesOf(rep, START, after('d4')))).toBe(false);
   });
 });
 
