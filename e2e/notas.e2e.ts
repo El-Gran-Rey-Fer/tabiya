@@ -79,7 +79,8 @@ test('tras responder, el estudio enseña el plan de la posición; antes no', asy
   await page.getByRole('button', { name: 'Estudiar', exact: true }).click();
 
   // La pregunta está lista cuando sale la flecha de la jugada nueva. Aún no hay ninguna nota.
-  await expect(page.locator('.study .cg-shapes line').first()).toBeVisible({ timeout: 30_000 });
+  // (una flecha vertical no tiene ancho: Playwright la da por oculta, así que se cuentan, no se miran.)
+  await expect(page.locator('.study .cg-shapes line')).not.toHaveCount(0, { timeout: 30_000 });
   await expect(page.locator('.study-plan')).toHaveCount(0);
   await expect(page.getByText('Plan general de prueba')).toHaveCount(0);
 
