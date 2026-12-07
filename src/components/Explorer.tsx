@@ -144,9 +144,10 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
       setNoteSaving(false);
     }
   }
+  // Al editar, las formas del borrador las maneja el tablero (botón derecho); aquí solo va la casilla marcada con el dedo.
   const noteShapes = useMemo(() => {
     if (!noteEditing) return noteHere?.shapes;
-    return draft.first ? [...draft.shapes, { orig: draft.first, brush }] : draft.shapes;
+    return draft.first ? [{ orig: draft.first, brush }] : undefined;
   }, [noteEditing, noteHere, draft, brush]);
 
   function select(id: string) {
@@ -308,6 +309,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
     <main>
       <div className="board-wrap" ref={boardRef}>
         <Board reset={tick} fen={fen} orientation={rep.color} lastMove={lastMove} onMove={play} arrows={noteShapes}
+          editShapes={noteEditing ? draft.shapes : undefined} onShapes={(shapes) => setDraft({ shapes })}
           onSquareTap={noteEditing ? (sq) => setDraft((d) => tapSquare(d, sq, brush)) : undefined} />
         <GamePanel tree={tree} current={current} base={base} notice={notice} onSelect={select} pending={pendingKeys}>
           {onSave && (

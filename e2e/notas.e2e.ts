@@ -178,15 +178,27 @@ test('en el árbol se edita la nota: dos toques dibujan una flecha y Guardar la 
   await expect(shapes).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Editar nota', exact: true }).click();
-  const tap = async (square: string) => {
+  // Con el ratón se dibuja con el botón derecho (arrastrando), como en Lichess.
+  const draw = async (from: string, to: string) => {
     const board = page.locator('.board-wrap cg-board');
     const box = (await board.boundingBox())!;
-    const file = square.charCodeAt(0) - 97;
-    const rank = Number(square[1]);
-    await page.mouse.click(box.x + ((file + 0.5) * box.width) / 8, box.y + ((8 - rank + 0.5) * box.height) / 8);
+    const at = (sq: string) => ({
+      x: box.x + ((sq.charCodeAt(0) - 97 + 0.5) * box.width) / 8,
+      y: box.y + ((8 - Number(sq[1]) + 0.5) * box.height) / 8,
+    });
+    const a = at(from);
+    const b = at(to);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(b.x, b.y, { steps: 5 });
+    await page.mouse.up({ button: 'right' });
   };
-  await tap('d2');
-  await tap('d4');
+  await draw('d2', 'd4');
+  await expect(shapes).toHaveCount(2);
+  // El mismo trazo encima lo quita.
+  await draw('d2', 'd4');
+  await expect(shapes).toHaveCount(1);
+  await draw('d2', 'd4');
   await expect(shapes).toHaveCount(2);
 
   const request = page.waitForRequest((r) => r.method() === 'POST' && /position_notes/.test(r.url()));

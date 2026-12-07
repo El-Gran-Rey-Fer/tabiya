@@ -635,7 +635,7 @@
     "anadir": "Añadir nota",
     "editar": "Editar nota",
     "texto": "Texto de la nota",
-    "ayuda": "Toca dos casillas para una flecha, o la misma dos veces para un círculo. Toca otra vez para quitarla.",
+    "ayuda": "Con el ratón, arrastra con el botón derecho (Mayús o Alt cambian el color). Con el dedo, toca dos casillas (la misma dos veces es un círculo). Repetir un trazo lo quita.",
     "color": "Color",
     "verde": "Verde",
     "rojo": "Rojo",

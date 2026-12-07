@@ -26,10 +26,13 @@ interface Props {
   animationMs?: number;
   /** Con esta función el tablero no mueve piezas: cada toque en una casilla la llama (edición de notas) */
   onSquareTap?: (sq: string) => void;
+  /** Edición de notas: formas editables con el ratón (botón derecho, como en Lichess; el mismo trazo encima lo quita) */
+  editShapes?: { orig: string; dest?: string; brush?: 'green' | 'red' | 'blue' | 'yellow' }[];
+  onShapes?: (shapes: { orig: string; dest?: string; brush: 'green' | 'red' | 'blue' | 'yellow' }[]) => void;
 }
 
 /** Tablero de Lichess (chessground) con jugadas legales calculadas por chessops. */
-export function Board({ fen, orientation, lastMove, onMove, interactive = true, arrows, reset, animationMs = 200, onSquareTap }: Props) {
+export function Board({ fen, orientation, lastMove, onMove, interactive = true, arrows, reset, animationMs = 200, onSquareTap, editShapes, onShapes }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const prevFen = useRef<string | null>(null);
@@ -37,7 +40,11 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
   onMoveRef.current = onMove;
   const onTapRef = useRef(onSquareTap);
   onTapRef.current = onSquareTap;
+  const onShapesRef = useRef(onShapes);
+  onShapesRef.current = onShapes;
   const tapping = !!onSquareTap;
+  // Con el ratón se dibuja con el botón derecho; el toque en una casilla solo cuenta con el dedo.
+  const lastPointer = useRef<string>('mouse');
 
   useEffect(() => {
     const node = el.current;
@@ -63,12 +70,15 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
     node.addEventListener('mousedown', remeasure, opts);
     node.addEventListener('touchstart', remeasure, opts);
     node.addEventListener('pointerdown', remeasure, opts);
+    const trackPointer = (e: PointerEvent) => { lastPointer.current = e.pointerType; };
+    node.addEventListener('pointerdown', trackPointer, opts);
     const ro = new ResizeObserver(() => api.current?.redrawAll());
     ro.observe(node);
     return () => {
       node.removeEventListener('mousedown', remeasure, opts);
       node.removeEventListener('touchstart', remeasure, opts);
       node.removeEventListener('pointerdown', remeasure, opts);
+      node.removeEventListener('pointerdown', trackPointer, opts);
       ro.disconnect();
       api.current?.destroy();
     };
@@ -88,7 +98,7 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
       check: pos.isCheck(),
       // (al editar notas se pueden tocar casillas, pero no mover piezas)
       selectable: { enabled: !tapping },
-      events: { select: (sq) => onTapRef.current?.(sq) },
+      events: { select: (sq) => { if (lastPointer.current !== 'mouse') onTapRef.current?.(sq); } },
       movable: {
         free: false,
         color: interactive && !tapping ? pos.turn : undefined,
@@ -96,10 +106,17 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
         events: { after: (orig, dest) => onMoveRef.current?.(orig, dest) },
       },
       drawable: {
+        enabled: true,
+        ...(editShapes ? {
+          shapes: editShapes.map((a) => (a.dest ? { orig: a.orig as Key, dest: a.dest as Key, brush: a.brush ?? 'green' } : { orig: a.orig as Key, brush: a.brush ?? 'green' })),
+          onChange: (shapes: { orig: string; dest?: string; brush?: string }[]) => onShapesRef.current?.(
+            shapes.map((x) => ({ orig: x.orig, ...(x.dest && x.dest !== x.orig ? { dest: x.dest } : {}), brush: (x.brush ?? 'green') as 'green' | 'red' | 'blue' | 'yellow' })),
+          ),
+        } : {}),
         autoShapes: (arrows ?? []).map((a) => (a.dest ? { orig: a.orig as Key, dest: a.dest as Key, brush: a.brush ?? 'green' } : { orig: a.orig as Key, brush: a.brush ?? 'green' })),
       },
     });
-  }, [fen, orientation, lastMove, interactive, tapping, arrows, reset, animationMs]);
+  }, [fen, orientation, lastMove, interactive, tapping, editShapes, arrows, reset, animationMs]);
 
   return <div className="board" ref={el} />;
 }
