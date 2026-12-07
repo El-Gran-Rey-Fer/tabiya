@@ -534,6 +534,7 @@ p.small, span.small { font-size: 0.85rem; }
 .tree-mark { display: inline-flex; vertical-align: -1px; margin-left: 2px; }
 .tree-mark.star { color: #c99a2e; }
 .tree-mark.off { color: var(--muted); }
+.tree-mark.note { color: var(--muted); }
 .tree-move.no-study { opacity: 0.45; }
 /* Lo importante (lo que cuelga de una ⭐): resaltado dorado suave, de seguido entre jugadas */
 .tree-run { background: rgba(201, 154, 46, 0.22); border-radius: 6px; padding: 2px 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
@@ -566,3 +567,12 @@ p.small, span.small { font-size: 0.85rem; }
 .stats-table .stats-actions { white-space: nowrap; }
 .stats-table .stats-actions .link { display: block; }
 .error-screen { display: grid; gap: 10px; justify-items: start; padding: 16px 0; }
+
+/* Nota de la posición (árbol): debajo del tablero, sin moverlo */
+.note-box { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.note-box .note-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-box textarea { width: 100%; min-height: 5.5em; box-sizing: border-box; font: inherit; resize: vertical; }
+.note-box .note-colors { display: flex; gap: 8px; align-items: center; }
+.note-box .note-color { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+.note-box .note-color[aria-pressed="true"] { border-color: var(--title); box-shadow: 0 0 0 2px var(--surface); }
+.note-box .note-actions { display: flex; gap: 6px; flex-wrap: wrap; }

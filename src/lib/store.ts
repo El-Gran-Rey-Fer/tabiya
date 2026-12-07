@@ -5,6 +5,7 @@ import { t } from '../i18n';
 
 import { supabase } from './supabase';
 import { promotedPriority, pruneFrom, type Color, type NoteShape, type PositionNote, type RepMove, type Repertoire } from './repertoire';
+import { isEmptyNote } from './noteEdit';
 import { cardKey, type CardRow } from './srs';
 import { dequeue, enqueue, getLocal, isNetworkError, localUser, putLocal, queued, withQueued } from './local';
 
@@ -218,6 +219,22 @@ export async function addNotes(repertoireId: string, notes: Map<string, Position
       .upsert(rows.slice(i, i + CHUNK), { onConflict: 'repertoire_id,epd', ignoreDuplicates: true });
     if (error) throw error;
   }
+}
+
+/** Fila que guarda una nota (texto recortado). */
+export function noteRowOf(repertoireId: string, epd: string, note: PositionNote, now = new Date()) {
+  return { repertoire_id: repertoireId, epd, comment: note.text.trim(), shapes: note.shapes, updated_at: now.toISOString() };
+}
+
+/** Guarda la nota de una posición (pisa la que hubiera); una nota vacía borra la fila. */
+export async function saveNote(repertoireId: string, epd: string, note: PositionNote) {
+  if (isEmptyNote(note)) {
+    const { error } = await db().from('position_notes').delete().eq('repertoire_id', repertoireId).eq('epd', epd);
+    if (error) throw error;
+    return;
+  }
+  const { error } = await db().from('position_notes').upsert(noteRowOf(repertoireId, epd, note), { onConflict: 'repertoire_id,epd' });
+  if (error) throw error;
 }
 
 export async function renameRepertoire(id: string, name: string) {

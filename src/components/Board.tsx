@@ -24,15 +24,20 @@ interface Props {
   reset?: number;
   /** Duración de la animación de las piezas (ms); más corta cuando la app juega deprisa */
   animationMs?: number;
+  /** Con esta función el tablero no mueve piezas: cada toque en una casilla la llama (edición de notas) */
+  onSquareTap?: (sq: string) => void;
 }
 
 /** Tablero de Lichess (chessground) con jugadas legales calculadas por chessops. */
-export function Board({ fen, orientation, lastMove, onMove, interactive = true, arrows, reset, animationMs = 200 }: Props) {
+export function Board({ fen, orientation, lastMove, onMove, interactive = true, arrows, reset, animationMs = 200, onSquareTap }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const prevFen = useRef<string | null>(null);
   const onMoveRef = useRef(onMove);
   onMoveRef.current = onMove;
+  const onTapRef = useRef(onSquareTap);
+  onTapRef.current = onSquareTap;
+  const tapping = !!onSquareTap;
 
   useEffect(() => {
     const node = el.current;
@@ -81,17 +86,20 @@ export function Board({ fen, orientation, lastMove, onMove, interactive = true, 
       turnColor: pos.turn,
       lastMove: lastMove as Key[] | undefined,
       check: pos.isCheck(),
+      // (al editar notas se pueden tocar casillas, pero no mover piezas)
+      selectable: { enabled: !tapping },
+      events: { select: (sq) => onTapRef.current?.(sq) },
       movable: {
         free: false,
-        color: interactive ? pos.turn : undefined,
-        dests: interactive ? (chessgroundDests(pos) as Map<Key, Key[]>) : new Map(),
+        color: interactive && !tapping ? pos.turn : undefined,
+        dests: interactive && !tapping ? (chessgroundDests(pos) as Map<Key, Key[]>) : new Map(),
         events: { after: (orig, dest) => onMoveRef.current?.(orig, dest) },
       },
       drawable: {
         autoShapes: (arrows ?? []).map((a) => (a.dest ? { orig: a.orig as Key, dest: a.dest as Key, brush: a.brush ?? 'green' } : { orig: a.orig as Key, brush: a.brush ?? 'green' })),
       },
     });
-  }, [fen, orientation, lastMove, interactive, arrows, reset, animationMs]);
+  }, [fen, orientation, lastMove, interactive, tapping, arrows, reset, animationMs]);
 
   return <div className="board" ref={el} />;
 }
