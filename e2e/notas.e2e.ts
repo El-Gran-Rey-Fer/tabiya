@@ -194,4 +194,6 @@ test('en el árbol se edita la nota: dos toques dibujan una flecha y Guardar la 
   await request;
   expect(saved).toHaveLength(1);
   expect(JSON.parse(saved[0].body)).toMatchObject({ comment: 'Plan general de prueba: ocupar el centro.', shapes: [{ orig: 'e2', dest: 'e4' }, { orig: 'd2', dest: 'd4' }] });
+  // Tras guardar la app recarga las notas: que esa petición no siga en vuelo al acabar la prueba.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
