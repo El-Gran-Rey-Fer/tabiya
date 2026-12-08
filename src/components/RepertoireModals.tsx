@@ -3,7 +3,7 @@ import { Chess } from 'chessops/chess';
 import { Trans, useTranslation } from 'react-i18next';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
-import { chaptersColor, detectColor, emptyRepertoire, importPgn, lichessStudyId, newMoves, newNotes, pgnChapters, type Color, type PgnChapter, type RepMove, type Repertoire } from '../lib/repertoire';
+import { chaptersColor, detectColor, emptyRepertoire, importPgn, lichessStudyId, newMoves, newNotes, pgnChapters, shouldAddPgn, type Color, type PgnChapter, type RepMove, type Repertoire } from '../lib/repertoire';
 import { fetchLichessStudy } from '../lib/gamesStore';
 import { loadOpenings, suggestName } from '../lib/openings';
 import { addMoves, addNotes, saveRepertoire, updateRepertoire } from '../lib/store';
@@ -49,13 +49,14 @@ export function AddPgnModal({ id, name, rep, onClose, onAdded }: {
   const fresh = parsed?.repertoire ? newMoves(rep, parsed.repertoire) : [];
   const total = parsed?.repertoire ? ourCount(allMoves(parsed.repertoire)) : 0;
   const freshOurs = ourCount(fresh);
+  const freshNotes = parsed?.repertoire ? newNotes(rep, parsed.repertoire) : new Map();
 
   async function add() {
     setBusy(true);
     setError(null);
     try {
-      await addMoves(id, fresh, rep);
-      if (parsed?.repertoire) await addNotes(id, newNotes(rep, parsed.repertoire));
+      if (fresh.length > 0) await addMoves(id, fresh, rep);
+      if (freshNotes.size > 0) await addNotes(id, freshNotes);
       onAdded();
     } catch (e) {
       setError(errMsg(e));
@@ -69,7 +70,7 @@ export function AddPgnModal({ id, name, rep, onClose, onAdded }: {
       onClose={onClose}
       footer={<>
         <button onClick={onClose}>{t('comun.cancelar')}</button>
-        <button className="primary" disabled={fresh.length === 0 || busy} onClick={add}>{busy ? t('modal.anadirLineas.anadiendo') : t('comun.anadir')}</button>
+        <button className="primary" disabled={!shouldAddPgn(fresh.length, freshNotes.size) || busy} onClick={add}>{busy ? t('modal.anadirLineas.anadiendo') : t('comun.anadir')}</button>
       </>}
     >
       <p className="muted">{t('modal.anadirLineas.nota', { color: t(`colorMin.${rep.color}`) })}</p>

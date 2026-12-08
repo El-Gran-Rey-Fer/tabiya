@@ -198,6 +198,9 @@ export function newNotes(base: Repertoire, incoming: Repertoire): Map<string, Po
   return out;
 }
 
+/** ¿Tiene sentido añadir el PGN? Sí si trae jugadas nuevas o notas nuevas. */
+export const shouldAddPgn = (freshMoves: number, freshNotes: number): boolean => freshMoves > 0 || freshNotes > 0;
+
 /**
  * Jugada hecha en el tablero (casilla de origen y destino) desde una posición.
  * Normaliza el enroque (e1g1 y e1h1 son la misma jugada) y corona a dama si

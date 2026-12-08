@@ -154,3 +154,58 @@ test('con el ajuste desactivado no hay pausa ni caja del plan', async ({ page })
   await expect(page.locator('.study-plan')).toHaveCount(0);
   await expect(CONTINUAR(page)).toHaveCount(0);
 });
+
+// Edición de la nota en el árbol: se entra en edición, se tocan dos casillas (sale la flecha) y Guardar sube la nota.
+test('en el árbol se edita la nota: dos toques dibujan una flecha y Guardar la guarda', async ({ page }) => {
+  await mockData(page);
+  const saved: { method: string; body: string }[] = [];
+  await page.route(/\/rest\/v1\/position_notes/, async (route) => {
+    const req = route.request();
+    if (req.method() === 'GET') return route.fallback();
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
+    saved.push({ method: req.method(), body: req.postData() ?? '' });
+    await route.fulfill({ status: 201, headers: cors, contentType: 'application/json', body: '' });
+  });
+  await page.goto('/');
+  await page.locator('button:visible', { hasText: 'Repertorios' }).first().click();
+  await page.locator('.rep-item').first().click();
+  await expect(page.locator('.tree')).toBeVisible();
+
+  const shapes = page.locator('.board-wrap .cg-shapes line');
+  // La nota de la posición inicial: texto y una flecha (e2 a e4).
+  await expect(page.locator('.note-box .note-text')).toHaveText('Plan general de prueba: ocupar el centro.');
+  await expect(shapes).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Editar nota', exact: true }).click();
+  // Con el ratón se dibuja con el botón derecho (arrastrando), como en Lichess.
+  const draw = async (from: string, to: string) => {
+    const board = page.locator('.board-wrap cg-board');
+    const box = (await board.boundingBox())!;
+    const at = (sq: string) => ({
+      x: box.x + ((sq.charCodeAt(0) - 97 + 0.5) * box.width) / 8,
+      y: box.y + ((8 - Number(sq[1]) + 0.5) * box.height) / 8,
+    });
+    const a = at(from);
+    const b = at(to);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(b.x, b.y, { steps: 5 });
+    await page.mouse.up({ button: 'right' });
+  };
+  await draw('d2', 'd4');
+  await expect(shapes).toHaveCount(2);
+  // El mismo trazo encima lo quita.
+  await draw('d2', 'd4');
+  await expect(shapes).toHaveCount(1);
+  await draw('d2', 'd4');
+  await expect(shapes).toHaveCount(2);
+
+  const request = page.waitForRequest((r) => r.method() === 'POST' && /position_notes/.test(r.url()));
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await request;
+  expect(saved).toHaveLength(1);
+  expect(JSON.parse(saved[0].body)).toMatchObject({ comment: 'Plan general de prueba: ocupar el centro.', shapes: [{ orig: 'e2', dest: 'e4' }, { orig: 'd2', dest: 'd4' }] });
+  // Tras guardar la app recarga las notas: que esa petición no siga en vuelo al acabar la prueba.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});

@@ -18,6 +18,8 @@ interface Props {
   menuOf?: (n: TreeNode) => MoveMenuItem[];
   /** ⭐ y sin estudiar: se ven en el árbol (lo que no se estudia, apagado) */
   marks?: Marks;
+  /** La posición a la que lleva la jugada tiene nota del plan */
+  hasNote?: (n: TreeNode) => boolean;
 }
 
 export interface MoveMenuItem { label: string; icon: IconName; onClick: () => void; danger?: boolean }
@@ -29,7 +31,7 @@ const LONG_PRESS_MS = 500;
  * Árbol del repertorio como en ChessTempo: cada línea sigue hasta la siguiente
  * bifurcación; las variantes cuelgan debajo, sangradas y plegables.
  */
-export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, marks }: Props) {
+export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, marks, hasNote }: Props) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
@@ -93,6 +95,7 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
                     {label}
                     {fmtSan(n.move!.san)}
                     {n.move!.important && <span className="tree-mark star" title={t('arbol.importante')}><Icon name="star" size={12} filled /></span>}
+                    {hasNote?.(n) && <span className="tree-mark note" title={t('arbol.tieneNota')}><Icon name="message" size={12} /></span>}
                     {n.move!.noStudy && <span className="tree-mark off" title={t('arbol.sinEstudiar')}><Icon name="eyeOff" size={12} /></span>}
                   </button>
                   {n.transposedTo !== undefined && (
