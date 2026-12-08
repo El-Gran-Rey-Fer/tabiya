@@ -14,7 +14,7 @@ export const BRUSHES: { brush: Brush; color: string; label: 'verde' | 'rojo' | '
  * Nota de la posición actual: se ve (texto) o se edita (texto y selector de color;
  * las formas se dibujan tocando el tablero, que lo lleva el padre).
  */
-export function NoteEditor({ note, editing, text, onText, brush, onBrush, saving, error, canEdit, hideButton, onEdit, onCancel, onSave }: {
+export function NoteEditor({ note, editing, text, onText, brush, onBrush, saving, error, canEdit, hideButton, hideText, onEdit, onCancel, onSave }: {
   note: PositionNote | undefined;
   editing: boolean;
   text: string;
@@ -27,16 +27,18 @@ export function NoteEditor({ note, editing, text, onText, brush, onBrush, saving
   canEdit: boolean;
   /** Sin botón (p. ej. mientras se introducen jugadas) */
   hideButton?: boolean;
+  /** No enseña el texto al ver (otra caja ya lo enseña): solo el botón */
+  hideText?: boolean;
   onEdit: () => void;
   onCancel: () => void;
   onSave: () => void;
 }) {
   const { t } = useTranslation();
   if (!editing) {
-    if (!note?.text.trim() && hideButton) return null;
+    if ((!note?.text.trim() || hideText) && hideButton) return null;
     return (
       <div className="note-box">
-        {note?.text.trim() && <p className="note-text study-plan-text">{note.text}</p>}
+        {note?.text.trim() && !hideText && <p className="note-text study-plan-text">{note.text}</p>}
         {!hideButton && <div className="note-actions">
           <button disabled={!canEdit} title={!canEdit ? t('comun.necesitaConexion') : undefined} onClick={onEdit}>
             {note ? t('nota.editar') : t('nota.anadir')}

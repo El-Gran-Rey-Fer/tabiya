@@ -3,7 +3,7 @@ import { fecha, numero } from '../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './Board';
 import { GamePanel } from './GamePanel';
-import { boardMove, type RepMove, type Repertoire } from '../lib/repertoire';
+import { boardMove, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
 import { cardKey, grade, previewed, type CardRow } from '../lib/srs';
 import { loadCards, saveReview } from '../lib/store';
 import { buildPlan, canonical, continueLine, counts, firstNew, marksOf, nextTarget, reachOf, reviewAhead, stepDelay, STEP_NORMAL_MS, type Plan, type PlanOptions } from '../lib/study';
@@ -14,7 +14,10 @@ import { play } from '../lib/sound';
 import { moveNumber } from '../lib/tree';
 import { Icon } from './Icon';
 import { fmtSan } from '../lib/notation';
-import { pausesForNote, planNotesOf, shapesToDraw } from '../lib/studyNotes';
+import { canEditNoteIn, pausesForNote, planNotesOf, shapesToDraw } from '../lib/studyNotes';
+import { NoteEditor } from './NoteEditor';
+import { tapSquare, type Brush, type TapState } from '../lib/noteEdit';
+import { useOnline } from '../lib/useOnline';
 
 type Phase = 'loading' | 'auto' | 'answer' | 'fix' | 'note' | 'end' | 'done';
 
@@ -32,7 +35,7 @@ function arrowOf(m: RepMove) {
  * jugada. Acierto o fallo se puntúa solo; la línea sigue mientras haya algo
  * pendiente debajo. El árbol no se ve.
  */
-export function Study({ repertoireId, rep, onExit, branch, only, onFinished, title, subtitle, onShowTree, onlyImportant }: {
+export function Study({ repertoireId, rep, onExit, branch, only, onFinished, title, subtitle, onShowTree, onlyImportant, onSaveNote }: {
   repertoireId: string; rep: Repertoire; onExit: () => void;
   /** Encabezado de la sesión ("Estudiar", "Practicar todo"…) y debajo, el repertorio o la rama */
   title: string; subtitle?: string;
@@ -46,6 +49,8 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   onFinished?: () => void;
   /** Solo lo importante (⭐): la línea hasta cada una y lo que cuelga de ella */
   onlyImportant?: boolean;
+  /** Guardar la nota del plan de una posición (una nota vacía la borra) y recargar el repertorio */
+  onSaveNote?: (epd: string, note: PositionNote) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const tree = useMemo(() => buildTree(rep), [rep]);
@@ -157,6 +162,38 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   const browseForward = () => setBrowse((b) => (b ? nextOf(b) : b));
   const canForward = !!browse && nextOf(browse) !== browse;
   const ours = here.children.filter((c) => c.move!.ours);
+  // Nota del plan: ver (antes de responder) y crear o editar la de la posición que se ve.
+  const online = useOnline();
+  const editEpd = canonical(tree, shown).epd;
+  const noteHere = rep.notes?.get(editEpd);
+  const [planShown, setPlanShown] = useState(false);
+  const [noteEditing, setNoteEditing] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const [draft, setDraft] = useState<TapState>({ shapes: [] });
+  const [brush, setBrush] = useState<Brush>('green');
+  const [noteSaving, setNoteSaving] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
+  // Cambiar de fase o de posición oculta el plan y cancela la edición.
+  useEffect(() => { setPlanShown(false); setNoteEditing(false); setNoteError(null); }, [phase, editEpd]);
+  function startNote() {
+    setNoteText(noteHere?.text ?? '');
+    setDraft({ shapes: noteHere?.shapes ?? [] });
+    setNoteError(null);
+    setNoteEditing(true);
+  }
+  async function saveNoteHere() {
+    if (!onSaveNote) return;
+    setNoteSaving(true);
+    setNoteError(null);
+    try {
+      await onSaveNote(editEpd, { text: noteText.trim(), shapes: draft.shapes });
+      setNoteEditing(false);
+    } catch (e) {
+      setNoteError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setNoteSaving(false);
+    }
+  }
   // Con varias jugadas tuyas, la que toca: la del camino al repaso pendiente,
   // si no la que vence o es nueva aquí, si no la que tiene algo pendiente debajo, y si no la primera.
   const guideOf = useCallback((n: TreeNode, p: Plan) => {
@@ -352,15 +389,27 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
 
   const c = useMemo(() => (cards ? counts(buildPlan(tree, cards, { ...planOpts(settings, new Date(Math.max(clock, Date.now()))), only: undefined })) : null), [cards, tree, settings, clock, branch, reach]); // eslint-disable-line react-hooks/exhaustive-deps
   const showArrows = (phase === 'answer' && preview) || phase === 'fix';
-  // Notas del plan: solo tras responder (el aviso las trae). Sus formas se dibujan en la posición que se ve.
-  const planNotes = useMemo(() => (settings.stopOnNote && feedback?.plan ? planNotesOf(rep, feedback.plan.from, feedback.plan.to) : []), [rep, feedback, settings.stopOnNote]);
+  // "Ver plan": la nota de la posición de la pregunta, a petición, antes de responder.
+  const hereNotes = useMemo(() => planNotesOf(rep, here.epd), [rep, here.epd]);
+  const canViewPlan = phase === 'answer' && hereNotes.length > 0 && !noteEditing;
+  const viewingPlan = canViewPlan && planShown;
+  // Notas del plan: tras responder (el aviso las trae) o a petición. Sus formas se dibujan en la posición que se ve.
+  const planNotes = useMemo(() => {
+    if (noteEditing) return [];
+    if (viewingPlan) return hereNotes;
+    return settings.stopOnNote && feedback?.plan ? planNotesOf(rep, feedback.plan.from, feedback.plan.to) : [];
+  }, [rep, feedback, settings.stopOnNote, noteEditing, viewingPlan, hereNotes]);
   const arrows = useMemo(() => {
     const guideArrow = showArrows && guide ? [arrowOf(guide.move!)] : undefined;
+    if (noteEditing) {
+      const drawn = [...(guideArrow ?? []), ...(draft.first ? [{ orig: draft.first, brush }] : [])];
+      return drawn.length ? drawn : undefined;
+    }
     if (!guideArrow && detourNote) return [detourNote.arrow];
     const drawn = [...(guideArrow ?? []), ...shapesToDraw(planNotes, shown.epd, guideArrow)];
     return drawn.length ? drawn : undefined;
-  }, [showArrows, here.id, detourNote, guide, planNotes, shown.epd]); // eslint-disable-line react-hooks/exhaustive-deps
-  const planTexts = planNotes.filter((n) => n.note.text);
+  }, [showArrows, here.id, detourNote, guide, planNotes, shown.epd, noteEditing, draft, brush]); // eslint-disable-line react-hooks/exhaustive-deps
+  const planTexts = noteEditing ? [] : planNotes.filter((n) => n.note.text);
   const lastMove = shown.move ? ([shown.move.uci.slice(0, 2), shown.move.uci.slice(2, 4)] as [string, string]) : undefined;
 
   // Atajos: Espacio o Intro, siguiente línea; A, ver el árbol.
@@ -368,6 +417,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      if (noteEditing && (e.key === ' ' || e.key === 'Enter')) return; // editando la nota: Continuar y Siguiente esperan
       if ((e.key === ' ' || e.key === 'Enter') && phase === 'end') { e.preventDefault(); startNext(); }
       if ((e.key === ' ' || e.key === 'Enter') && phase === 'note') { e.preventDefault(); resume(); }
       if (e.key === 'ArrowLeft' && phase === 'end') { e.preventDefault(); browseBack(); }
@@ -376,7 +426,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, startNext, onShowTree]);
+  }, [phase, startNext, onShowTree, noteEditing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // En el móvil, el estudio ocupa la pantalla: sin cabecera ni barra de abajo.
   useEffect(() => {
@@ -473,7 +523,9 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
             </div>
           )}
           <Board reset={tick} fen={rep.positions.get(shown.epd)!} orientation={rep.color} lastMove={lastMove}
-            interactive={phase === 'answer' || phase === 'fix'} arrows={arrows} onMove={onMove}
+            interactive={(phase === 'answer' || phase === 'fix') && !noteEditing} arrows={arrows} onMove={onMove}
+              editShapes={noteEditing ? draft.shapes : undefined} onShapes={(shapes) => setDraft({ shapes })}
+              onSquareTap={noteEditing ? (sq) => setDraft((d) => tapSquare(d, sq, brush)) : undefined}
               animationMs={phase === 'auto' ? animMs : 200} />
         </div>
 
@@ -498,11 +550,17 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
               {planTexts.map((n) => <p key={n.epd} className="study-plan-text">{n.note.text}</p>)}
             </section>
           )}
+          {onSaveNote && canEditNoteIn(phase) && (
+            <NoteEditor note={noteHere} editing={noteEditing} text={noteText} onText={setNoteText} brush={brush} onBrush={setBrush}
+              saving={noteSaving} error={noteError} canEdit={online} hideText
+              onEdit={startNote} onCancel={() => { setNoteEditing(false); setNoteError(null); }} onSave={() => void saveNoteHere()} />
+          )}
           {error && <p className="error">{error}</p>}
 
           <div className="study-actions">
-            {phase === 'note' && <button className="primary" autoFocus onClick={resume}>{t('estudio.continuar')}</button>}
-            {phase === 'end' && <button className="primary" autoFocus onClick={startNext}>{t('estudio.siguiente')}</button>}
+            {canViewPlan && <button onClick={() => setPlanShown((v) => !v)}>{planShown ? t('estudio.ocultarPlan') : t('estudio.verPlan')}</button>}
+            {phase === 'note' && <button className="primary" autoFocus disabled={noteEditing} onClick={resume}>{t('estudio.continuar')}</button>}
+            {phase === 'end' && <button className="primary" autoFocus disabled={noteEditing} onClick={startNext}>{t('estudio.siguiente')}</button>}
             {phase === 'end' && <>
               <button className="icon" aria-label={t('estudio.atras')} title={t('estudio.atras')} disabled={!browse || browse.at < 0} onClick={browseBack}><Icon name="prev" /></button>
               <button className="icon" aria-label={t('estudio.adelante')} title={t('estudio.adelante')} disabled={!canForward} onClick={browseForward}><Icon name="next" /></button>

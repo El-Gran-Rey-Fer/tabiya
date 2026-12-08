@@ -53,3 +53,8 @@ export function shapesToDraw(notes: PlanNote[], shownEpd: string, existing: Boar
 export function pausesForNote(enabled: boolean, notes: PlanNote[]): boolean {
   return enabled && notes.some((n) => n.note.text.trim() !== '');
 }
+
+/** Fases del estudio en las que se puede crear o editar la nota de la posición que se ve. */
+export function canEditNoteIn(phase: string): boolean {
+  return phase === 'answer' || phase === 'fix' || phase === 'note' || phase === 'end';
+}
