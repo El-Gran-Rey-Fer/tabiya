@@ -327,6 +327,8 @@
   },
   "estudio": {
     "plan": "Plan",
+    "verPlan": "Ver plan",
+    "ocultarPlan": "Ocultar plan",
     "planHint": "Lee el plan y sigue cuando quieras.",
     "continuar": "Continuar",
     "pausarComentarios": "Pausar y mostrar comentarios",

@@ -209,3 +209,44 @@ test('en el árbol se edita la nota: dos toques dibujan una flecha y Guardar la 
   // Tras guardar la app recarga las notas: que esa petición no siga en vuelo al acabar la prueba.
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
+
+test('Ver plan enseña la nota antes de responder y Ocultar plan la quita; sin notas no hay botón', async ({ page }) => {
+  await mockData(page);
+  await startStudy(page);
+  await expect(page.locator('.study-plan')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ver plan', exact: true }).click();
+  await expect(page.locator('.study-plan .study-plan-text')).toHaveText('Plan general de prueba: ocupar el centro.');
+  await page.getByRole('button', { name: 'Ocultar plan', exact: true }).click();
+  await expect(page.locator('.study-plan')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ver plan', exact: true })).toBeVisible();
+});
+
+test('sin notas no hay botón Ver plan', async ({ page }) => {
+  await mockData(page, false);
+  await startStudy(page);
+  await expect(page.getByRole('button', { name: 'Ver plan', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Añadir nota', exact: true })).toBeVisible();
+});
+
+test('desde el estudio se añade una nota: escribir y Guardar sube la nota', async ({ page }) => {
+  await mockData(page, false);
+  const saved: { method: string; body: string }[] = [];
+  await page.route(/\/rest\/v1\/position_notes/, async (route) => {
+    const req = route.request();
+    if (req.method() === 'GET') return route.fallback();
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
+    saved.push({ method: req.method(), body: req.postData() ?? '' });
+    await route.fulfill({ status: 201, headers: cors, contentType: 'application/json', body: '' });
+  });
+  await startStudy(page);
+  await page.getByRole('button', { name: 'Añadir nota', exact: true }).click();
+  // Mientras se edita, no se puede seguir.
+  await page.getByLabel('Texto de la nota').fill('Nota escrita desde el estudio.');
+  const request = page.waitForRequest((r) => r.method() === 'POST' && /position_notes/.test(r.url()));
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await request;
+  expect(saved).toHaveLength(1);
+  expect(JSON.parse(saved[0].body)).toMatchObject({ comment: 'Nota escrita desde el estudio.' });
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});

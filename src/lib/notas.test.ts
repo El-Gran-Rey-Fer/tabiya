@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { epd, importPgn, newNotes, type Repertoire } from './repertoire';
 import { exportPgn } from './pgnExport';
 import { fromRows, toNoteRows } from './store';
-import { pausesForNote, planNotesOf, shapesToDraw } from './studyNotes';
+import { canEditNoteIn, pausesForNote, planNotesOf, shapesToDraw } from './studyNotes';
 import { Chess } from 'chessops/chess';
 import { parseSan } from 'chessops/san';
 import sql from '../../supabase/migrations/20261219000000_notas_del_plan.sql?raw';
@@ -195,5 +195,12 @@ describe('notas del plan: migración', () => {
     expect(sql.match(/^drop policy if exists/gm)).toHaveLength(2);
     expect(sql).not.toMatch(/drop (table|column)|delete from|truncate/i);
     expect(sql).not.toContain('—');
+  });
+});
+
+describe('notas del plan: edición desde el estudio', () => {
+  it('se puede editar tras responder, al corregir, en la pausa del plan y al final, no al cargar ni a mitad de línea', () => {
+    for (const ph of ['answer', 'fix', 'note', 'end']) expect(canEditNoteIn(ph)).toBe(true);
+    for (const ph of ['loading', 'auto', 'done']) expect(canEditNoteIn(ph)).toBe(false);
   });
 });

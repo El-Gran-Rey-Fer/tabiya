@@ -283,7 +283,8 @@ function OpenRepertoire({ open, onBack, onReload, onStudying }: {
       <Study key={(studying.branch ?? '') + (studying.onlyImportant ? '*' : '')} repertoireId={open.id} rep={open.repertoire} branch={studying.branch} onlyImportant={studying.onlyImportant}
         title={studying.branch ? t('repertorio.entrenarRama') : studying.onlyImportant ? t('repertorio.estudiarImportante') : t('repertorio.estudiar')}
         subtitle={studying.branch ? `${open.name}: ${lineText(buildTree(open.repertoire), studying.branch)}` : open.name}
-        onExit={() => setStudying(false)} onShowTree={() => setStudying(false)} />
+        onExit={() => setStudying(false)} onShowTree={() => setStudying(false)}
+        onSaveNote={async (epd, note) => { await saveNote(open.id, epd, note); await onReload(); }} />
     );
 
   if (stats)
