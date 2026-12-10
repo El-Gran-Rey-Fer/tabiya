@@ -52,3 +52,37 @@ describe('scrollDelta', () => {
     expect(scrollDelta(box, { top: 290, bottom: 320 })).toBe(20);
   });
 });
+
+describe('buildTree: la línea principal lleva la continuación', () => {
+  // Principal: 1.e4 e5 2.Nf3 Nc6 3.Bc4; secundaria: 1.e4 e5 2.Bc4 Nc6 3.Nf3 (llega a lo mismo, a otro orden).
+  // Antes, la posición tras 2.Bc4 Nc6 3.Nf3 se reclamaba al crear los hijos y podía quedársela una secundaria.
+  const rep = importPgn('1. e4 e5 2. Nf3 (2. Bc4 Nc6 3. Nf3 Nf6) 2... Nc6 3. Bc4 Nf6 *', 'white').repertoire!;
+  const tree = buildTree(rep);
+
+  it('la principal despliega la posición y la secundaria apunta a ella', () => {
+    const main = 'e2e4 e7e5 g1f3 b8c6 f1c4';
+    const side = 'e2e4 e7e5 f1c4 b8c6 g1f3';
+    expect(tree.byId.get(main)!.transposedTo).toBeUndefined();
+    expect(tree.byId.get(side)!.transposedTo).toBe(main);
+    expect(tree.canonical.get(tree.byId.get(main)!.epd)).toBe(main);
+  });
+
+  it('ninguna transposición apunta a una línea posterior en el árbol', () => {
+    const order: string[] = [];
+    const walk = (n: typeof tree.root) => { order.push(n.id); n.children.forEach(walk); };
+    walk(tree.root);
+    const pos = new Map(order.map((id, i) => [id, i]));
+    for (const n of tree.byId.values()) {
+      if (n.transposedTo !== undefined) expect(pos.get(n.transposedTo)!).toBeLessThan(pos.get(n.id)!);
+    }
+  });
+
+  it('una jugada secundaria no se queda con una posición que alcanza la principal', () => {
+    // La misma posición por dos órdenes de jugadas: la despliega la línea que viene antes.
+    const r = importPgn('1. e4 e5 2. Nf3 Nc6 3. Bc4 (3. d4 exd4) 3... Bc5 *\n\n1. e4 e5 2. d4 exd4 3. Nf3 Nc6 *', 'white').repertoire!;
+    const t = buildTree(r);
+    const viaMain = t.byId.get('e2e4 e7e5 g1f3 b8c6 d2d4 e5d4')!;
+    expect(viaMain.transposedTo).toBeUndefined();
+    expect(t.byId.get('e2e4 e7e5 d2d4 e5d4 g1f3 b8c6')!.transposedTo).toBe('e2e4 e7e5 g1f3 b8c6 d2d4 e5d4');
+  });
+});

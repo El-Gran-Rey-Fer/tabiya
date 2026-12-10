@@ -36,24 +36,30 @@ export function buildTree(rep: Repertoire): Tree {
   canonical.set(rep.root, '');
 
   // Recorrido iterativo en profundidad (los repertorios pueden ser muy hondos).
+  // La posición se reclama al VISITAR el nodo, no al crearlo: así la despliega la primera
+  // línea que llega a ella en el orden del árbol (la principal), y las transposiciones quedan
+  // siempre en líneas posteriores, apuntando hacia arriba. Si se reclamara al crear los hijos,
+  // una jugada secundaria podría quedarse con una posición a la que llega después la principal.
   const stack: TreeNode[] = [root];
   while (stack.length) {
     const node = stack.pop()!;
+    if (node !== root) {
+      const seen = canonical.get(node.epd);
+      if (seen !== undefined) {
+        node.transposedTo = seen;
+        continue;
+      }
+      canonical.set(node.epd, node.id);
+    }
     const moves = rep.moves.get(node.epd) ?? [];
     for (const move of moves) {
       const id = node.id ? `${node.id} ${move.uci}` : move.uci;
       const child: TreeNode = { id, epd: move.to, move, ply: node.ply + 1, children: [] };
       node.children.push(child);
       byId.set(id, child);
-      const seen = canonical.get(move.to);
-      if (seen !== undefined) child.transposedTo = seen;
-      else canonical.set(move.to, id);
     }
     // Se apilan al revés para visitar en el orden del PGN.
-    for (let i = node.children.length - 1; i >= 0; i--) {
-      const c = node.children[i];
-      if (!c.transposedTo) stack.push(c);
-    }
+    for (let i = node.children.length - 1; i >= 0; i--) stack.push(node.children[i]);
   }
   return { root, byId, canonical, blackStarts: rep.root.split(' ')[1] === 'b' };
 }
