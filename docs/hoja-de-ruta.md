@@ -251,6 +251,9 @@ Casi cumplida (30 nov): Fer ya no estudia en ChessTempo, lo tiene de referencia.
 | Guardar flechas en el estudio (planes e ideas en una posición) | Media | En curso: notas del plan por la posición, por fases (a base y lectura en el estudio, b escribir en el árbol, c escribir en el estudio); ver bitácora #77 |
 | Editar y podar líneas (quitar, reordenar) y resúmenes para repasar solo lo podado | Alta | Hecho: menú de cada jugada con promover, borrar con deshacer y copiar (#65); ⭐ importante (se estudia antes, resaltado en el árbol, y "Lo importante" estudia solo eso: el resumen del repertorio) y sin estudiar (#66). Fer hará a mano el resumen de la Italiana desde la mini. |
 | Poner nombre a ramas | Baja | Pendiente |
+| Móvil: ir rápido entre árbol y tablero (10 dic). Al estar profundo en una línea y subir al tablero, no te encuentras al volver al árbol. Opción A: botón flotante que salta entre tablero y árbol y centra el árbol en la jugada actual | Alta | Pendiente. Sprint por decidir. Recomendada con C |
+| Móvil: plegar solas las ramas donde no estás (opción C, con opción de abrirlas a mano), para que el árbol sea corto y se encuentre la línea actual | Alta | Pendiente. Sprint por decidir. Recomendada con A |
+| Móvil: tablero fijo arriba y árbol en un panel con su propio scroll que sigue la jugada (opción B). Cambio de diseño mayor; le quita sitio al árbol en pantallas pequeñas | Baja | Pendiente. Solo si A y C se quedan cortas |
 | Límite de jugadas nuevas al día, elegido por cada usuario | Baja | Pendiente |
 | Sonidos activables | Baja | Hecho (PR #45): grabaciones de PyChess y silenciar en Ajustes |
 | Rueda del ratón y atajos de teclado de Lichess | Baja | Pendiente |
