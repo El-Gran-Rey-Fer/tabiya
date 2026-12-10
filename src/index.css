@@ -155,7 +155,7 @@ button.google { background: #fff; color: #1f1f1f; border-color: #dadce0; font-we
 .error { color: var(--bad); font-size: 0.9rem; }
 
 main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 24px; align-items: start; }
-@media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); } }
 
 .board-wrap { width: 100%; max-width: 600px; }
 .board { width: 100%; aspect-ratio: 1; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 2px var(--primary), var(--shadow); }
@@ -216,7 +216,7 @@ button .ico + span, button span + .ico { margin-left: 0; }
 .with-ico { display: inline-flex; align-items: center; gap: 8px; }
 
 /* Árbol del repertorio */
-.tree { max-height: 70vh; overflow-y: auto; font-size: 0.95rem; line-height: 1.6; padding-right: 4px; }
+.tree { max-height: 70vh; overflow: auto; font-size: 0.95rem; line-height: 1.6; padding-right: 4px; }
 @media (max-width: 760px) { .tree { max-height: none; } }
 .tree-line { display: flex; align-items: flex-start; gap: 6px; }
 .tree-moves { flex: 1; }
