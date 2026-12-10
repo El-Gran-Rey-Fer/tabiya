@@ -4,6 +4,7 @@ Ideas sin clasificar todavía. Se vacía en el triage: cada idea pasa a una meta
 
 | Fecha | Idea |
 |---|---|
+| 10 dic | Móvil: ir rápido entre árbol y tablero. Estando profundo en una línea, al subir al tablero y volver, no te encuentras en el árbol (hoy en móvil el árbol no tiene caja propia y la página no sigue a la jugada actual). Opciones: A) botón flotante que salta entre tablero y árbol y, al bajar, el árbol se centra en la jugada actual; B) tablero fijo arriba y árbol en un panel con su propio scroll que sigue la jugada; C) plegar solas las ramas donde no estás. Pendiente de que Fer elija (recomendada: A+C) |
 | 1 dic | Fallo real en el móvil (v0.88): al abrir las estadísticas de un repertorio sale "canceling statement due to statement timeout" (la base corta la consulta por tardar demasiado). Es el caso que preveía la fila de escala del 30 nov: pasa de posible a real. No bloquea el estudio, solo las estadísticas. Decidido: se sigue la hoja de ruta y se fija en el triage cuándo se arregla (guardar las salidas del libro por versión, y no repetir el cálculo pesado en resumen y evolución) |
 | 1 dic | Subpáginas con dirección propia (por ejemplo `/estadisticas`, `/repertorio/<id>/estadisticas`), para que al refrescar no te lleve a la principal y se pueda abrir una pantalla directamente (también para medir el rendimiento de las estadísticas) |
 | 1 dic | Retoque (para la PR de Retoques): el botón "Estudiar esta rama" tiene que ir en azul, como "Estudiar", para que no se pierda |
