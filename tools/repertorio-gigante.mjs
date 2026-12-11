@@ -7,8 +7,8 @@ import { makeFen } from 'chessops/fen';
 import { makeSan } from 'chessops/san';
 import { makeUci, parseUci } from 'chessops/util';
 
-const NOMBRE = 'Gigante (prueba de rendimiento)';
-const OBJETIVO = Number(process.env.JUGADAS ?? 24000);
+const OBJETIVO = Number(process.env.JUGADAS ?? 3000);
+const NOMBRE = OBJETIVO >= 10000 ? 'Gigante (prueba de rendimiento)' : 'Grande (prueba, unas 3000 jugadas)';
 const correo = process.argv[2];
 if (!correo || !/^[^\s'";]+@[^\s'";]+$/.test(correo)) {
   console.error('Falta el correo (o no es válido).');
@@ -120,7 +120,7 @@ const jugar = (pos, ms) => {
   return { fin: epd(p), pasos };
 };
 const candidatos = [...nodos.entries()].filter(([, v]) => v.ply <= 20 && v.pos.turn === 'white').map(([e]) => e);
-for (let intento = 0; intento < 20000 && trasp < 400; intento++) {
+for (let intento = 0; intento < 20000 && trasp < Math.round(OBJETIVO / 60); intento++) {
   const { pos, ply } = nodos.get(pick(candidatos));
   const W = elegir(pos, 6);
   const x = pick(W), y = pick(W);
@@ -150,7 +150,7 @@ for (let intento = 0; intento < 20000 && trasp < 400; intento++) {
 
 // Notas: texto en ~2000 posiciones y flechas en la mitad.
 const notas = [];
-const claves = shuffle([...nodos.keys()]).slice(0, 2000);
+const claves = shuffle([...nodos.keys()]).slice(0, Math.round(OBJETIVO / 12));
 const frases = ['Plan principal: desarrollar rápido y enrocar.', 'Cuidado con la trampa en esta línea.', 'Aquí el rival suele jugar la mala.', 'Repasar esta posición antes del torneo.', 'Idea típica: cambiar el alfil por el caballo.', 'Línea poco habitual, pero hay que conocerla.'];
 const colores = ['green', 'red', 'blue', 'yellow'];
 const casilla = (i) => 'abcdefgh'[i % 8] + (Math.floor(i / 8) + 1);
@@ -189,7 +189,7 @@ out.push('-- Semilla de prueba (staging). Generada por tools/repertorio-gigante.
 out.push('begin;');
 out.push(`select id as uid from auth.users where email = ${q(correo)} \\gset`);
 out.push(`\\if :{?uid}\n\\else\n\\echo 'No hay ninguna cuenta con ese correo en staging'\n\\quit 1\n\\endif`);
-out.push(`delete from public.repertoires where owner_id = :'uid' and name = ${q(NOMBRE)};`);
+out.push(`delete from public.repertoires where owner_id = :'uid' and name in (${q(NOMBRE)}, 'Gigante (prueba de rendimiento)');`);
 out.push(`delete from public.games where user_id = :'uid' and source = 'pgn' and source_id like 'gigante-%';`);
 out.push(`insert into public.repertoires (owner_id, name, color, description, root_epd) values (:'uid', ${q(NOMBRE)}, 'white', 'Repertorio sintetico enorme solo para probar rendimiento. No es real.', ${q(raiz)}) returning id as rid \\gset`);
 const filas = [...aristas.values()];

@@ -30,6 +30,7 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
       PGPASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
       CORREO: ${{ inputs.correo || '' }}
+      JUGADAS: '3000'
     steps:
       - name: Comprobar que es staging
         run: |
@@ -63,4 +64,4 @@ jobs:
           psql "$(cat supabase/.temp/pooler-url)" -v ON_ERROR_STOP=1 -f /tmp/semilla.sql
       - name: Resumen
         run: |
-          psql "$(cat supabase/.temp/pooler-url)" -At -c "select r.name, (select count(*) from public.repertoire_moves m where m.repertoire_id = r.id) as jugadas, (select count(*) from public.position_notes n where n.repertoire_id = r.id) as notas from public.repertoires r where r.name like 'Gigante%'"
+          psql "$(cat supabase/.temp/pooler-url)" -At -c "select r.name, (select count(*) from public.repertoire_moves m where m.repertoire_id = r.id) as jugadas, (select count(*) from public.position_notes n where n.repertoire_id = r.id) as notas from public.repertoires r where r.name like 'Gigante%' or r.name like 'Grande (prueba%'"
