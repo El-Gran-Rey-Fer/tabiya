@@ -61,6 +61,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Comprobar que la rama incluye main
+        # La vista previa se construye con la rama sola, pero las pruebas son las de la rama
+        # unida a main: si la rama va por detrás, probarían código que la vista previa no tiene
+        # y fallarían con un aviso falso.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          behind=$(gh api "repos/${{ github.repository }}/compare/main...${SHA}" --jq .behind_by)
+          echo "La rama va ${behind} commits por detrás de main"
+          if [ "$behind" != "0" ]; then
+            echo "::error::Esta rama va por detrás de main (${behind} commits). Incorpora main (git merge origin/main) y vuelve a subir: sin eso, la vista previa no tiene lo último y las pruebas del navegador dan avisos falsos."; exit 1
+          fi
       - name: Esperar a la vista previa de este commit
         env:
           BRANCH: ${{ github.head_ref }}
