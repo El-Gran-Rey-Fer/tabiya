@@ -7,7 +7,9 @@ import { makeFen } from 'chessops/fen';
 import { makeSan } from 'chessops/san';
 import { makeUci, parseUci } from 'chessops/util';
 
+// JUGADAS=0: solo quita el repertorio de prueba de esa cuenta.
 const OBJETIVO = Number(process.env.JUGADAS ?? 3000);
+const SOLO_QUITAR = OBJETIVO === 0;
 const NOMBRE = OBJETIVO >= 10000 ? 'Gigante (prueba de rendimiento)' : 'Grande (prueba, unas 3000 jugadas)';
 const correo = process.argv[2];
 if (!correo || !/^[^\s'";]+@[^\s'";]+$/.test(correo)) {
@@ -48,6 +50,10 @@ function elegir(pos, n) {
   return legales(pos).map((m) => [peso(pos, m), m]).sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => x[1]);
 }
 
+if (SOLO_QUITAR) {
+  console.log(`begin;\nselect id as uid from auth.users where email = ${q(correo)} \\gset\n\\if :{?uid}\ndelete from public.repertoires where owner_id = :'uid' and name in ('Gigante (prueba de rendimiento)', 'Grande (prueba, unas 3000 jugadas)');\ndelete from public.games where user_id = :'uid' and source = 'pgn' and source_id like 'gigante-%';\n\\endif\ncommit;`);
+  process.exit(0);
+}
 const nodos = new Map(); // epd -> { pos, ply }
 const aristas = new Map(); // `${from}|${uci}` -> fila
 const inicio = Chess.default();

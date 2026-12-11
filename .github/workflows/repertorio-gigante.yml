@@ -1,5 +1,5 @@
 # Carga en STAGING (nunca producción) un repertorio sintético enorme para probar rendimiento.
-# A mano desde Actions (o al subir esta rama). Sin correo: usa la única cuenta de staging si solo hay una.
+# A mano desde Actions (o al subir esta rama). JUGADAS=0 solo quita el repertorio de prueba. Sin correo: usa la única cuenta de staging si solo hay una.
 name: Repertorio gigante (solo staging)
 
 on:
@@ -30,7 +30,7 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
       PGPASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
       CORREO: ${{ inputs.correo || '' }}
-      JUGADAS: '3000'
+      JUGADAS: '0'
     steps:
       - name: Comprobar que es staging
         run: |
