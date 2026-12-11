@@ -161,7 +161,9 @@ for (const e of claves) {
 
 // Partidas: recorridos al azar por el repertorio que se salen del libro hacia el final.
 const partidas = [];
-for (let g = 0; g < 120; g++) {
+// Por defecto sin partidas: la cuenta de pruebas de CI no tiene y las pruebas de Estadísticas lo suponen.
+const NUM_PARTIDAS = Number(process.env.PARTIDAS ?? 0);
+for (let g = 0; g < NUM_PARTIDAS; g++) {
   let e = raiz;
   let pos = Chess.default();
   const sans = [];
@@ -201,8 +203,10 @@ for (let i = 0; i < notas.length; i += 500) {
   const trozo = notas.slice(i, i + 500).map((n) => `(:'rid', ${q(n.e)}, ${q(n.texto)}, ${q(JSON.stringify(n.formas))}::jsonb)`);
   out.push(`insert into public.position_notes (repertoire_id, epd, comment, shapes) values\n${trozo.join(',\n')}\non conflict do nothing;`);
 }
+if (partidas.length) {
 const trozoP = partidas.map((p) => `(:'uid', ${q(`[Event "Partida de prueba ${p.i + 1}"]\n[Result "*"]\n\n${p.pgn} *`)}, current_date - ${p.i}, 'pgn', ${q(`gigante-${p.i}`)}, 'white')`);
 out.push(`insert into public.games (user_id, pgn, played_at, source, source_id, user_color) values\n${trozoP.join(',\n')}\non conflict do nothing;`);
+}
 out.push('commit;');
 process.stdout.write(out.join('\n') + '\n');
 console.error(`Jugadas: ${aristas.size}, posiciones: ${nodos.size}, trasposiciones nuevas: ${trasp}, notas: ${notas.length}, partidas: ${partidas.length}`);
