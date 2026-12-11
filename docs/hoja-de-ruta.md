@@ -241,7 +241,7 @@ Lo que Fer ha ido diciendo hasta el 10 dic, por orden de recomendación. Se muev
 
 | Tarea | Prioridad | Estado |
 |---|---|---|
-| Móvil: con un árbol muy ancho, toda la página se desplaza en horizontal, tablero incluido (10 dic). Esperado: tablero fijo al ancho de la pantalla y solo el árbol se desplaza dentro de su caja. Arreglo hecho en la PR #100 (abierta, sin mergear), con su prueba | Alta | Código hecho en la PR #100 (abierta, sin aprobar). Falta revisarla y probarla |
+| Móvil: con un árbol muy ancho, toda la página se desplaza en horizontal, tablero incluido (10 dic). Esperado: tablero fijo al ancho de la pantalla y solo el árbol se desplaza dentro de su caja. Arreglo hecho en la PR #100 con su prueba | Alta | Hecho el 11 dic (PR #100, mergeada; Fer lo probó en el móvil) |
 | Árbol: el botón de flechas (⇄) de una trasposición debe llevar al sitio del árbol donde sigue la línea, con la posición seleccionada y visible, para poder continuar (10 dic) | Alta | Código hecho en la PR #103 (abierta, sin aprobar). Falta revisarla y probarla |
 | Árbol: al ordenar las líneas, la principal lleva la continuación completa y las trasposiciones quedan abajo, apuntando hacia arriba; nunca una trasposición en la principal que mande a una secundaria (10 dic) | Alta | Código hecho en la PR #103 (abierta, sin aprobar), junto con la anterior |
 | Rendimiento, arreglo elegido (10 dic): enseñar al instante la copia guardada en el móvil y actualizarla por detrás (hoy cada pantalla espera a la red y la copia solo se usa si falla), y que Inicio no lance su consulta de 4 s si no se mira. Aprobado por Fer como idea | Alta | Pendiente. Recomendada como lo siguiente tras cerrar #100 y #103 |
@@ -250,6 +250,8 @@ Lo que Fer ha ido diciendo hasta el 10 dic, por orden de recomendación. Se muev
 | Móvil: ir rápido entre árbol y tablero (10 dic). Al estar profundo en una línea y subir al tablero, no te encuentras al volver al árbol. Opción A: botón flotante que salta entre tablero y árbol y centra el árbol en la jugada actual | Alta | Pendiente. Recomendada junto con la siguiente |
 | Móvil: plegar solas las ramas donde no estás (opción C, con opción de abrirlas a mano), para que el árbol sea corto y se encuentre la línea actual | Alta | Pendiente. Recomendada junto con la anterior |
 | Repensar Inicio ("Hoy"): Fer lo usa poco, abre la app y va directo a Mis repertorios (10 dic). Decidir si Inicio sigue, cambia o se quita | Media | Pendiente. Decidir antes de tocar código |
+| Inicio: al pulsar un repertorio te lleva a Mis repertorios en vez de abrirlo, y se pierde un clic (11 dic) | Media | Pendiente. Sprint por decidir |
+| Ordenador: la vista del repertorio aprovecha poco el espacio lateral (11 dic; en el móvil, tras la #100, va bien) | Media | Pendiente. Sprint por decidir |
 | Bloquear repertorios que no empiezan en la posición inicial, con un mensaje claro (decidido el 30 nov). Viene del sprint del 30 nov | Media | Pendiente |
 | Subpáginas con dirección propia (por ejemplo `/estadisticas`, `/repertorio/<id>/estadisticas`): al refrescar no te lleva a la principal y se puede abrir una pantalla directamente (1 dic). No acelera por sí sola | Media | Pendiente |
 | Retoque: el botón "Estudiar esta rama" en azul, como "Estudiar" (1 dic) | Baja | Para la PR de Retoques |
