@@ -60,13 +60,29 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
       return n;
     });
 
+  // Si la jugada actual está dentro de una variante plegada (por ejemplo, al seguir una
+  // transposición), se despliega para que se vea.
+  useEffect(() => {
+    if (!current) return;
+    const parts = current.split(' ');
+    const ancestors = parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join(' '));
+    setCollapsed((s) => (ancestors.some((a) => s.has(a)) ? new Set([...s].filter((id) => !ancestors.includes(id))) : s));
+  }, [current]);
+
   // Mantiene visible la jugada actual dentro del árbol. No usar scrollIntoView: también mueve la
   // página entera y en el móvil, al añadir una jugada, dejaba el tablero fuera de la pantalla.
+  // Solo cuando cambia la jugada actual (no al plegar a mano); si estaba en una variante plegada,
+  // se espera a que se despliegue.
+  const scrolledTo = useRef<string | null>(null);
   useEffect(() => {
+    if (scrolledTo.current === current) return;
     const el = box.current;
     const cur = el?.querySelector('.tree-move.current');
-    if (el && cur) el.scrollTop += scrollDelta(el.getBoundingClientRect(), cur.getBoundingClientRect());
-  }, [current]);
+    if (el && cur) {
+      scrolledTo.current = current;
+      el.scrollTop += scrollDelta(el.getBoundingClientRect(), cur.getBoundingClientRect());
+    }
+  }, [current, collapsed]);
 
   if (tree.root.children.length === 0) return <p className="muted">{t('arbol.vacio')}</p>;
 
