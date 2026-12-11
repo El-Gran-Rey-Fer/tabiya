@@ -2,6 +2,24 @@
 
 Un sprint por semana. El lunes se escriben el objetivo y el plan; al cerrar la semana, qué salió, qué no y por qué, en tres líneas. Sirve para ver si planificamos de más o de menos. Lo más nuevo, arriba.
 
+## Sprint corto del 11 al 13 dic
+
+**Objetivo:** que la app vaya ágil en el móvil y cerrar lo que quedó a medias.
+
+**Plan, en orden** (cada punto, su sesión y su PR):
+1. Desplazamiento lateral en el móvil (PR #100, código hecho): revisar y que Fer lo pruebe. Hecho cuando: con un árbol ancho, el tablero no se mueve y solo se desplaza el árbol.
+2. Trasposiciones (PR #103, código hecho): revisar y que Fer lo pruebe. Hecho cuando: la flecha lleva a la línea con la posición a la vista, y al ordenar las trasposiciones quedan en las secundarias.
+3. Abrir al instante: enseñar lo guardado en el móvil y actualizar por detrás; Inicio sin la espera de 4 s. Se diseña con Fer antes (qué pasa con datos viejos). Sonnet y revisión a fondo. Hecho cuando: Mis repertorios aparece al momento sin esperar a la red. Pruebas: se ve lo guardado antes de la red y se actualiza después.
+4. Estadísticas lentas (pendiente del sprint anterior): guardar el cálculo pesado de las salidas del libro. Migración: Sonnet, staging primero y revisión a fondo. Hecho cuando: las estadísticas de un repertorio abren en el móvil sin error.
+5. Bloquear repertorios que no empiezan en la posición inicial (pendiente del sprint anterior), con mensaje claro al importar. Haiku. Hecho cuando: importar un PGN que empieza en otra posición avisa y no crea el repertorio. Con su prueba.
+6. Retoques: botón "Estudiar esta rama" en azul. Haiku, junto al punto 5 si da tiempo.
+
+**Tareas de Fer:** probar las notas en producción (importar PGN con comentarios, "Ver plan", editar desde el estudio); oír el enroque en el móvil; "Ordenar por frecuencia" y comprobar que se queda al recargar.
+
+**Realista:** caben del 1 al 3. El 4 es el más grande; si no llega, abre el sprint del lunes. El 5 y el 6, si sobra un rato.
+
+**Para el lunes:** árbol en el móvil (botón flotante y plegar ramas) y repensar Inicio.
+
 ## Semana del 30 nov
 
 **Objetivo:** estudiar en Tabiya sin echar de menos ChessTempo, y que las estadísticas de partidas digan la verdad.

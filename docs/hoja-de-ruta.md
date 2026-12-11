@@ -235,6 +235,29 @@ Puede llegar a tener dominio propio y ser "otro bebé", como el podcast.
 
 Está en `docs/bandeja.md`, para apuntar ideas sin cargar este documento.
 
+### Candidatas al próximo sprint (ordenado el 10 dic)
+
+Lo que Fer ha ido diciendo hasta el 10 dic, por orden de recomendación. Se mueven a su meta al entrar en un sprint o al hacerse.
+
+| Tarea | Prioridad | Estado |
+|---|---|---|
+| Móvil: con un árbol muy ancho, toda la página se desplaza en horizontal, tablero incluido (10 dic). Esperado: tablero fijo al ancho de la pantalla y solo el árbol se desplaza dentro de su caja. Arreglo hecho en la PR #100 con su prueba | Alta | Hecho el 11 dic (PR #100, mergeada; Fer lo probó en el móvil) |
+| Árbol: el botón de flechas (⇄) de una trasposición debe llevar al sitio del árbol donde sigue la línea, con la posición seleccionada y visible, para poder continuar (10 dic) | Alta | Código hecho en la PR #103 (abierta, sin aprobar). Falta revisarla y probarla |
+| Árbol: al ordenar las líneas, la principal lleva la continuación completa y las trasposiciones quedan abajo, apuntando hacia arriba; nunca una trasposición en la principal que mande a una secundaria (10 dic) | Alta | Código hecho en la PR #103 (abierta, sin aprobar), junto con la anterior |
+| Rendimiento, arreglo elegido (10 dic): enseñar al instante la copia guardada en el móvil y actualizarla por detrás (hoy cada pantalla espera a la red y la copia solo se usa si falla), y que Inicio no lance su consulta de 4 s si no se mira. Aprobado por Fer como idea | Alta | Pendiente. Recomendada como lo siguiente tras cerrar #100 y #103 |
+| Rendimiento (10 dic, medido en producción, solo lectura): al abrir Inicio, la cuenta de salidas del libro de los últimos 30 días tarda 4,3 s en el servidor; Estadísticas, 3 s; progreso de repasos, 0,6 s; lista de repertorios 14 ms; abrir el mayor repertorio (3 959 jugadas) 140 ms de consulta, pero se descarga entero tras cada guardado. Ideas: guardar el cálculo de salidas por versión del libro, no recargar el repertorio entero al guardar, paquete único de 580 KB sin dividir por pantallas. Las subpáginas con dirección propia (bandeja, 1 dic) no aceleran por sí solas | Alta | Diagnóstico. Lo urgente va en la fila anterior |
+| Estadísticas lentas en el móvil: la base corta la consulta de un repertorio por tardar demasiado (1 dic, real en v0.88). Arreglo: guardar las salidas del libro por versión y no repetir el cálculo pesado en resumen y evolución. Viene del sprint del 30 nov | Alta | Pendiente |
+| Móvil: ir rápido entre árbol y tablero (10 dic). Al estar profundo en una línea y subir al tablero, no te encuentras al volver al árbol. Opción A: botón flotante que salta entre tablero y árbol y centra el árbol en la jugada actual | Alta | Pendiente. Recomendada junto con la siguiente |
+| Móvil: plegar solas las ramas donde no estás (opción C, con opción de abrirlas a mano), para que el árbol sea corto y se encuentre la línea actual | Alta | Pendiente. Recomendada junto con la anterior |
+| Repensar Inicio ("Hoy"): Fer lo usa poco, abre la app y va directo a Mis repertorios (10 dic). Decidir si Inicio sigue, cambia o se quita | Media | Pendiente. Decidir antes de tocar código |
+| Inicio: al pulsar un repertorio te lleva a Mis repertorios en vez de abrirlo, y se pierde un clic (11 dic) | Media | Pendiente. Sprint por decidir |
+| Ordenador: la vista del repertorio aprovecha poco el espacio lateral (11 dic; en el móvil, tras la #100, va bien) | Media | Pendiente. Sprint por decidir |
+| Bloquear repertorios que no empiezan en la posición inicial, con un mensaje claro (decidido el 30 nov). Viene del sprint del 30 nov | Media | Pendiente |
+| Subpáginas con dirección propia (por ejemplo `/estadisticas`, `/repertorio/<id>/estadisticas`): al refrescar no te lleva a la principal y se puede abrir una pantalla directamente (1 dic). No acelera por sí sola | Media | Pendiente |
+| Retoque: el botón "Estudiar esta rama" en azul, como "Estudiar" (1 dic) | Baja | Para la PR de Retoques |
+| Móvil: tablero fijo arriba y árbol en un panel con su propio scroll que sigue la jugada (opción B). Cambio de diseño mayor; le quita sitio al árbol en pantallas pequeñas | Baja | Pendiente. Solo si A y C se quedan cortas |
+| Elo de los rivales de Lichess: 3 o 4 tramos de Elo sin ritmos, quizá elegido según el Elo de tus rivales (24 nov). El ritmo se descartó | Baja | Idea |
+
 ### Meta 1: me voy de ChessTempo
 
 Casi cumplida (30 nov): Fer ya no estudia en ChessTempo, lo tiene de referencia. Falta que Tabiya llegue a su nivel.
@@ -251,9 +274,6 @@ Casi cumplida (30 nov): Fer ya no estudia en ChessTempo, lo tiene de referencia.
 | Guardar flechas en el estudio (planes e ideas en una posición) | Media | En curso: notas del plan por la posición, por fases (a base y lectura en el estudio, b escribir en el árbol, c escribir en el estudio); ver bitácora #77 |
 | Editar y podar líneas (quitar, reordenar) y resúmenes para repasar solo lo podado | Alta | Hecho: menú de cada jugada con promover, borrar con deshacer y copiar (#65); ⭐ importante (se estudia antes, resaltado en el árbol, y "Lo importante" estudia solo eso: el resumen del repertorio) y sin estudiar (#66). Fer hará a mano el resumen de la Italiana desde la mini. |
 | Poner nombre a ramas | Baja | Pendiente |
-| Móvil: ir rápido entre árbol y tablero (10 dic). Al estar profundo en una línea y subir al tablero, no te encuentras al volver al árbol. Opción A: botón flotante que salta entre tablero y árbol y centra el árbol en la jugada actual | Alta | Pendiente. Sprint por decidir. Recomendada con C |
-| Móvil: plegar solas las ramas donde no estás (opción C, con opción de abrirlas a mano), para que el árbol sea corto y se encuentre la línea actual | Alta | Pendiente. Sprint por decidir. Recomendada con A |
-| Móvil: tablero fijo arriba y árbol en un panel con su propio scroll que sigue la jugada (opción B). Cambio de diseño mayor; le quita sitio al árbol en pantallas pequeñas | Baja | Pendiente. Solo si A y C se quedan cortas |
 | Límite de jugadas nuevas al día, elegido por cada usuario | Baja | Pendiente |
 | Sonidos activables | Baja | Hecho (PR #45): grabaciones de PyChess y silenciar en Ajustes |
 | Rueda del ratón y atajos de teclado de Lichess | Baja | Pendiente |
