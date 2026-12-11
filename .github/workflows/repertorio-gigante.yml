@@ -1,5 +1,5 @@
 # Carga en STAGING (nunca producción) un repertorio sintético enorme para probar rendimiento.
-# A mano desde Actions. Sin correo: usa la única cuenta de staging si solo hay una.
+# A mano desde Actions (o al subir esta rama). Sin correo: usa la única cuenta de staging si solo hay una.
 name: Repertorio gigante (solo staging)
 
 on:
