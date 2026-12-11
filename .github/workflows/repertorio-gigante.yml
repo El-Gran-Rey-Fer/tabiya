@@ -30,7 +30,7 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
       PGPASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
       CORREO: ${{ inputs.correo || '' }}
-      JUGADAS: '0'
+      JUGADAS: '3000'
     steps:
       - name: Comprobar que es staging
         run: |
