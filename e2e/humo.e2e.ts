@@ -29,6 +29,16 @@ test('arranca y entra con la cuenta de prueba', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('Inicio ya no está en el menú y Mis repertorios trae "Repasar todo"', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await expect(page.locator('.library').first()).toBeVisible();
+  await expect(page.locator('button:visible', { hasText: /^Hoy$/ })).toHaveCount(0);
+  await expect(page.locator('.library-practice button:visible', { hasText: 'Repasar todo' })).toBeVisible();
+  await expect(page.locator('.library-practice button:visible', { hasText: 'Aprender nuevas' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('abre un repertorio con su árbol y su tablero', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');

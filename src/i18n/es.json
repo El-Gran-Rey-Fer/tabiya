@@ -117,6 +117,7 @@
     "porRepasarTitulo": "Posiciones que tocan repasar ya"
   },
   "biblioteca": {
+    "repasarTodo": "Repasar todo",
     "titulo": "Mis repertorios",
     "anadir": "Añadir repertorio",
     "anadirCorto": "Añadir",

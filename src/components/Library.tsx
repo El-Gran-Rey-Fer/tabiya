@@ -7,11 +7,17 @@ import { AddRepertoiresModal, DeleteModal, PropertiesModal } from './RepertoireM
 import { downloadPgn } from '../lib/pgnExport';
 import { Icon } from './Icon';
 import { Welcome } from './Welcome';
+import type { PracticeItem, PracticeMode } from './Today';
 import { type Progress, deleteRepertoire, listRepertoires, loadProgress, loadRepertoire, type RepertoireSummary } from '../lib/store';
 
 
+const unseenOf = (r: RepertoireSummary, p?: Progress) => Math.max(0, r.moveCount - (p?.learned ?? 0) - (p?.learning ?? 0));
+
 /** Lista de "Mis repertorios" y botón para añadir uno nuevo. */
-export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'stats') => void }) {
+export function Library({ onOpen, onPractice }: {
+  onOpen: (id: string, mode?: 'study' | 'stats') => void;
+  onPractice: (mode: PracticeMode, queue: PracticeItem[], newQueue?: PracticeItem[]) => void;
+}) {
   const { t } = useTranslation();
   const [items, setItems] = useState<RepertoireSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,6 +35,12 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
   }, []);
   useEffect(refresh, [refresh]);
 
+  // Repasar o aprender de todos los repertorios a la vez.
+  const queue = (list: RepertoireSummary[]) => list.map((r) => ({ id: r.id, name: r.name }));
+  const withDue = (items ?? []).filter((r) => (progress.get(r.id)?.due ?? 0) > 0).sort((a, b) => progress.get(b.id)!.due - progress.get(a.id)!.due);
+  const withNew = (items ?? []).filter((r) => unseenOf(r, progress.get(r.id)) > 0);
+  const totalDue = withDue.reduce((n, r) => n + progress.get(r.id)!.due, 0);
+
   return (
     <section className="library">
       <div className="library-head">
@@ -36,6 +48,14 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
         <button className="primary with-ico" disabled={!online} title={offlineTitle} onClick={() => setAdding(true)}><Icon name="plus" /><span className="long">{t('biblioteca.anadir')}</span><span className="short">{t('biblioteca.anadirCorto')}</span></button>
       </div>
       {items === null && !error && <p className="muted">{t('comun.cargando')}</p>}
+      {items && items.length > 0 && (
+        <div className="library-practice">
+          <button className="primary with-ico" disabled={totalDue === 0} onClick={() => onPractice('due', queue(withDue), queue(withNew))}>
+            <Icon name="play" />{t('biblioteca.repasarTodo')}{totalDue > 0 && <span className="muted"> · {totalDue}</span>}
+          </button>
+          <button disabled={withNew.length === 0} onClick={() => onPractice('new', queue(withNew))}>{t('hoy.aprenderNuevas')}</button>
+        </div>
+      )}
       {items?.length === 0 && <Welcome onCreated={(ids) => (ids.length === 1 ? onOpen(ids[0]) : refresh())} />}
       {items && items.length > 0 && (
         <div className="rep-columns">
