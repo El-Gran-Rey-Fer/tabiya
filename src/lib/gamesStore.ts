@@ -500,6 +500,9 @@ export interface StatsSummary {
   /** Cuántas posiciones hay en cada lista (las listas llevan las 10 más repetidas) */
   counts: { mine: number; gaps: number; ends: number };
   seasons: number[];
+  /** true si las salidas del libro guardadas no están al día (el libro cambió o hay partidas nuevas): la
+   *  pantalla puede avisar y pedir refreshGameExits(). Ausente en servidores sin la migración 20261221. */
+  stale?: boolean;
 }
 
 /** Filas que enseña como mucho cada lista de Estadísticas (las más repetidas). El servidor ya manda solo estas. */
@@ -533,6 +536,34 @@ export async function statsSummary(filters: StatsFilters): Promise<StatsSummary>
     if (error) throw error;
     return normalizeStats(data as StatsSummary);
   }, (v) => v, (v) => normalizeStats(v));
+}
+
+/** Resultado de una tanda de refresh_game_exits. */
+export interface ExitsBatch {
+  /** Partidas calculadas en esta llamada */
+  computed: number;
+  /** Las que quedan por calcular: mientras sea mayor que 0, hay que repetir la llamada */
+  remaining: number;
+  /** El libro cambió durante la tanda (otro editor): la siguiente llamada vuelve a empezar */
+  restart: boolean;
+}
+
+/** Normaliza la respuesta de la RPC (tolera un número suelto de una versión anterior o una respuesta vacía). */
+export function normalizeExitsBatch(data: unknown): ExitsBatch {
+  if (typeof data === 'number') return { computed: data, remaining: 0, restart: false };
+  const d = (data ?? {}) as Partial<Record<keyof ExitsBatch, unknown>>;
+  const n = (v: unknown) => (typeof v === 'number' && v > 0 ? v : 0);
+  return { computed: n(d.computed), remaining: n(d.remaining), restart: d.restart === true };
+}
+
+/** Recalcula en el servidor, por tandas, las salidas del libro guardadas (tras cambiar un repertorio o importar
+ *  partidas). Cada llamada hace una tanda y dice cuántas quedan: quien llama repite mientras `remaining > 0`.
+ *  Es seguro repetirla. Si falla, lanza el error. */
+export async function refreshGameExits(): Promise<ExitsBatch> {
+  if (navigator.onLine === false) throw new Error('Failed to fetch');
+  const { data, error } = await db().rpc('refresh_game_exits');
+  if (error) throw error;
+  return normalizeExitsBatch(data);
 }
 
 /** Un punto de la evolución: por trimestre, temporada o año. book_plies: media de medias jugadas en el libro. */

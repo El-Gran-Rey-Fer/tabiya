@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadOpenings } from './openings';
-import { bookMoves, openingsTable, periodLabelOf, score } from './stats';
+import { bookMoves, openingsTable, pctOf, periodLabelOf, score } from './stats';
 import { importPgn } from './repertoire';
 import { buildTree } from './tree';
 
@@ -54,5 +54,13 @@ describe('números de Estadísticas', () => {
     // Si te sales de media tras 12 medias jugadas, son 6 jugadas.
     expect(bookMoves(12)).toBe(6);
     expect(bookMoves(7)).toBe(3.5);
+  });
+});
+
+describe('pctOf', () => {
+  it('porcentaje entero, y nada si no hay total', () => {
+    expect(pctOf(1, 3)).toBe(33);
+    expect(pctOf(2, 3)).toBe(67);
+    expect(pctOf(0, 0)).toBeUndefined();
   });
 });
