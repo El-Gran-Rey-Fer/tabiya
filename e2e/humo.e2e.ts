@@ -148,8 +148,8 @@ test('lo que no cubres funciona con todos los repertorios, sin pedir elegir uno'
 test('partidas ya no está en el menú: las cuentas y "Subir PGN" están en Ajustes', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
-  await expect(page.locator('nav.bottom-nav button:visible', { hasText: 'Partidas' })).toHaveCount(0);
-  await expect(page.locator('nav.bottom-nav button:visible', { hasText: 'Ajustes' })).toHaveCount(1);
+  await expect(nav(page, 'Ajustes')).toBeVisible();
+  await expect(page.locator('button:visible', { hasText: 'Partidas' })).toHaveCount(0);
   await nav(page, 'Ajustes').click();
   await expect(page.locator('.settings .games')).toBeVisible();
   await expect(page.locator('.settings .games h3:text-is("Tus cuentas y nombres")')).toBeVisible();
