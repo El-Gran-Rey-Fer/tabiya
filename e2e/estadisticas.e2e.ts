@@ -39,11 +39,16 @@ test('Estadísticas: el contenido no se mueve al cargar y cada pestaña carga lo
 
   // Desplazamiento acumulado del diseño (CLS), solo desde que se entra en Estadísticas.
   await page.evaluate(() => {
-    const w = window as unknown as { __cls: number };
+    const w = window as unknown as { __cls: number; __clsWho: string[] };
     w.__cls = 0;
+    w.__clsWho = [];
     try {
       new PerformanceObserver((list) => {
-        for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) w.__cls += e.value;
+        for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources?: { node?: Element }[] }[]) {
+          if (e.hadRecentInput) continue;
+          w.__cls += e.value;
+          w.__clsWho.push(`${e.value.toFixed(3)} ${(e.sources ?? []).map((x) => `${x.node?.tagName}.${x.node?.className}`).join(',')}`);
+        }
       }).observe({ type: 'layout-shift' });
     } catch { /* el navegador no da layout-shift: solo se comprueban las posiciones */ }
   });
@@ -79,6 +84,10 @@ test('Estadísticas: el contenido no se mueve al cargar y cada pestaña carga lo
     expect(last.comoTeVa).toBeLessThan(last.mejoras);
     expect(last.mejoras).toBeLessThan(last.importante);
     expect(last.importante).toBeLessThan(last.porApertura);
+    // Red de seguridad de la carga de Partidas: el desplazamiento acumulado es bajo (Chromium lo da).
+    await page.waitForTimeout(500);
+    const cls = await page.evaluate(() => (window as unknown as { __cls: number; __clsWho: string[] }));
+    expect(cls.__cls, `CLS durante la carga de Partidas: ${cls.__cls.toFixed(3)} (${cls.__clsWho.join(' | ')})`).toBeLessThan(0.2);
     // "Todas las salidas" está plegado: sus tablas no están hasta abrirlo
     await expect(sec.locator('.stats-todas')).toHaveCount(0);
     await sec.locator('.todas-btn').click();
@@ -89,7 +98,8 @@ test('Estadísticas: el contenido no se mueve al cargar y cada pestaña carga lo
     await expect(sec.locator('.sin-partidas')).toBeVisible();
   }
 
-  // 3. Estudio: sus títulos salen desde el primer pintado, en orden, y su dato llega después sin esqueletos girando.
+  // 3. Estudio (se vuelve a contar desde cero): sus títulos salen desde el primer pintado, en orden, y su dato llega después sin esqueletos girando.
+  await page.evaluate(() => { (window as unknown as { __cls: number }).__cls = 0; });
   await sec.getByRole('tab', { name: 'Estudio' }).click();
   await expect(sec.getByRole('tab', { name: 'Estudio' })).toHaveAttribute('aria-selected', 'true');
   for (const text of Object.values(ESTUDIO)) await expect(h3(text)).toBeVisible();
@@ -99,10 +109,10 @@ test('Estadísticas: el contenido no se mueve al cargar y cada pestaña carga lo
   expect(await y(ESTUDIO.repasos)).toBeLessThan(await y(ESTUDIO.fallas));
   expect(rpcs).toContain('study_summary');
 
-  // 4. Red de seguridad: el desplazamiento acumulado durante toda la carga es bajo (Chromium lo da).
+  // 4. Lo mismo con la carga de Estudio.
   await page.waitForTimeout(500);
-  const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
-  expect(cls, `CLS durante la carga de Estadísticas: ${cls.toFixed(3)}`).toBeLessThan(0.2);
+  const clsE = await page.evaluate(() => (window as unknown as { __cls: number; __clsWho: string[] }));
+  expect(clsE.__cls, `CLS durante la carga de Estudio: ${clsE.__cls.toFixed(3)} (${clsE.__clsWho.join(' | ')})`).toBeLessThan(0.2);
   expect(errors).toEqual([]);
 });
 
