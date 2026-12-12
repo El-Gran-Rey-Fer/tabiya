@@ -80,6 +80,7 @@
   -webkit-font-smoothing: antialiased;
 }
 
+html { scrollbar-gutter: stable; } /* la barra de desplazamiento no mueve la página al pasar de una pantalla larga a una corta */
 body { margin: 0; background: var(--bg); }
 a { color: var(--link); }
 
