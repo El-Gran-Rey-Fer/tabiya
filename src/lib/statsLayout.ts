@@ -72,12 +72,12 @@ export const SKELETON_PX = {
   cards: { wide: 300, narrow: 340 },
   /** Tres gráficos */
   evolucion: { wide: 240, narrow: 700 },
-  /** Hasta 5 tarjetas: en dos columnas en pantallas anchas */
-  importantes: { wide: 3 * CARD_PX, narrow: 5 * CARD_PX },
+  /** Hasta 5 tarjetas (o ninguna): se reserva un término medio, unas dos, para que el error al llegar sea pequeño en cualquier caso */
+  importantes: { wide: CARD_PX + 8, narrow: 2 * CARD_PX + 8 },
   /** Lista de 10 filas con tablero (todas las salidas, lo que no cubres) */
   boardTable: same(boardTable),
-  /** Por apertura: unas 11 barras */
-  openings: { wide: 11 * 38, narrow: 11 * 52 },
+  /** Por apertura: hasta 11 barras; se reservan unas 6 */
+  openings: { wide: 6 * 38, narrow: 6 * 52 },
   /** Tu progreso: número, barra y leyenda */
   progreso: same(110),
   /** Repasos por semana: dos tarjetas y las barras (140 px) */
