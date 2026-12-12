@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n, { cambiarIdioma, IDIOMAS, type Idioma } from './i18n';
 import { Login, signOut } from './components/Auth';
@@ -23,7 +23,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
-import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote } from './lib/store';
+import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote, rememberRepertoire, onRefreshing, refreshingCount, CARDS_WAIT_MS } from './lib/store';
+import { withAdded, withMark, withNote, withoutMoves, withPriorities } from './lib/edit';
 import { useSession } from './lib/useSession';
 import { useAutoUpdate } from './lib/useAutoUpdate';
 import { startPositionsBackfill } from './lib/gamesStore';
@@ -47,7 +48,7 @@ export default function App() {
   const [studyingInside, setStudyingInside] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [local, setLocal] = useState(false);
-  const [view, setView] = useState<View>('today');
+  const [view, setView] = useState<View>('reps'); // se abre en Mis repertorios: Inicio solo carga si se entra en él
   const [practice, setPractice] = useState<{ mode: PracticeMode; queue: PracticeItem[]; newQueue?: PracticeItem[] } | null>(null);
   const [feedback, setFeedback] = useState(false);
   const [stale, setStale] = useState<string | null>(null);
@@ -58,10 +59,49 @@ export default function App() {
   const uid = session?.user.id;
   useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid); }, [uid, online]);
 
-  async function openRepertoire(id: string, mode?: 'study' | 'stats', startAt?: string) {
+  // Lo abierto, siempre al día (para aplicar cambios y descargas por detrás sin cerrar sobre datos viejos).
+  const openRef = useRef<Open | null>(null);
+  openRef.current = open;
+  const studyingRef = useRef(false);
+  studyingRef.current = !!practice || open?.mode === 'study' || studyingInside;
+  const edits = useRef(0);
+  const waiting = useRef<{ id: string; name: string; repertoire: Repertoire } | null>(null);
+  const refreshing = useSyncExternalStore(onRefreshing, refreshingCount);
+
+  const setFresh = (f: { id: string; name: string; repertoire: Repertoire }) => {
+    const o = openRef.current;
+    if (!o || o.id !== f.id) return;
+    const next = { ...o, name: f.name, repertoire: f.repertoire };
+    openRef.current = next;
+    setOpen(next);
+  };
+  // Lo recién descargado no se mete en mitad de un estudio: espera a que acabe.
+  useEffect(() => { if (!studyingRef.current && waiting.current) { const f = waiting.current; waiting.current = null; setFresh(f); } });
+
+  // Un cambio ya guardado en el servidor: se aplica a la pantalla y a la copia del móvil, sin descargar todo.
+  const patchOpen = (fn: (r: Repertoire) => Repertoire) => {
+    const o = openRef.current;
+    if (!o) return;
+    edits.current++;
+    const repertoire = fn(o.repertoire);
+    const next = { ...o, repertoire };
+    openRef.current = next;
+    setOpen(next);
+    rememberRepertoire(o.id, o.name, repertoire);
+  };
+
+  /**
+   * `fresh`: descarga y espera (tras añadir un PGN o cambiar propiedades). Si no, con copia en el móvil
+   * se abre al instante y se actualiza por detrás; estudiando se espera a lo último (hasta 2 s).
+   */
+  async function openRepertoire(id: string, mode?: 'study' | 'stats', startAt?: string, fresh = false) {
     setError(null);
     try {
-      const { name, repertoire } = await loadRepertoire(id);
+      const started = edits.current;
+      const { name, repertoire } = await loadRepertoire(id, fresh ? {} : mode === 'study' ? { waitMs: CARDS_WAIT_MS } : {
+        onFresh: (f) => { const full = { id, ...f }; if (studyingRef.current) waiting.current = full; else setFresh(full); },
+        stillValid: () => edits.current === started,
+      });
       setOpen({ id, name, repertoire, mode, startAt });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -114,6 +154,7 @@ export default function App() {
           {supabase && <button className="icon" title={t('comentarios.boton')} aria-label={t('comentarios.boton')} onClick={() => setFeedback(true)}><Icon name="message" /></button>}
         </div>
         <div className="app">
+          {refreshing > 0 && <div className="refreshing-bar" role="status" aria-label={t('comun.actualizando')} title={t('comun.actualizando')} />}
           {error && <p className="error">{error}</p>}
           {stale && <p className="error stale">{stale} <button className="link" onClick={() => setStale(null)}>{t('comun.cerrar')}</button></p>}
           <ErrorBoundary key={view + (open?.id ?? '') + (practice ? practice.mode : '')} message={t('errores.pantalla')} action={t('errores.volverInicio')} onReset={() => go('today')}>
@@ -137,7 +178,8 @@ export default function App() {
               open={open}
               onBack={() => setOpen(null)}
               onStudying={setStudyingInside}
-              onReload={() => openRepertoire(open.id)}
+              onReload={() => openRepertoire(open.id, undefined, undefined, true)}
+              onPatch={patchOpen}
             />
           )}
           </ErrorBoundary>
@@ -257,8 +299,8 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
   );
 }
 
-function OpenRepertoire({ open, onBack, onReload, onStudying }: {
-  open: Open; onBack: () => void; onReload: () => Promise<void>; onStudying: (studying: boolean) => void;
+function OpenRepertoire({ open, onBack, onReload, onPatch, onStudying }: {
+  open: Open; onBack: () => void; onReload: () => Promise<void>; onPatch: (fn: (r: Repertoire) => Repertoire) => void; onStudying: (studying: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
@@ -284,7 +326,7 @@ function OpenRepertoire({ open, onBack, onReload, onStudying }: {
         title={studying.branch ? t('repertorio.entrenarRama') : studying.onlyImportant ? t('repertorio.estudiarImportante') : t('repertorio.estudiar')}
         subtitle={studying.branch ? `${open.name}: ${lineText(buildTree(open.repertoire), studying.branch)}` : open.name}
         onExit={() => setStudying(false)} onShowTree={() => setStudying(false)}
-        onSaveNote={async (epd, note) => { await saveNote(open.id, epd, note); await onReload(); }} />
+        onSaveNote={async (epd, note) => { await saveNote(open.id, epd, note); onPatch((r) => withNote(r, epd, note)); }} />
     );
 
   if (stats)
@@ -314,13 +356,13 @@ function OpenRepertoire({ open, onBack, onReload, onStudying }: {
         <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0} className="icon" title={t('repertorio.exportarPgn')} aria-label={t('repertorio.exportarPgn')}><Icon name="download" /></button>
         <button className="danger icon" disabled={!online} title={online ? t('repertorio.borrar') : needsOnline()} onClick={() => setModal('delete')} aria-label={t('repertorio.borrar')}><Icon name="trash" /></button>
       </div>
-      <Explorer key={startAt ?? ''} rep={open.repertoire} repertoireId={open.id} startAt={startAt} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { await addMoves(open.id, moves, open.repertoire); await onReload(); }}
-        onDelete={async (move) => { const gone = await deleteFrom(open.id, open.repertoire, move); await onReload(); return gone; }}
-        onRestore={async (moves) => { await addMoves(open.id, moves); await onReload(); }}
-        onPromote={async (move) => { await promoteMove(open.id, open.repertoire, move); await onReload(); }}
-        onReorder={async (moves) => { await reorderMoves(open.id, moves); await onReload(); }}
-        onMark={async (move, mark) => { await markMove(open.id, move, mark); await onReload(); }}
-        onSaveNote={async (epd, note) => { await saveNote(open.id, epd, note); await onReload(); }} />
+      <Explorer key={startAt ?? ''} rep={open.repertoire} repertoireId={open.id} startAt={startAt} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { const saved = await addMoves(open.id, moves, open.repertoire); onPatch((r) => withAdded(r, saved)); }}
+        onDelete={async (move) => { const gone = await deleteFrom(open.id, open.repertoire, move); onPatch((r) => withoutMoves(r, gone)); return gone; }}
+        onRestore={async (moves) => { const saved = await addMoves(open.id, moves); onPatch((r) => withAdded(r, saved)); }}
+        onPromote={async (move) => { const moved = await promoteMove(open.id, open.repertoire, move); onPatch((r) => withPriorities(r, [moved])); }}
+        onReorder={async (moves) => { await reorderMoves(open.id, moves); onPatch((r) => withPriorities(r, moves)); }}
+        onMark={async (move, mark) => { await markMove(open.id, move, mark); onPatch((r) => withMark(r, move, mark)); }}
+        onSaveNote={async (epd, note) => { await saveNote(open.id, epd, note); onPatch((r) => withNote(r, epd, note)); }} />
       {modal === 'props' && (
         <PropertiesModal id={open.id} name={open.name} color={open.repertoire.color}
           onClose={() => setModal(null)} onSaved={() => { setModal(null); onReload(); }} />
