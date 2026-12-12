@@ -17,7 +17,7 @@ import { ProgressChart } from './ProgressChart';
 import { UncoveredTable } from './Uncovered';
 import { Skeleton } from './Skeleton';
 import { statsPlan, type SectionId, type SectionState } from '../lib/statsLayout';
-import { moveLabel, msg } from './Games';
+import { moveLabel, msg } from './Cuentas';
 import { useOpenAt } from './PickRepertoire';
 
 const ALL: StatsFilters = { account: '', speed: '', source: '', season: '', repertoire: '' };

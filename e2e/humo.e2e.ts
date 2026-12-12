@@ -145,22 +145,24 @@ test('lo que no cubres funciona con todos los repertorios, sin pedir elegir uno'
   expect(errors).toEqual([]);
 });
 
-test('partidas carga (lista o aviso de vacío)', async ({ page }) => {
+test('partidas ya no está en el menú: las cuentas y "Subir PGN" están en Ajustes', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
-  await nav(page, 'Partidas').click();
-  await expect(page.locator('.games h2')).toBeVisible();
-  await expect(page.locator('.games-list, .games > p.muted').last()).toBeVisible();
-  await expect(page.locator('.games-loading')).toHaveCount(0, { timeout: 30_000 });
+  await expect(nav(page, 'Ajustes')).toBeVisible();
+  await expect(page.locator('button:visible', { hasText: 'Partidas' })).toHaveCount(0);
+  await nav(page, 'Ajustes').click();
+  await expect(page.locator('.settings .games')).toBeVisible();
+  await expect(page.locator('.settings .games h3:text-is("Tus cuentas y nombres")')).toBeVisible();
+  await expect(page.locator('.settings .games').getByText('Subir PGN')).toBeVisible();
+  await expect(page.locator('.games-list')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
 test('partidas: ya no hay botón de recalcular (las salidas del libro se calculan solas en el servidor)', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
-  await nav(page, 'Partidas').click();
-  await expect(page.locator('.games h2')).toBeVisible();
-  await expect(page.locator('.games-loading')).toHaveCount(0, { timeout: 30_000 });
+  await nav(page, 'Ajustes').click();
+  await expect(page.locator('.settings .games')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Recalcular con mis repertorios' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -233,21 +235,14 @@ async function expectNoSideScroll(page: Page, where: string) {
 }
 
 // 412 px (Pixel 7) y 360 px (los móviles Android más estrechos que se usan).
-for (const width of [412, 360]) test(`en el móvil (${width} px), partidas, visor y estadísticas caben sin desplazarse de lado`, async ({ page }, info) => {
+for (const width of [412, 360]) test(`en el móvil (${width} px), ajustes (con las partidas) y estadísticas caben sin desplazarse de lado`, async ({ page }, info) => {
   test.skip(info.project.name !== 'movil', 'solo en el móvil');
   await page.setViewportSize({ width, height: 800 });
   const errors = watchErrors(page);
   await page.goto('/');
-  await nav(page, 'Partidas').click();
-  await expect(page.locator('.games-loading')).toHaveCount(0, { timeout: 30_000 });
-  await expectNoSideScroll(page, 'Partidas');
-  const ver = page.getByRole('button', { name: 'Ver partida' }).first();
-  if (await ver.count()) {
-    await ver.click();
-    await expect(page.locator('.game-viewer .cg-wrap')).toBeVisible({ timeout: 15_000 });
-    await expectNoSideScroll(page, 'Visor de partida');
-    await page.locator('.modal-close').click();
-  } else info.annotations.push({ type: 'aviso', description: 'La cuenta de prueba no tiene partidas: no se ha probado el visor' });
+  await nav(page, 'Ajustes').click();
+  await expect(page.locator('.settings .games')).toBeVisible();
+  await expectNoSideScroll(page, 'Ajustes');
 
   await page.goto('/');
   await openFirstRepertoire(page);

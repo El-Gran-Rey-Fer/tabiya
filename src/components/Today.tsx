@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { Welcome } from './Welcome';
 import { useOpenAt } from './PickRepertoire';
-import { moveLabel } from './Games';
+import { moveLabel } from './Cuentas';
 import { gamesPage, type StoredGame } from '../lib/gamesStore';
 import { listRepertoires, loadProgress, type Progress, type RepertoireSummary } from '../lib/store';
 import { fecha } from '../i18n';

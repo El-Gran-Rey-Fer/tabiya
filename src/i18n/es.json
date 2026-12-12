@@ -17,7 +17,6 @@
     "principal": "Principal",
     "hoy": "Hoy",
     "repertorios": "Repertorios",
-    "partidas": "Partidas",
     "estadisticas": "Estadísticas",
     "ajustes": "Ajustes"
   },
@@ -288,11 +287,7 @@
     "tituloEntrenar": "¿En qué repertorio quieres entrenarla?"
   },
   "visor": {
-    "entrenar": "Entrenar esta posición",
-    "desviacion": "Donde se salió",
-    "adelante": "Adelante",
-    "verPartida": "ver partida",
-    "ampliar": "Ampliar el tablero de la desviación"
+    "entrenar": "Entrenar esta posición"
   },
   "panel": {
     "sinNombre": "Apertura sin nombre",
@@ -408,29 +403,12 @@
     "year": "Por año"
   },
   "partidas": {
-    "tipo": {
-      "mine": "Te saliste",
-      "gap": "Se salió el rival",
-      "end": "Fin de tu preparación",
-      "inside": "Dentro del libro"
-    },
-    "resultado": {
-      "win": "Victoria",
-      "draw": "Tablas",
-      "loss": "Derrota"
-    },
-    "sinRepertorio": "Sin repertorio",
-    "dentroHastaFinal": "Dentro del libro hasta el final ({{count}} jugadas)",
-    "finLuego": "Fin de tu preparación; luego {{move}}",
-    "desviacion": "{{tipo}}: {{move}} (libro: {{book}})",
-    "o": " o ",
     "leyendo": "Leyendo el PGN…",
     "sinPartidas": "El archivo no tiene partidas.",
     "importando": "Importando…",
     "descargando": "Descargando de Lichess ({{account}})…",
     "descargandoN": "Descargando de Lichess ({{account}}): {{count}} partidas…",
     "origenLichess": "Lichess ({{account}})",
-    "origenPgn": "PGN",
     "titulo": "Partidas",
     "cuentas": "Tus cuentas y nombres",
     "cuentasNota": "Sirven para saber qué partidas son tuyas y con qué color jugaste: tu usuario de Lichess y el nombre con el que sales en tus PGN (por ejemplo \"Apellidos, Nombre\").",
@@ -456,22 +434,7 @@
     "vuelven_other": " · {{count}} posiciones vuelven al repaso",
     "todasCuentas": "Todas las cuentas",
     "todosRitmos": "Todos los ritmos",
-    "todosAnos": "Todos los años",
-    "todosRepertorios": "Todos los repertorios",
-    "todosResultados": "Todos los resultados",
-    "todaSalida": "Toda salida del libro",
     "quitarFiltros": "quitar filtros",
-    "resumenN": "<strong>{{count}}</strong> partidas · ",
-    "resumenSalidas": " · te saliste {{mine}} · se salió el rival {{gap}} · fin de preparación {{end}} · dentro del libro {{inside}}",
-    "sinFecha": "sin fecha",
-    "blancasCorto": "B",
-    "negrasCorto": "N",
-    "verEnRepertorio": "ver en el repertorio",
-    "lichessEnlace": "Lichess ↗",
-    "verMas": "Ver más ({{count}})",
-    "cargando": "Cargando tus partidas…",
-    "cargandoN": "Cargando tus partidas… {{count}}",
-    "vacio": "Aún no tienes partidas. Añade tu usuario de Lichess y pulsa \"Descargar partidas\", o sube un PGN.",
     "usuarioLichess": "Usuario de Lichess",
     "nombrePgn": "Nombre en mis PGN",
     "placeholderUsuario": "tu_usuario",
@@ -490,7 +453,8 @@
     "tipoTitulo": "Tipo",
     "porPuntos": "Por puntos",
     "amistosas": "Amistosas",
-    "recuerda": "Se recuerda para esta cuenta: \"Actualizar\" usará estos ritmos y tipos y solo traerá las partidas nuevas. Lichess envía unas 20 partidas por segundo; muchas tardan un rato."
+    "recuerda": "Se recuerda para esta cuenta: \"Actualizar\" usará estos ritmos y tipos y solo traerá las partidas nuevas. Lichess envía unas 20 partidas por segundo; muchas tardan un rato.",
+    "o": " o "
   },
   "stats": {
     "partidas": "Partidas",
