@@ -17,7 +17,7 @@ import { buildTree, lineText } from './lib/tree';
 import { Library } from './components/Library';
 import type { PracticeItem, PracticeMode } from './components/Today';
 import { Practice } from './components/Practice';
-import { Games } from './components/Games';
+import { Cuentas } from './components/Cuentas';
 import { Stats } from './components/Stats';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
@@ -165,7 +165,6 @@ export default function App() {
           )}
           {!practice && !open && view === 'reps' && <Library onOpen={openRepertoire} onPractice={(mode, queue, newQueue) => setPractice({ mode, queue, newQueue })} />}
           {!practice && !open && view === 'stats' && <Stats onOpenAt={(id, epd) => { setView('reps'); openRepertoire(id, undefined, epd); }} onTrainAt={(id, epd) => { setView('reps'); openRepertoire(id, 'study', epd); }} />}
-          {!practice && !open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, undefined, epd)} onTrainAt={(id, epd) => openRepertoire(id, 'study', epd)} />}
           {!practice && !open && view === 'settings' && <Settings session={session} onFeedback={() => setFeedback(true)} />}
           {!practice && open && (
             <OpenRepertoire
@@ -192,10 +191,9 @@ export default function App() {
   );
 }
 
-type View = 'reps' | 'games' | 'stats' | 'settings';
-const SECTIONS: { view: View; label: 'nav.repertorios' | 'nav.partidas' | 'nav.estadisticas' | 'nav.ajustes'; icon: IconName }[] = [
+type View = 'reps' | 'stats' | 'settings';
+const SECTIONS: { view: View; label: 'nav.repertorios' | 'nav.estadisticas' | 'nav.ajustes'; icon: IconName }[] = [
   { view: 'reps', label: 'nav.repertorios', icon: 'book' },
-  { view: 'games', label: 'nav.partidas', icon: 'clock' },
   { view: 'stats', label: 'nav.estadisticas', icon: 'chart' },
   { view: 'settings', label: 'nav.ajustes', icon: 'gear' },
 ];
@@ -268,6 +266,10 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
       </section>
       <SoundPicker />
       <NotationPicker />
+      <section>
+        <h3>{t('partidas.titulo')}</h3>
+        <Cuentas />
+      </section>
       {Object.keys(IDIOMAS).length > 1 && (
         <section>
           <h3>{t('ajustes.idioma')}</h3>
