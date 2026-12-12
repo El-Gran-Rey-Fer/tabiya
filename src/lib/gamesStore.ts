@@ -500,6 +500,9 @@ export interface StatsSummary {
   /** Cuántas posiciones hay en cada lista (las listas llevan las 10 más repetidas) */
   counts: { mine: number; gaps: number; ends: number };
   seasons: number[];
+  /** true si las salidas del libro guardadas no están al día (el libro cambió o hay partidas nuevas): la
+   *  pantalla puede avisar y pedir refreshGameExits(). Ausente en servidores sin la migración 20261221. */
+  stale?: boolean;
 }
 
 /** Filas que enseña como mucho cada lista de Estadísticas (las más repetidas). El servidor ya manda solo estas. */
@@ -533,6 +536,16 @@ export async function statsSummary(filters: StatsFilters): Promise<StatsSummary>
     if (error) throw error;
     return normalizeStats(data as StatsSummary);
   }, (v) => v, (v) => normalizeStats(v));
+}
+
+/** Recalcula en el servidor las salidas del libro guardadas (tras cambiar un repertorio o importar partidas).
+ *  Devuelve cuántas partidas ha calculado; las estadísticas se vuelven a pedir después. Puede tardar unos segundos
+ *  y es seguro repetirla. Si falla, lanza el error. */
+export async function refreshGameExits(): Promise<number> {
+  if (navigator.onLine === false) throw new Error('Failed to fetch');
+  const { data, error } = await db().rpc('refresh_game_exits');
+  if (error) throw error;
+  return typeof data === 'number' ? data : 0;
 }
 
 /** Un punto de la evolución: por trimestre, temporada o año. book_plies: media de medias jugadas en el libro. */
