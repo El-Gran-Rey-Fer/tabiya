@@ -414,6 +414,69 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 .stats-table th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 8px; border-bottom: 1px solid var(--line-strong); }
 .stats-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 
+/* Estadísticas en dos pestañas */
+.stats-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 12px 0 8px; }
+.stats-tabs { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+.stats-tabs button { border: 0; border-radius: 999px; padding: 6px 16px; background: none; color: var(--muted); font-weight: 600; cursor: pointer; }
+.stats-tabs button.on { background: var(--primary); color: var(--on-primary); }
+.stats-filtros-btn { border-radius: 999px; }
+.stats-filtros { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; padding: 10px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.stats-filtros select { max-width: 100%; }
+.stats [role='tabpanel'] { min-width: 0; }
+
+/* Cómo te va: puntuación grande, barra apilada y tarjetas */
+.stats-resumen { display: grid; gap: 10px; }
+.resumen-grande { padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 8px; }
+.resumen-num { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.resumen-num strong { font-family: var(--font-title); font-size: 2.6rem; line-height: 1; color: var(--title); }
+.stackbar { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; background: var(--line); }
+.stackbar > div { min-width: 2px; }
+.stackbar .win, .dot.win { background: var(--good); }
+.stackbar .draw, .dot.draw { background: var(--muted); }
+.stackbar .loss, .dot.loss { background: var(--bad); }
+.stackbar .learned, .dot.learned { background: var(--chart); }
+.stackbar .learning, .dot.learning { background: var(--accent); }
+.resumen-leyenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.88rem; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.stats-colores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stats-colores > div { display: grid; }
+.stats-libro { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; font-size: 0.85rem; }
+.stats-libro > div { display: flex; gap: 6px; }
+.stats-libro dt { color: var(--muted); }
+.stats-libro dd { margin: 0; font-weight: 600; }
+.stats-progreso { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+
+/* Barra de puntuación */
+.sbar { height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); min-width: 0; }
+.sbar-fill { height: 100%; border-radius: 5px; }
+.sbar-fill.bad { background: var(--bad); }
+.sbar-fill.neutral { background: var(--muted); }
+.sbar-fill.good { background: var(--good); }
+
+/* Lo importante y lo que más fallas: tarjetas con una frase y botones (dos columnas en pantallas anchas) */
+.imp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.imp-card { padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 8px; min-width: 0; }
+.imp-frase { margin: 0; overflow-wrap: anywhere; }
+.imp-score { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 0.85rem; }
+.imp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.imp-mas { margin: 8px 0 0; }
+.todas-titulo { margin: 22px 0 6px; }
+.todas-btn { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 12px; font: inherit; font-weight: 600; text-align: left; }
+.stats-todas { min-width: 0; }
+@media (min-width: 860px) { .imp-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Por apertura: barras horizontales */
+.obars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.obar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
+.obar-name { overflow-wrap: anywhere; font-size: 0.9rem; }
+.obar .sbar { grid-column: 1; grid-row: 2; }
+.obar-val { grid-column: 2; grid-row: 1 / span 2; text-align: right; white-space: nowrap; }
+@media (min-width: 860px) {
+  .obar { grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) 9em; }
+  .obar .sbar { grid-column: 2; grid-row: 1; }
+  .obar-val { grid-column: 3; grid-row: 1; }
+}
+
 /* Gráficos de progreso: una serie; el color está validado sobre la superficie de cada tema */
 .pcharts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .pchart { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }

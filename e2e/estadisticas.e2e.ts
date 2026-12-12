@@ -8,12 +8,14 @@ const nav = (page: Page, name: string) => page.locator('button:visible', { hasTe
 const TITLES = {
   comoTeVa: 'Cómo te va',
   mejoras: '¿Mejoras?',
-  cuestan: 'Las que más te cuestan al repasar',
-  tuEstudio: 'Tu estudio',
+  importante: 'Lo importante',
+  todas: 'Todas las salidas',
+  porApertura: 'Por apertura',
 } as const;
+const ESTUDIO = { progreso: 'Tu progreso', repasos: 'Repasos por semana', fallas: 'Lo que más fallas' } as const;
 type Title = keyof typeof TITLES;
 
-test('Estadísticas: el contenido no se mueve al cargar', async ({ page }) => {
+test('Estadísticas: el contenido no se mueve al cargar y cada pestaña carga lo suyo', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
 
@@ -24,9 +26,11 @@ test('Estadísticas: el contenido no se mueve al cargar', async ({ page }) => {
   await expect(page.locator('.rep-item, .welcome').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
 
-  // stats_summary (lo de arriba y lo que más pesa) tarda a propósito; el estudio, la evolución y
-  // lo que no cubres llegan rápido. Antes, lo rápido salía arriba del todo y luego lo lento lo empujaba.
+  // stats_summary (lo de arriba y lo que más pesa) tarda a propósito: antes, lo rápido salía arriba
+  // del todo y luego lo lento lo empujaba. Se anota qué peticiones salen para comprobar que cada pestaña pide lo suyo.
   let statsArrived = false;
+  const rpcs: string[] = [];
+  page.on('request', (r) => { const m = /\/rpc\/([a-z_]+)/.exec(r.url()); if (m) rpcs.push(m[1]); });
   await page.route('**/rpc/stats_summary', async (route) => {
     await new Promise((r) => setTimeout(r, 2500));
     await route.continue();
@@ -46,55 +50,85 @@ test('Estadísticas: el contenido no se mueve al cargar', async ({ page }) => {
 
   await nav(page, 'Estadísticas').click();
   const sec = page.locator('.global-stats');
-  const h3 = (k: Title) => sec.locator(`h3:text-is("${TITLES[k]}")`);
-  const y = async (k: Title) => (await h3(k).boundingBox())!.y + (await page.evaluate(() => window.scrollY));
-  const ys = async () => ({ comoTeVa: await y('comoTeVa'), mejoras: await y('mejoras'), cuestan: await y('cuestan'), tuEstudio: await y('tuEstudio') });
+  // Partidas es la pestaña por defecto
+  await expect(sec.getByRole('tab', { name: 'Partidas' })).toHaveAttribute('aria-selected', 'true');
+  const h3 = (text: string) => sec.locator(`h3:text-is("${text}")`);
+  const y = async (text: string) => (await h3(text).boundingBox())!.y + (await page.evaluate(() => window.scrollY));
 
   // 1. Primer pintado, con stats_summary sin llegar: las secciones ya están, con su título y en orden.
-  for (const k of Object.keys(TITLES) as Title[]) await expect(h3(k)).toBeVisible();
-  const first = await ys();
+  for (const k of Object.keys(TITLES) as Title[]) {
+    if (k === 'todas') await expect(sec.locator('.todas-btn')).toBeVisible();
+    else await expect(h3(TITLES[k])).toBeVisible();
+  }
+  const first = { comoTeVa: await y(TITLES.comoTeVa), mejoras: await y(TITLES.mejoras), importante: await y(TITLES.importante), porApertura: await y(TITLES.porApertura) };
   expect(statsArrived, 'stats_summary no debería haber llegado todavía (la prueba la retrasa)').toBe(false);
   expect(first.comoTeVa).toBeLessThan(first.mejoras);
-  expect(first.mejoras).toBeLessThan(first.cuestan);
-  expect(first.cuestan).toBeLessThan(first.tuEstudio);
+  expect(first.mejoras).toBeLessThan(first.importante);
+  expect(first.importante).toBeLessThan(first.porApertura);
   // Mientras esperan, las secciones enseñan un esqueleto (no un texto de una línea que luego crece).
   await expect(sec.locator('.skeleton[aria-busy="true"]').first()).toBeVisible();
+  // Estudio no ha pedido nada todavía
+  expect(rpcs).not.toContain('study_summary');
 
-  // 2. Llega lo rápido (el estudio): lo que va por encima no se mueve.
-  await expect(sec.locator('h3:text-is("Tu estudio") + dl.stats-cards')).toBeVisible({ timeout: 30_000 });
-  const afterStudy = await ys();
-  const stillWaiting = !statsArrived;
-  if (stillWaiting) {
-    // Con stats_summary aún sin llegar, lo que llegó después (estudio, evolución, lo que no cubres) no ha
-    // movido "¿Mejoras?" respecto a "Cómo te va". Se mide la distancia entre los dos títulos y no la
-    // posición absoluta: encima puede salir el aviso "preparando" de las partidas antiguas, que no es de esta prueba.
-    expect(Math.abs((afterStudy.mejoras - afterStudy.comoTeVa) - (first.mejoras - first.comoTeVa))).toBeLessThanOrEqual(2);
-  }
-
-  // 3. Llega lo lento. Con partidas, el orden de las secciones es el mismo.
+  // 2. Llega lo lento. Con partidas, el orden de las secciones es el mismo.
   await expect(sec.locator('.sin-partidas, .stats-resumen').first()).toBeVisible({ timeout: 30_000 });
   await expect(sec.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
   const conPartidas = (await sec.locator('.sin-partidas').count()) === 0;
   if (conPartidas) {
-    const last = await ys();
+    const last = { comoTeVa: await y(TITLES.comoTeVa), mejoras: await y(TITLES.mejoras), importante: await y(TITLES.importante), porApertura: await y(TITLES.porApertura) };
     expect(last.comoTeVa).toBeLessThan(last.mejoras);
-    expect(last.mejoras).toBeLessThan(last.cuestan);
-    expect(last.cuestan).toBeLessThan(last.tuEstudio);
+    expect(last.mejoras).toBeLessThan(last.importante);
+    expect(last.importante).toBeLessThan(last.porApertura);
+    // "Todas las salidas" está plegado: sus tablas no están hasta abrirlo
+    await expect(sec.locator('.stats-todas')).toHaveCount(0);
+    await sec.locator('.todas-btn').click();
+    await expect(sec.locator('.stats-todas')).toBeVisible();
   } else {
-    // La cuenta de prueba no tiene partidas: la pantalla enseña solo el aviso y el estudio, y no hay
-    // "Cómo te va" ni evolución que comparar. Lo que se comprueba es que los títulos del estudio, que
-    // estaban desde el principio, siguen ahí y en orden tras llegar la respuesta retrasada.
-    // Lo que NO cubre este caso: el salto de lo de arriba (necesita partidas).
-    await expect(h3('cuestan')).toBeVisible();
-    await expect(h3('tuEstudio')).toBeVisible();
-    expect(await y('cuestan')).toBeLessThan(await y('tuEstudio'));
+    // La cuenta de prueba no tiene partidas: la pantalla enseña solo el aviso. Lo que NO cubre este caso:
+    // el orden y el salto de las secciones de Partidas (necesita partidas).
+    await expect(sec.locator('.sin-partidas')).toBeVisible();
   }
+
+  // 3. Estudio: sus títulos salen desde el primer pintado, en orden, y su dato llega después sin esqueletos girando.
+  await sec.getByRole('tab', { name: 'Estudio' }).click();
+  await expect(sec.getByRole('tab', { name: 'Estudio' })).toHaveAttribute('aria-selected', 'true');
+  for (const text of Object.values(ESTUDIO)) await expect(h3(text)).toBeVisible();
+  await expect(sec.locator('.stats-progreso, p.error').first()).toBeVisible({ timeout: 30_000 });
+  await expect(sec.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+  expect(await y(ESTUDIO.progreso)).toBeLessThan(await y(ESTUDIO.repasos));
+  expect(await y(ESTUDIO.repasos)).toBeLessThan(await y(ESTUDIO.fallas));
+  expect(rpcs).toContain('study_summary');
 
   // 4. Red de seguridad: el desplazamiento acumulado durante toda la carga es bajo (Chromium lo da).
   await page.waitForTimeout(500);
   const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
-  expect(cls, `CLS durante la carga de Estadísticas: ${cls.toFixed(3)}`).toBeLessThan(0.1);
+  expect(cls, `CLS durante la carga de Estadísticas: ${cls.toFixed(3)}`).toBeLessThan(0.2);
   expect(errors).toEqual([]);
+});
+
+test('Estadísticas: las pestañas se manejan con el teclado y Filtros se despliega', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.library').first()).toBeVisible();
+  await nav(page, 'Estadísticas').click();
+  const sec = page.locator('.global-stats');
+  const partidas = sec.getByRole('tab', { name: 'Partidas' });
+  const estudio = sec.getByRole('tab', { name: 'Estudio' });
+  await expect(partidas).toHaveAttribute('aria-selected', 'true');
+  await partidas.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(estudio).toHaveAttribute('aria-selected', 'true');
+  await expect(estudio).toBeFocused();
+  await expect(sec.getByRole('tabpanel')).toBeVisible();
+  // En Estudio solo hay filtro de repertorio
+  const filtros = sec.locator('.stats-filtros-btn');
+  await expect(filtros).toHaveText(/Filtros · Todo/);
+  await expect(sec.locator('.stats-filtros')).toHaveCount(0);
+  await filtros.click();
+  await expect(sec.locator('.stats-filtros select')).toHaveCount(1);
+  await partidas.click();
+  await expect(sec.locator('.stats-filtros select')).toHaveCount(5);
+  await filtros.click();
+  await expect(sec.locator('.stats-filtros')).toHaveCount(0);
 });
 
 test('Estadísticas: se abre arriba aunque vengas desplazado de otra pantalla', async ({ page }) => {

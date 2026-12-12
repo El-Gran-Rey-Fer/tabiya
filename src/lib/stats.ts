@@ -12,6 +12,8 @@ export const score = (x: { win: number; draw: number; loss: number }) => {
   const n = x.win + x.draw + x.loss;
   return n ? Math.round(((x.win + x.draw / 2) / n) * 100) : undefined;
 };
+/** Porcentaje entero de una parte, o undefined si no hay total. */
+export const pctOf = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : undefined);
 /** El servidor cuenta el libro en medias jugadas (plies); a Fer se le enseña en jugadas completas. */
 export const bookMoves = (plies: number) => plies / 2;
 export const avgElo = (sum: number, n: number) => (n ? Math.round(sum / n) : undefined);
