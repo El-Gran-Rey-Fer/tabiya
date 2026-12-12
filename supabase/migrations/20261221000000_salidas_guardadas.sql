@@ -10,10 +10,15 @@
 --   * book_state: version (sube con cada cambio del libro) y computed_version (la que se calculó).
 --   * Triggers de SENTENCIA (no por fila: una importación mete miles de jugadas) en repertoire_moves,
 --     repertoires (color y borrado) y repertoire_members: suben la versión de quien lo hace y de los
---     miembros afectados.
+--     miembros afectados. Al actualizar jugadas, solo si cambia lo que define el libro (repertorio,
+--     posiciones o SAN): marcar importante, la prioridad o reordenar no lo cambian.
+--   * Triggers en game_positions y games (user_color): borran la salida guardada de la partida cuyas
+--     posiciones o color cambian, para que el refresco incremental la recalcule.
 --   * cached_exits(p_epd): mismo contrato que game_exits(), leyendo la caché.
 --   * exits_stale(): true si el libro cambió o hay partidas con posiciones sin calcular.
---   * refresh_game_exits(): recalcula todo si el libro cambió, o solo las partidas nuevas.
+--   * refresh_game_exits(p_limit): recalcula por TANDAS (como mucho p_limit partidas por llamada, para no
+--     pasar del tiempo máximo de la API): si el libro cambió, vacía la caché y sigue; si no, solo las
+--     partidas sin fila. Devuelve {computed, remaining, restart}; la app repite mientras quede trabajo.
 --   * my_games() lee de la caché; stats_summary devuelve además "stale".
 -- Solo añade y se puede repetir (if not exists, or replace, drop ... if exists).
 
@@ -71,7 +76,11 @@ security definer
 set search_path = ''
 as $$
   insert into public.book_state (user_id, version, computed_version)
-  select distinct u, 1, 0 from unnest(p_users) u where u is not null
+  -- Solo usuarios que siguen existiendo (al borrar un usuario, sus triggers también llegan aquí) y siempre
+  -- en el mismo orden, para que dos sentencias a la vez no se bloqueen la una a la otra.
+  select distinct u, 1, 0 from unnest(p_users) u
+   where u is not null and exists (select 1 from auth.users a where a.id = u)
+   order by u
   on conflict (user_id) do update set version = public.book_state.version + 1;
 $$;
 revoke execute on function public.bump_book_version(uuid[]) from public, anon, authenticated;
@@ -100,6 +109,23 @@ begin
   return null;
 end $$;
 revoke execute on function public.trg_book_moves() from public, anon, authenticated;
+
+-- Update de jugadas: solo cambia el libro si cambia repertorio, posiciones o SAN. Se compara el conjunto de
+-- filas de antes y de después (sin depender de la clave): una jugada que pasa de un repertorio a otro avisa a los dos.
+create or replace function public.trg_book_moves_update() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_reps uuid[];
+begin
+  select coalesce(array_agg(distinct d.repertoire_id), '{}'::uuid[]) into v_reps from (
+    (select repertoire_id, from_epd, to_epd, san from changed except all select repertoire_id, from_epd, to_epd, san from old_changed)
+    union all
+    (select repertoire_id, from_epd, to_epd, san from old_changed except all select repertoire_id, from_epd, to_epd, san from changed)) d;
+  if cardinality(v_reps) > 0 then
+    perform public.bump_book_of_repertoires(v_reps);
+  end if;
+  return null;
+end $$;
+revoke execute on function public.trg_book_moves_update() from public, anon, authenticated;
 
 create or replace function public.trg_book_repertoires() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -131,12 +157,47 @@ begin
 end $$;
 revoke execute on function public.trg_book_members() from public, anon, authenticated;
 
+-- Un miembro cambia de usuario o de repertorio: avisa a los afectados (los de antes y los de después).
+create or replace function public.trg_book_members_update() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_users uuid[];
+begin
+  select coalesce(array_agg(distinct d.user_id), '{}'::uuid[]) into v_users from (
+    (select repertoire_id, user_id from changed except all select repertoire_id, user_id from old_changed)
+    union all
+    (select repertoire_id, user_id from old_changed except all select repertoire_id, user_id from changed)) d;
+  if cardinality(v_users) > 0 then
+    perform public.bump_book_version(v_users);
+  end if;
+  return null;
+end $$;
+revoke execute on function public.trg_book_members_update() from public, anon, authenticated;
+
+-- Las posiciones o el color de una partida cambian: su salida guardada ya no vale. Se borra y exits_stale()
+-- la ve como pendiente (el refresco incremental la recalcula).
+create or replace function public.trg_exit_drop_positions() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.game_exit_cache c where c.game_id in (select game_id from changed);
+  return null;
+end $$;
+revoke execute on function public.trg_exit_drop_positions() from public, anon, authenticated;
+
+create or replace function public.trg_exit_drop_color() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.game_exit_cache c
+   where c.game_id in (select n.id from changed n join old_changed o on o.id = n.id where n.user_color is distinct from o.user_color);
+  return null;
+end $$;
+revoke execute on function public.trg_exit_drop_color() from public, anon, authenticated;
+
 drop trigger if exists book_moves_insert on public.repertoire_moves;
 create trigger book_moves_insert after insert on public.repertoire_moves
   referencing new table as changed for each statement execute function public.trg_book_moves();
 drop trigger if exists book_moves_update on public.repertoire_moves;
 create trigger book_moves_update after update on public.repertoire_moves
-  referencing new table as changed for each statement execute function public.trg_book_moves();
+  referencing old table as old_changed new table as changed for each statement execute function public.trg_book_moves_update();
 drop trigger if exists book_moves_delete on public.repertoire_moves;
 create trigger book_moves_delete after delete on public.repertoire_moves
   referencing old table as changed for each statement execute function public.trg_book_moves();
@@ -154,6 +215,20 @@ create trigger book_members_insert after insert on public.repertoire_members
 drop trigger if exists book_members_delete on public.repertoire_members;
 create trigger book_members_delete after delete on public.repertoire_members
   referencing old table as changed for each statement execute function public.trg_book_members();
+-- Sin lista de columnas (Postgres no la admite con tablas de transición): la función compara y sale si no cambió nada.
+drop trigger if exists book_members_update on public.repertoire_members;
+create trigger book_members_update after update on public.repertoire_members
+  referencing old table as old_changed new table as changed for each statement execute function public.trg_book_members_update();
+
+drop trigger if exists exit_drop_positions_update on public.game_positions;
+create trigger exit_drop_positions_update after update on public.game_positions
+  referencing new table as changed for each statement execute function public.trg_exit_drop_positions();
+drop trigger if exists exit_drop_positions_delete on public.game_positions;
+create trigger exit_drop_positions_delete after delete on public.game_positions
+  referencing old table as changed for each statement execute function public.trg_exit_drop_positions();
+drop trigger if exists exit_drop_color on public.games;
+create trigger exit_drop_color after update on public.games
+  referencing old table as old_changed new table as changed for each statement execute function public.trg_exit_drop_color();
 
 -- Las salidas guardadas, con el mismo contrato que game_exits(): solo partidas con libro (kind no es null).
 -- p_epd: solo las filas cuya salida es esa posición.
@@ -188,12 +263,17 @@ as $$
                     and not exists (select 1 from public.game_exit_cache c where c.game_id = g.id));
 $$;
 
--- Recalcula las salidas guardadas. Si el libro cambió, borra y recalcula todas; si no, solo las partidas
--- con posiciones que aún no tienen fila. Devuelve cuántas partidas ha calculado. Se puede repetir.
--- Todo en una transacción: quien lee mientras tanto ve lo anterior, nunca una caché a medias. La versión
--- se lee al empezar: si el libro cambia durante el cálculo, queda obsoleta y se repetirá.
-create or replace function public.refresh_game_exits()
-returns integer
+-- Recalcula las salidas guardadas por tandas. Si el libro cambió, vacía la caché del usuario y fija
+-- computed_version a la versión leída al empezar, en la misma llamada; a partir de ahí es igual que el caso
+-- incremental: calcula como mucho p_limit partidas con posiciones y sin fila. Devuelve
+--   computed: partidas calculadas en esta llamada,
+--   remaining: las que quedan por calcular (la app repite la llamada mientras sea > 0),
+--   restart: true si el libro cambió durante la tanda (otro editor): lo calculado puede ser de un libro
+--            anterior, la versión sigue por delante de computed_version y la siguiente llamada vacía y vuelve a empezar.
+-- Todo en una transacción: quien lee mientras tanto ve lo anterior, nunca una caché a medias. Se puede repetir.
+drop function if exists public.refresh_game_exits();
+create or replace function public.refresh_game_exits(p_limit integer default 1500)
+returns jsonb
 language plpgsql
 volatile
 security invoker
@@ -203,10 +283,13 @@ declare
   v_uid uuid := auth.uid();
   v_ver bigint;
   v_comp bigint;
+  v_now bigint;
   v_ids uuid[];
+  v_pending integer;
   v_n integer := 0;
+  v_limit integer := greatest(1, coalesce(p_limit, 1500));
 begin
-  if v_uid is null then return 0; end if;
+  if v_uid is null then return jsonb_build_object('computed', 0, 'remaining', 0, 'restart', false); end if;
   -- Uno a la vez por usuario: el segundo espera y, al entrar, ya lo encuentra al día.
   perform pg_advisory_xact_lock(hashtextextended('game_exits:' || v_uid::text, 0));
   insert into public.book_state (user_id, version, computed_version) values (v_uid, 0, 0) on conflict (user_id) do nothing;
@@ -214,15 +297,25 @@ begin
 
   if v_comp < v_ver then
     delete from public.game_exit_cache where user_id = v_uid;
+    update public.book_state set computed_version = v_ver where user_id = v_uid and computed_version < v_ver;
   end if;
 
-  select array_agg(g.id) into v_ids
+  select count(*) into v_pending
     from public.games g
    where g.user_id = v_uid and g.user_color is not null
      and exists (select 1 from public.game_positions p where p.game_id = g.id)
      and not exists (select 1 from public.game_exit_cache c where c.game_id = g.id);
 
-  if v_ids is not null then
+  if v_pending > 0 then
+    select array_agg(t.id) into v_ids from (
+      select g.id
+        from public.games g
+       where g.user_id = v_uid and g.user_color is not null
+         and exists (select 1 from public.game_positions p where p.game_id = g.id)
+         and not exists (select 1 from public.game_exit_cache c where c.game_id = g.id)
+       order by g.id
+       limit v_limit) t;
+
     insert into public.game_exit_cache (game_id, user_id, kind, ply, epd, expected, played, book_plies, repertoire_id)
     select i.id, v_uid, d.kind, d.ply, d.epd, d.expected, d.played, d.book_plies, d.repertoire_id
       from unnest(v_ids) as i(id)
@@ -231,8 +324,8 @@ begin
     get diagnostics v_n = row_count;
   end if;
 
-  update public.book_state set computed_version = v_ver where user_id = v_uid and computed_version < v_ver;
-  return v_n;
+  select b.version into v_now from public.book_state b where b.user_id = v_uid;
+  return jsonb_build_object('computed', v_n, 'remaining', greatest(v_pending - v_n, 0), 'restart', v_now > v_ver);
 end;
 $$;
 
@@ -341,8 +434,8 @@ revoke execute on function public.cached_exits(text) from public, anon;
 grant execute on function public.cached_exits(text) to authenticated;
 revoke execute on function public.exits_stale() from public, anon;
 grant execute on function public.exits_stale() to authenticated;
-revoke execute on function public.refresh_game_exits() from public, anon;
-grant execute on function public.refresh_game_exits() to authenticated;
+revoke execute on function public.refresh_game_exits(integer) from public, anon;
+grant execute on function public.refresh_game_exits(integer) to authenticated;
 revoke execute on function public.my_games() from public, anon;
 grant execute on function public.my_games() to authenticated;
 revoke execute on function public.stats_summary(jsonb) from public, anon;

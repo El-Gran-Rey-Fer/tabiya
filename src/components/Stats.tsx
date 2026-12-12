@@ -17,7 +17,7 @@ import { MiniBoard, type MiniArrow } from './MiniBoard';
 import { ProgressChart } from './ProgressChart';
 import { UncoveredTable } from './Uncovered';
 import { Skeleton } from './Skeleton';
-import { shouldRefreshExits, statsPlan, type SectionId, type SectionState, type Tab } from '../lib/statsLayout';
+import { shouldContinueExits, shouldRefreshExits, statsPlan, type SectionId, type SectionState, type Tab } from '../lib/statsLayout';
 import { FailBar, ScoreBar, StackBar } from './StatsBlocks';
 import { moveLabel, msg } from './Cuentas';
 import { useOpenAt } from './PickRepertoire';
@@ -91,6 +91,8 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   // Salidas guardadas del libro: se recalculan como mucho una vez por tanda (montaje o cambio de fill.reloads).
   const exitsAttempt = useRef<number | null>(null);
   const [refreshingExits, setRefreshingExits] = useState(false);
+  // Progreso de la tanda actual: partidas ya calculadas y total (calculadas + pendientes). Null hasta la primera respuesta.
+  const [exitsProgress, setExitsProgress] = useState<{ done: number; total: number } | null>(null);
   const [exitsTick, setExitsTick] = useState(0);
   useEffect(() => {
     if (!onGames) return;
@@ -104,10 +106,20 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
         if (shouldRefreshExits(d.stale, exitsAttempt.current, fill.reloads)) {
           exitsAttempt.current = fill.reloads;
           setRefreshingExits(true); setErr('salidas', null);
-          refreshGameExits()
-            .then(() => setExitsTick((n) => n + 1)) // recarga en silencio resumen y evolución
-            .catch((e) => setErr('salidas', msg(e)))
-            .finally(() => setRefreshingExits(false));
+          setExitsProgress(null);
+          void (async () => {
+            try {
+              // Por tandas: cada llamada calcula unas cuantas partidas y dice cuántas quedan.
+              let done = 0;
+              for (let round = 1; ; round++) {
+                const b = await refreshGameExits();
+                done = b.restart ? 0 : done + b.computed;
+                setExitsProgress({ done, total: done + b.remaining });
+                if (!shouldContinueExits(b, round)) break;
+              }
+              setExitsTick((n) => n + 1); // recarga en silencio resumen y evolución
+            } catch (e) { setErr('salidas', msg(e)); } finally { setRefreshingExits(false); setExitsProgress(null); }
+          })();
         }
       })
       .catch((e) => { if (live) setErr('resumen', msg(e)); });
@@ -271,7 +283,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
         </div>
       )}
       {onGames && fill.running && <p className="muted preparando">{t('partidas.preparando', { done: fill.done, total: fill.total })}</p>}
-      {onGames && <p className="muted salidas-estado" role="status">{refreshingExits ? t('estadisticas.actualizandoSalidas') : ''}</p>}
+      {onGames && <p className="muted salidas-estado" role="status">{refreshingExits ? (exitsProgress && exitsProgress.total > exitsProgress.done ? t('estadisticas.actualizandoSalidasProgreso', exitsProgress) : t('estadisticas.actualizandoSalidas')) : ''}</p>}
       {onGames && fill.error && <p className="error">{fill.error}</p>}
       {error && <p className="error">{error}</p>}
       {/* Un solo aviso de carga, para lectores de pantalla: los esqueletos no se repiten ni empujan nada. */}

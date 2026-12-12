@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SKELETON_PX, TAB_SECTIONS, shouldRefreshExits, statsPlan, type PlanInput } from './statsLayout';
+import { MAX_EXIT_ROUNDS, SKELETON_PX, TAB_SECTIONS, shouldContinueExits, shouldRefreshExits, statsPlan, type PlanInput } from './statsLayout';
 
 const base: PlanInput = { tab: 'partidas', games: null, prog: false, openings: false, study: false, failed: {} };
 const plan = (i: Partial<PlanInput>) => statsPlan({ ...base, ...i });
@@ -62,5 +62,19 @@ describe('estadísticas: refresco de las salidas guardadas del libro', () => {
   it('no refresca si están al día o si el servidor no informa (sin la migración)', () => {
     expect(shouldRefreshExits(false, null, 0)).toBe(false);
     expect(shouldRefreshExits(undefined, null, 0)).toBe(false);
+  });
+});
+
+describe('shouldContinueExits', () => {
+  it('sigue mientras queden partidas y para cuando no quedan', () => {
+    expect(shouldContinueExits({ remaining: 3, restart: false }, 1)).toBe(true);
+    expect(shouldContinueExits({ remaining: 0, restart: false }, 4)).toBe(false);
+  });
+  it('si el libro cambió durante la tanda, sigue aunque no queden partidas', () => {
+    expect(shouldContinueExits({ remaining: 0, restart: true }, 1)).toBe(true);
+  });
+  it('para en el tope de vueltas aunque queden partidas', () => {
+    expect(shouldContinueExits({ remaining: 9, restart: false }, MAX_EXIT_ROUNDS - 1)).toBe(true);
+    expect(shouldContinueExits({ remaining: 9, restart: true }, MAX_EXIT_ROUNDS)).toBe(false);
   });
 });

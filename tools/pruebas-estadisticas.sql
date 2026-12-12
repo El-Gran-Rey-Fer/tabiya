@@ -17,10 +17,10 @@ grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
 insert into auth.users values ('00000000-0000-0000-0000-00000000000f'), ('00000000-0000-0000-0000-00000000000e');
 
-create table public.repertoires (id uuid primary key, color text);
+create table public.repertoires (id uuid primary key, color text, owner_id uuid references auth.users on delete cascade);
 create table public.repertoire_moves (
-  repertoire_id uuid not null references public.repertoires on delete cascade, from_epd text, to_epd text, san text, ours boolean);
-create table public.repertoire_members (repertoire_id uuid not null references public.repertoires on delete cascade, user_id uuid not null, role text, primary key (repertoire_id, user_id));
+  repertoire_id uuid not null references public.repertoires on delete cascade, from_epd text, to_epd text, san text, ours boolean, priority smallint not null default 0, comment text);
+create table public.repertoire_members (repertoire_id uuid not null references public.repertoires on delete cascade, user_id uuid not null references auth.users on delete cascade, role text, primary key (repertoire_id, user_id));
 create table public.explorer_cache (epd text not null, bucket text not null, data jsonb not null, primary key (epd, bucket));
 create table public.move_cards (user_id uuid, epd text, to_epd text, fsrs jsonb, successes int, failures int);
 create table public.review_log (user_id uuid, repertoire_id uuid, grade text, reviewed_at timestamptz);
@@ -622,10 +622,10 @@ do $$ begin
   assert pg_temp.cached() = 0 and pg_temp.ver() >= 1, 'recién cargado: caché vacía y el libro con versión';
   assert (public.stats_summary('{}')->>'stale')::boolean, 'con partidas sin calcular, stale = true';
   assert (select count(*) from public.my_games() where kind is not null) = 0, 'sin refrescar, no hay salidas';
-  assert public.refresh_game_exits() = 4, 'calcula las 4 partidas con posiciones (c5 no tiene)';
+  assert (public.refresh_game_exits()->>'computed')::int = 4, 'calcula las 4 partidas con posiciones (c5 no tiene)';
   assert pg_temp.cached() = 4, 'una fila por partida con posiciones, también la que no entra en ningún libro';
   assert not (public.stats_summary('{}')->>'stale')::boolean and not public.exits_stale(), 'refrescado: stale = false';
-  assert public.refresh_game_exits() = 0, 'repetir no recalcula nada';
+  assert (public.refresh_game_exits()->>'computed')::int = 0, 'repetir no recalcula nada';
   assert pg_temp.diff() = 0, 'la caché da lo mismo que game_exits() en vivo';
   assert (select count(*) from public.my_games() where kind is not null) = 3, 'tres partidas con libro';
   assert (select count(*) from public.cached_exits('a4 w')) = 2 and (select count(*) from public.cached_exits('nada')) = 0, 'con p_epd, solo las de esa posición';
@@ -651,11 +651,20 @@ do $$ declare v bigint := pg_temp.ver(); before_kind text; begin
   assert (public.stats_summary('{}')->>'stale')::boolean, 'tras cambiar el libro, stale = true';
   assert (select kind from public.my_games() where id = (select id from sc where name = 'c1')) = before_kind, 'mientras tanto se enseña lo guardado';
   assert pg_temp.diff() > 0, 'lo guardado ya no coincide con el libro de hoy';
-  assert public.refresh_game_exits() = 4, 'el libro cambió: se recalculan todas';
+  assert (public.refresh_game_exits()->>'computed')::int = 4, 'el libro cambió: se recalculan todas';
   assert not public.exits_stale() and pg_temp.diff() = 0, 'tras refrescar vuelve a coincidir';
   assert (select kind from public.my_games() where id = (select id from sc where name = 'c1')) is distinct from before_kind, 'la salida de c1 ha cambiado con el libro';
   update public.repertoire_moves set san = 'Bc4' where from_epd = 'x5 b';
-  assert pg_temp.ver() = v + 2 and public.exits_stale(), 'update de jugadas';
+  assert pg_temp.ver() = v + 2 and public.exits_stale(), 'update de jugadas: cambia el SAN';
+  perform public.refresh_game_exits();
+  update public.repertoire_moves set priority = 5, comment = 'x' where from_epd = 'x5 b';
+  update public.repertoire_moves set priority = 6;
+  update public.repertoire_moves set san = san, to_epd = to_epd;
+  assert pg_temp.ver() = v + 2 and not public.exits_stale(), 'update de solo priority/comment/ours (importante, orden): la versión NO sube';
+  update public.repertoire_moves set repertoire_id = '00000000-0000-0000-0000-0000000000a2' where from_epd = 'x5 b';
+  assert pg_temp.ver() = v + 3 and public.exits_stale(), 'una jugada que pasa a otro repertorio sube la versión';
+  update public.repertoire_moves set repertoire_id = '00000000-0000-0000-0000-0000000000a1' where from_epd = 'x5 b';
+  v := v + 2;
   perform public.refresh_game_exits();
   delete from public.repertoire_moves where from_epd = 'x5 b';
   assert pg_temp.ver() = v + 3 and public.exits_stale(), 'borrar jugadas';
@@ -703,7 +712,7 @@ do $$ declare v bigint; begin
   perform pg_temp.addgame('c8', '2026-01-08', 'blitz', 'black', 'A', 1500, 'lichess', '1-0', array['S w','c1 b','c2 w','c3 b','z4 w'], array['e4','e5','Nf3','Bc4']);
   assert pg_temp.ver() = v, 'una partida nueva no cambia el libro';
   assert public.exits_stale() and (public.stats_summary('{}')->>'stale')::boolean, 'partida nueva con posiciones sin fila: stale = true';
-  assert public.refresh_game_exits() = 1, 'el refresco incremental calcula solo la nueva';
+  assert (public.refresh_game_exits()->>'computed')::int = 1, 'el refresco incremental calcula solo la nueva';
   assert (select epd from public.game_exit_cache where game_id = (select id from sc where name = 'c3')) = 'CENTINELA', 'y no toca las demás';
   assert not public.exits_stale(), 'al día otra vez';
   assert (select kind from public.my_games() where id = (select id from sc where name = 'c8')) is not null, 'la nueva ya tiene su salida';
@@ -716,13 +725,72 @@ do $$ declare v bigint; begin
   assert pg_temp.diff() = 0, 'y coincide con el cálculo en vivo';
 end $$;
 
+-- Refresco por tandas: como mucho p_limit partidas por llamada, y dice cuántas quedan.
+do $$ declare r jsonb; begin
+  update public.book_state set version = version + 1 where user_id = auth.uid();   -- el libro cambia: toca recalcular todo
+  assert public.exits_stale(), 'libro cambiado: obsoleta';
+  r := public.refresh_game_exits(2);
+  assert (r->>'computed')::int = 2 and (r->>'remaining')::int = 3 and not (r->>'restart')::boolean, 'primera tanda: 2 de 5, quedan 3';
+  assert (select computed_version = version from public.book_state where user_id = auth.uid()), 'la primera tanda fija computed_version';
+  assert pg_temp.cached() = 2, 'tras vaciar, solo hay las 2 de la tanda';
+  assert public.exits_stale(), 'con partidas pendientes sigue obsoleta';
+  r := public.refresh_game_exits(2);
+  assert (r->>'computed')::int = 2 and (r->>'remaining')::int = 1, 'segunda tanda: quedan 1';
+  r := public.refresh_game_exits(2);
+  assert (r->>'computed')::int = 1 and (r->>'remaining')::int = 0 and not public.exits_stale(), 'tercera tanda: al día';
+  assert pg_temp.diff() = 0, 'por tandas da lo mismo que el cálculo en vivo';
+  r := public.refresh_game_exits(0);
+  assert (r->>'computed')::int = 0 and (r->>'remaining')::int = 0, 'sin trabajo, nada (y p_limit 0 se toma como 1)';
+end $$;
+
+-- Si cambian las posiciones o el color de una partida, su salida guardada se borra y se recalcula.
+do $$ declare c1 uuid := (select id from sc where name = 'c1'); c2 uuid := (select id from sc where name = 'c2');
+  c3 uuid := (select id from sc where name = 'c3'); v bigint := pg_temp.ver(); begin
+  assert exists (select 1 from public.game_exit_cache where game_id = c1), 'c1 tiene salida guardada';
+  update public.game_positions set sans = sans where game_id = c1;
+  assert not exists (select 1 from public.game_exit_cache where game_id = c1) and public.exits_stale(), 'cambian las posiciones: salida borrada y obsoleta';
+  assert (public.refresh_game_exits()->>'computed')::int = 1, 'el refresco incremental la recalcula';
+  delete from public.game_positions where game_id = c2;
+  assert not exists (select 1 from public.game_exit_cache where game_id = c2), 'borrar las posiciones borra la salida';
+  assert not public.exits_stale(), 'sin posiciones no hay nada pendiente';
+  update public.games set result = result where id = c3;
+  assert exists (select 1 from public.game_exit_cache where game_id = c3), 'tocar otra columna de la partida no borra su salida';
+  update public.games set user_color = 'white' where id = c3;
+  assert not exists (select 1 from public.game_exit_cache where game_id = c3) and public.exits_stale(), 'cambia el color: salida borrada y obsoleta';
+  assert (public.refresh_game_exits()->>'computed')::int = 1 and pg_temp.diff() = 0, 'se recalcula y coincide con el cálculo en vivo';
+  assert pg_temp.ver() = v, 'nada de esto cambia el libro';
+end $$;
+
+-- Cambiar el usuario de un miembro avisa a los dos. Borrar usuarios (con repertorio propio o solo miembro de uno ajeno)
+-- tiene que funcionar: los triggers no pueden crear estado para un usuario que se está borrando.
+insert into auth.users values ('00000000-0000-0000-0000-000000000101'), ('00000000-0000-0000-0000-000000000102'), ('00000000-0000-0000-0000-000000000103');
+insert into public.repertoires values ('00000000-0000-0000-0000-0000000000b1', 'white', '00000000-0000-0000-0000-000000000101');
+insert into public.repertoire_members values ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-000000000101', 'owner'),
+  ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-000000000102', 'editor');
+insert into public.repertoire_moves (repertoire_id, from_epd, to_epd, san, ours) values ('00000000-0000-0000-0000-0000000000b1', 'S w', 'q1 b', 'd4', true);
+do $$ declare ids uuid[] := array['00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-000000000102', '00000000-0000-0000-0000-000000000103']; begin
+  assert (select count(*) from public.book_state where user_id = any (ids)) = 2, 'el dueño y el miembro tienen su estado del libro';
+  update public.repertoire_members set role = 'owner' where user_id = ids[2];
+  assert (select count(*) from public.book_state where user_id = ids[3]) = 0, 'cambiar solo el rol no avisa a nadie';
+  update public.book_state set version = 0 where user_id = any (ids);
+  update public.repertoire_members set user_id = ids[3] where user_id = ids[2];
+  assert (select version from public.book_state where user_id = ids[2]) = 1 and (select version from public.book_state where user_id = ids[3]) = 1
+    and (select version from public.book_state where user_id = ids[1]) = 0, 'cambiar el usuario de un miembro avisa al de antes y al de después';
+  delete from auth.users where id = ids[3];   -- solo miembro de un repertorio ajeno
+  assert not exists (select 1 from public.repertoire_members where user_id = ids[3]) and not exists (select 1 from public.book_state where user_id = ids[3]), 'borrar un miembro: sin restos';
+  delete from auth.users where id = ids[2];   -- sin repertorio ni libro propio
+  delete from auth.users where id = ids[1];   -- con repertorio, jugadas y miembros
+  assert not exists (select 1 from public.repertoires where id = '00000000-0000-0000-0000-0000000000b1')
+    and not exists (select 1 from public.book_state where user_id = any (ids)), 'borrar al dueño: se lleva su repertorio y su estado';
+end $$;
+
 -- RLS: otro usuario no ve ni toca la caché ni el estado del libro de nadie.
 set role authenticated;
 set tests.uid = '00000000-0000-0000-0000-00000000000e';
 do $$ declare n integer; begin
   assert (select count(*) from public.game_exit_cache) = 0 and (select count(*) from public.book_state where user_id <> auth.uid()) = 0, 'RLS: no ve la caché ni el estado de otro';
   assert (select count(*) from public.cached_exits()) = 0 and (select count(*) from public.my_games()) = 0, 'RLS: sin partidas propias, no hay salidas';
-  assert not public.exits_stale() and public.refresh_game_exits() = 0, 'RLS: refrescar no calcula partidas ajenas';
+  assert not public.exits_stale() and (public.refresh_game_exits()->>'computed')::int = 0, 'RLS: refrescar no calcula partidas ajenas';
   delete from public.game_exit_cache; get diagnostics n = row_count;
   assert n = 0, 'RLS: no puede borrar la caché de otro';
   update public.book_state set computed_version = 99 where user_id = '00000000-0000-0000-0000-00000000000f'; get diagnostics n = row_count;
@@ -750,12 +818,13 @@ reset role;
 reset tests.uid;
 do $$ declare f text; begin
   assert (select relrowsecurity from pg_class where oid = 'public.game_exit_cache'::regclass) and (select relrowsecurity from pg_class where oid = 'public.book_state'::regclass), 'RLS activada en las dos tablas';
-  foreach f in array array['public.cached_exits(text)', 'public.exits_stale()', 'public.refresh_game_exits()'] loop
+  foreach f in array array['public.cached_exits(text)', 'public.exits_stale()', 'public.refresh_game_exits(integer)'] loop
     assert has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'), f;
     assert (select prosecdef from pg_proc where oid = f::regprocedure) = false, f || ' con los permisos de quien llama';
   end loop;
   foreach f in array array['public.bump_book_version(uuid[])', 'public.bump_book_of_repertoires(uuid[])', 'public.trg_book_moves()', 'public.trg_book_repertoires()',
-                           'public.trg_book_repertoire_delete()', 'public.trg_book_members()'] loop
+                           'public.trg_book_repertoire_delete()', 'public.trg_book_members()', 'public.trg_book_moves_update()',
+                           'public.trg_book_members_update()', 'public.trg_exit_drop_positions()', 'public.trg_exit_drop_color()'] loop
     assert not has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'), f || ' no se puede llamar desde la API';
   end loop;
 end $$;

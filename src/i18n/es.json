@@ -26,6 +26,7 @@
     "pgn": "PGN subidos",
     "todasTemporadas": "Todas las temporadas",
     "actualizandoSalidas": "Actualizando las salidas del libro...",
+    "actualizandoSalidasProgreso": "Actualizando las salidas del libro... {{done}} de {{total}}",
     "sinPartidas": "No hay partidas con estos filtros. Añade tus partidas en Partidas.",
     "comoTeVa": "Cómo te va",
     "aprendidas": "Aprendidas",

@@ -95,3 +95,15 @@ export type SkeletonKind = keyof typeof SKELETON_PX;
 export function shouldRefreshExits(stale: boolean | undefined, attemptedFor: number | null, batch: number): boolean {
   return stale === true && attemptedFor !== batch;
 }
+
+/** Vueltas máximas del refresco por tandas: tope de seguridad para no entrar en bucle. */
+export const MAX_EXIT_ROUNDS = 50;
+
+/**
+ * ¿Hay que pedir otra tanda de salidas del libro? Sí si el servidor dice que quedan partidas, o que el libro
+ * cambió durante la tanda (hay que volver a empezar), y no se ha llegado al tope de vueltas.
+ * `round` es el número de tandas ya hechas (la que acaba de volver incluida).
+ */
+export function shouldContinueExits(batch: { remaining: number; restart: boolean }, round: number, max = MAX_EXIT_ROUNDS): boolean {
+  return round < max && (batch.remaining > 0 || batch.restart);
+}
