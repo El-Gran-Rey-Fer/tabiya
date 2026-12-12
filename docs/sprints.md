@@ -10,6 +10,12 @@ Un sprint por semana. El lunes se escriben el objetivo y el plan; al cerrar la s
 1. Desplazamiento lateral en el móvil (PR #100, código hecho): revisar y que Fer lo pruebe. Hecho cuando: con un árbol ancho, el tablero no se mueve y solo se desplaza el árbol.
 2. Trasposiciones (PR #103, código hecho): revisar y que Fer lo pruebe. Hecho cuando: la flecha lleva a la línea con la posición a la vista, y al ordenar las trasposiciones quedan en las secundarias.
 3. Abrir al instante: enseñar lo guardado en el móvil y actualizar por detrás; Inicio sin la espera de 4 s. Se diseña con Fer antes (qué pasa con datos viejos). Sonnet y revisión a fondo. Hecho cuando: Mis repertorios aparece al momento sin esperar a la red. Pruebas: se ve lo guardado antes de la red y se actualiza después.
+   **Diseño acordado con Fer (12 dic):**
+   - Al abrir, se enseña al instante la copia guardada en el móvil (repertorios, progreso, árbol) y se actualiza por detrás, con una rayita "Actualizando"; los datos nuevos entran sin saltos. Sin copia (primera vez en un dispositivo), se espera como hoy.
+   - Estudio y repasos: esperan a lo último un máximo de 2 s (para no pisar repasos hechos en otro dispositivo); sin red, usan la copia.
+   - Guardar en el árbol: el cambio se ve al momento y ya no se descarga el repertorio entero tras cada guardado; la descarga completa es solo al abrirlo. Dos dispositivos editando a la vez no se ven hasta reabrir.
+   - La app se abre en Mis repertorios; Inicio sigue en el menú y su consulta pesada solo corre si se entra en él (con su copia al instante). Repensar Inicio queda para el lunes.
+   - Descarga del repertorio en paralelo (hoy va en tandas seguidas), para que crecer en repertorios no la haga más lenta.
 4. Estadísticas lentas (pendiente del sprint anterior): guardar el cálculo pesado de las salidas del libro. Migración: Sonnet, staging primero y revisión a fondo. Hecho cuando: las estadísticas de un repertorio abren en el móvil sin error.
 5. Bloquear repertorios que no empiezan en la posición inicial (pendiente del sprint anterior), con mensaje claro al importar. Haiku. Hecho cuando: importar un PGN que empieza en otra posición avisa y no crea el repertorio. Con su prueba.
 6. Retoques: botón "Estudiar esta rama" en azul. Haiku, junto al punto 5 si da tiempo.
