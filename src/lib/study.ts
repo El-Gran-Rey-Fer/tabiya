@@ -121,7 +121,10 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
   // Cada entrada lleva el camino por el que se ha llegado (ids desde la raíz).
   // En una transposición se sigue por la posición donde se despliega, pero
   // conservando el camino propio: así una rama sigue a través de ella.
-  const stack: { n: TreeNode; route: string[] }[] = [{ n: first, route: pathTo(tree, first.id).map((x) => x.id) }];
+  // Con rama, se parte de la raíz y del camino hasta la rama solo se sigue ese camino (sus tarjetas se estudian,
+  // sin limitar por la profundidad de la rama): hay que saber llegar. Debajo de la rama, todo como siempre.
+  const pathIds = new Set(['', ...pathTo(tree, first.id).map((x) => x.id)]);
+  const stack: { n: TreeNode; route: string[] }[] = [{ n: tree.root, route: [] }];
   while (stack.length) {
     const { n: at, route } = stack.pop()!;
     const n = canonical(tree, at);
@@ -139,6 +142,8 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
       let important = false;
       for (const child of n.children) {
         if (!child.move!.ours) continue;
+        // En el camino hasta la rama, solo la jugada que lleva a ella (las otras son de otras ramas).
+        if (pathIds.has(n.id) && n.id !== first.id && !pathIds.has(child.id)) continue;
         // Sin estudiar, o fuera de lo importante cuando solo se estudia eso: esta jugada no se pide.
         const target = canonical(tree, child).id;
         if (opts.marks?.noStudy.has(target)) continue;
@@ -168,7 +173,11 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
         if (status === 'later' && anyWeak) weak.add(n.id);
       }
     }
-    for (let i = n.children.length - 1; i >= 0; i--) stack.push({ n: n.children[i], route: [...route, n.children[i].id] });
+    const onPath = pathIds.has(n.id) && n.id !== first.id;
+    for (let i = n.children.length - 1; i >= 0; i--) {
+      if (onPath && !pathIds.has(n.children[i].id)) continue;
+      stack.push({ n: n.children[i], route: [...route, n.children[i].id] });
+    }
   }
 
   // Marca los nodos con algo pendiente debajo, por el camino por el que se llega.
