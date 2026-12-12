@@ -88,8 +88,21 @@ describe('plan de repaso', () => {
     const { tree } = setup();
     // Rama tras 1.e4 c5 (blancas juegan la jugada 2): con X = 2 llega hasta la jugada 3.
     const plan = buildPlan(tree, new Map(), { maxDepth: 2, now, branch: 'e2e4 c7c5' });
-    expect(plan.order.map((o) => o.node.children.find((c) => c.move!.ours)!.move!.san)).toEqual(['d4', 'c3']);
-    expect(nextTarget(plan)!.id).toBe('e2e4 c7c5');
+    expect(plan.order.map((o) => o.node.children.find((c) => c.move!.ours)!.move!.san)).toEqual(['e4', 'd4', 'c3']);
+    expect(nextTarget(plan)!.id).toBe('');
+  });
+
+  it('entrenar una rama: el camino previo no aprendido también se estudia, pero ya aprendido no', () => {
+    const { tree } = setup();
+    const opts = { maxDepth: 2, now, branch: 'e2e4 c7c5' };
+    const sans = (p: ReturnType<typeof buildPlan>) => p.order.map((o) => o.node.children.find((c) => c.move!.ours)!.move!.san);
+    // Sin tarjetas: el camino (1.e4) va antes que la rama.
+    expect(sans(buildPlan(tree, new Map(), opts))).toEqual(['e4', 'd4', 'c3']);
+    // Con 1.e4 ya vista, el camino ya no cuenta como nuevo; la rama sí.
+    const seen = new Map<string, CardRow>([[tree.root.epd, grade(undefined, tree.root.epd, true, now)]]);
+    const plan = buildPlan(tree, seen, { ...opts, only: 'new' });
+    expect(plan.statusOf.get('')).not.toBe('new');
+    expect(plan.statusOf.get('e2e4 c7c5')).toBe('new');
   });
 
   it('una rama sigue a través de una transposición', () => {
@@ -100,7 +113,10 @@ describe('plan de repaso', () => {
     const branch = 'd2d4 d7d5';
     const plan = buildPlan(tree, new Map(), { maxDepth: 8, now, branch });
     const sans = plan.order.map((o) => o.node.children.find((c) => c.move!.ours)!.move!.san);
-    expect(sans).toEqual(['e4', 'Nc3', 'Bg5']);
+    expect(sans).toEqual(['e4', 'e4', 'Nc3', 'Bg5']);
+    // El camino hasta la rama (raíz) entra en el plan, pero solo con la jugada que lleva a ella (1.d4).
+    expect(plan.order[0].node.id).toBe('');
+    expect(tree.byId.get(plan.pendingMove.get('')!)!.move!.san).toBe('d4');
     // Se llega por el camino de la rama: 1.d4 d5 2.e4 e6 3.Nc3 Nf6
     const target = plan.order.find((o) => o.node.children.some((c) => c.move!.san === 'Bg5'))!.node;
     const route = plan.routeOf.get(target.id)!.map((id) => tree.byId.get(id)!.move!.san);
