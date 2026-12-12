@@ -15,7 +15,7 @@ import { Explorer } from './components/Explorer';
 import { Study } from './components/Study';
 import { buildTree, lineText } from './lib/tree';
 import { Library } from './components/Library';
-import { Today, type PracticeItem, type PracticeMode } from './components/Today';
+import type { PracticeItem, PracticeMode } from './components/Today';
 import { Practice } from './components/Practice';
 import { Games } from './components/Games';
 import { Stats } from './components/Stats';
@@ -122,7 +122,7 @@ export default function App() {
     );
 
   const go = (v: View) => { setOpen(null); setPractice(null); setView(v); };
-  const active = practice ? 'today' : open ? 'reps' : view;
+  const active = practice ? 'reps' : open ? 'reps' : view;
   const screen = practice ? `practica:${practice.mode}` : open ? `repertorio:${open.mode ?? 'arbol'}` : view;
   return (
     <div className="shell">
@@ -157,18 +157,13 @@ export default function App() {
           {refreshing > 0 && <div className="refreshing-bar" role="status" aria-label={t('comun.actualizando')} title={t('comun.actualizando')} />}
           {error && <p className="error">{error}</p>}
           {stale && <p className="error stale">{stale} <button className="link" onClick={() => setStale(null)}>{t('comun.cerrar')}</button></p>}
-          <ErrorBoundary key={view + (open?.id ?? '') + (practice ? practice.mode : '')} message={t('errores.pantalla')} action={t('errores.volverInicio')} onReset={() => go('today')}>
+          <ErrorBoundary key={view + (open?.id ?? '') + (practice ? practice.mode : '')} message={t('errores.pantalla')} action={t('errores.volverInicio')} onReset={() => go('reps')}>
           {practice && (
             <Practice key={practice.mode + practice.queue.map((q) => q.id).join()} mode={practice.mode} queue={practice.queue}
-              onExit={() => go('today')}
+              onExit={() => go('reps')}
               onLearnNew={practice.newQueue?.length ? () => setPractice({ mode: 'new', queue: practice.newQueue! }) : undefined} />
           )}
-          {!practice && !open && view === 'today' && (
-            <Today onOpen={(id) => { setView('reps'); openRepertoire(id); }} onSeeAll={() => go('reps')}
-              onPractice={(mode, queue, newQueue) => setPractice({ mode, queue, newQueue })}
-              onOpenAt={(id, epd) => { setView('reps'); openRepertoire(id, undefined, epd); }} />
-          )}
-          {!practice && !open && view === 'reps' && <Library onOpen={openRepertoire} />}
+          {!practice && !open && view === 'reps' && <Library onOpen={openRepertoire} onPractice={(mode, queue, newQueue) => setPractice({ mode, queue, newQueue })} />}
           {!practice && !open && view === 'stats' && <Stats onOpenAt={(id, epd) => { setView('reps'); openRepertoire(id, undefined, epd); }} onTrainAt={(id, epd) => { setView('reps'); openRepertoire(id, 'study', epd); }} />}
           {!practice && !open && view === 'games' && <Games onOpenAt={(id, epd) => openRepertoire(id, undefined, epd)} onTrainAt={(id, epd) => openRepertoire(id, 'study', epd)} />}
           {!practice && !open && view === 'settings' && <Settings session={session} onFeedback={() => setFeedback(true)} />}
@@ -197,9 +192,8 @@ export default function App() {
   );
 }
 
-type View = 'today' | 'reps' | 'games' | 'stats' | 'settings';
-const SECTIONS: { view: View; label: 'nav.hoy' | 'nav.repertorios' | 'nav.partidas' | 'nav.estadisticas' | 'nav.ajustes'; icon: IconName }[] = [
-  { view: 'today', label: 'nav.hoy', icon: 'home' },
+type View = 'reps' | 'games' | 'stats' | 'settings';
+const SECTIONS: { view: View; label: 'nav.repertorios' | 'nav.partidas' | 'nav.estadisticas' | 'nav.ajustes'; icon: IconName }[] = [
   { view: 'reps', label: 'nav.repertorios', icon: 'book' },
   { view: 'games', label: 'nav.partidas', icon: 'clock' },
   { view: 'stats', label: 'nav.estadisticas', icon: 'chart' },
