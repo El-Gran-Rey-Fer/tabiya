@@ -19,7 +19,45 @@ const staleListeners = new Set<StaleListener>();
 export function onStale(fn: StaleListener) { staleListeners.add(fn); return () => { staleListeners.delete(fn); }; }
 const errText = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e));
 
-export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toStore: (v: T) => S, fromStore: (v: S) => T, usable: (v: S) => boolean = () => true): Promise<T> {
+/** Cuántas actualizaciones por detrás hay en marcha (para la rayita "Actualizando"). */
+let refreshing = 0;
+const refreshListeners = new Set<() => void>();
+export const refreshingCount = () => refreshing;
+export function onRefreshing(fn: () => void) { refreshListeners.add(fn); return () => { refreshListeners.delete(fn); }; }
+const bumpRefreshing = (d: number) => { refreshing += d; refreshListeners.forEach((fn) => fn()); };
+
+export interface FastOptions<T> {
+  /** Se llama con lo recién descargado, solo si es distinto de la copia que ya se enseñó. */
+  onFresh?: (v: T) => void;
+  /** Si devuelve false al llegar lo descargado, se descarta (p. ej. el usuario editó mientras tanto). */
+  stillValid?: () => boolean;
+}
+
+/**
+ * Como `cached`, pero si hay copia en el dispositivo la devuelve al instante y
+ * descarga por detrás; lo nuevo se entrega con `onFresh` (y se guarda). Sin
+ * copia, o sin `onFresh`, funciona igual que `cached`.
+ */
+export async function cachedFast<T, S = T>(k: string, fetch: () => Promise<T>, toStore: (v: T) => S, fromStore: (v: S) => T, usable: (v: S) => boolean, opts: FastOptions<T> = {}): Promise<T> {
+  const { onFresh, stillValid } = opts;
+  const local = onFresh ? await getLocal<S>(k).catch(() => undefined) : undefined;
+  if (local === undefined || !usable(local)) return cached(k, fetch, toStore, fromStore, usable);
+  if (navigator.onLine !== false) {
+    bumpRefreshing(1);
+    fetch()
+      .then((v) => {
+        if (stillValid && !stillValid()) return;
+        const stored = toStore(v);
+        putLocal(k, stored).catch(() => {});
+        if (JSON.stringify(stored) !== JSON.stringify(local)) onFresh!(v);
+      })
+      .catch(() => {}) // se sigue con la copia; los errores de red ya no molestan
+      .finally(() => bumpRefreshing(-1));
+  }
+  return fromStore(local);
+}
+
+export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toStore: (v: T) => S, fromStore: (v: S) => T, usable: (v: S) => boolean = () => true, waitMs?: number): Promise<T> {
   // Si el dispositivo sabe que no hay conexión, se va directo a la copia
   // (Supabase reintenta varias veces antes de rendirse: unos 7 segundos).
   if (navigator.onLine === false) {
@@ -27,9 +65,23 @@ export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toSto
     if (local !== undefined) return fromStore(local);
   }
   try {
-    const v = await fetch();
-    putLocal(k, toStore(v)).catch(() => {}); // si el navegador no deja guardar, se sigue sin copia
-    return v;
+    const request = fetch().then((v) => {
+      putLocal(k, toStore(v)).catch(() => {}); // si el navegador no deja guardar, se sigue sin copia
+      return v;
+    });
+    // Con tope de espera: si hay copia y la red tarda más, se usa la copia (la descarga sigue y se guarda).
+    if (waitMs !== undefined) {
+      const local = await getLocal<S>(k).catch(() => undefined);
+      if (local !== undefined && usable(local)) {
+        request.catch(() => {});
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<'late'>((resolve) => { timer = setTimeout(() => resolve('late'), waitMs); });
+        const first = await Promise.race([request, late]);
+        clearTimeout(timer);
+        return first === 'late' ? fromStore(local) : first;
+      }
+    }
+    return await request;
   } catch (e) {
     if (!isNetworkError(e)) throw e;
     const local = await getLocal<S>(k).catch(() => undefined);
@@ -149,8 +201,8 @@ export async function saveRepertoire(name: string, rep: Repertoire): Promise<str
   return id;
 }
 
-export async function listRepertoires(): Promise<RepertoireSummary[]> {
-  return cached('list', fetchList, same, same);
+export async function listRepertoires(opts?: FastOptions<RepertoireSummary[]>): Promise<RepertoireSummary[]> {
+  return cachedFast('list', fetchList, same, same, () => true, opts);
 }
 
 async function fetchList(): Promise<RepertoireSummary[]> {
@@ -174,39 +226,66 @@ async function fetchList(): Promise<RepertoireSummary[]> {
 // `notes` es opcional: una copia guardada antes de existir las notas sigue siendo válida.
 interface StoredRep { name: string; color: Color; root: string; rows: Omit<MoveRow, 'repertoire_id'>[]; notes?: Omit<NoteRow, 'repertoire_id'>[] }
 
-export async function loadRepertoire(id: string): Promise<{ name: string; repertoire: Repertoire }> {
-  const r = await cached(`rep:${id}`, () => fetchRepRows(id), same, same, (c) => c.rows.length > 0);
-  return { name: r.name, repertoire: fromRows(r.color, r.root, r.rows, r.notes) };
+const toLoaded = (r: StoredRep) => ({ name: r.name, repertoire: fromRows(r.color, r.root, r.rows, r.notes) });
+
+/**
+ * Con `onFresh`: si hay copia en el dispositivo se devuelve al instante y lo nuevo llega por `onFresh`.
+ * Con `waitMs`: espera a lo último como mucho ese tiempo y, si no llega, usa la copia (estudio).
+ * Sin nada de eso, descarga y guarda (como siempre).
+ */
+export async function loadRepertoire(id: string, opts: FastOptions<{ name: string; repertoire: Repertoire }> & { waitMs?: number } = {}): Promise<{ name: string; repertoire: Repertoire }> {
+  const usable = (c: StoredRep) => c.rows.length > 0;
+  const fetchRep = () => fetchRepRows(id);
+  if (opts.onFresh) {
+    const r = await cachedFast(`rep:${id}`, fetchRep, same, same, usable, { stillValid: opts.stillValid, onFresh: (v) => opts.onFresh!(toLoaded(v)) });
+    return toLoaded(r);
+  }
+  return toLoaded(await cached(`rep:${id}`, fetchRep, same, same, usable, opts.waitMs));
+}
+
+/** Copia en el dispositivo del repertorio tal como está ahora (tras editar), para que al reabrir no salga viejo. */
+export function rememberRepertoire(id: string, name: string, rep: Repertoire) {
+  const rows = toRows(id, rep).map(({ repertoire_id: _r, ...row }) => row);
+  const notes = toNoteRows(id, rep.notes).map(({ repertoire_id: _r, ...row }) => row);
+  const stored: StoredRep = { name, color: rep.color, root: rep.root, rows, notes };
+  putLocal(`rep:${id}`, stored).catch(() => {});
+}
+
+/** Descarga todas las filas de una tabla: la primera tanda dice cuántas hay y el resto va en paralelo. */
+async function fetchAllPages<R>(page: (from: number, to: number, withCount: boolean) => PromiseLike<{ data: R[] | null; error: unknown; count: number | null }>): Promise<R[]> {
+  const first = await page(0, 999, true);
+  if (first.error) throw first.error;
+  const rows = [...(first.data ?? [])];
+  const total = first.count ?? rows.length;
+  if (rows.length < 1000 || total <= 1000) return rows;
+  const starts: number[] = [];
+  for (let from = 1000; from < total; from += 1000) starts.push(from);
+  const rest = await Promise.all(starts.map((from) => page(from, from + 999, false)));
+  for (const r of rest) {
+    if (r.error) throw r.error;
+    rows.push(...(r.data ?? []));
+  }
+  return rows;
 }
 
 async function fetchRepRows(id: string): Promise<StoredRep> {
   const { data: rep, error } = await db().from('repertoires').select('name, color, root_epd').eq('id', id).single();
   if (error) throw error;
-  const rows: Omit<MoveRow, 'repertoire_id'>[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error: e } = await db()
+  const [rows, notes] = await Promise.all([
+    fetchAllPages<Omit<MoveRow, 'repertoire_id'>>((from, to, withCount) => db()
       .from('repertoire_moves')
-      .select('from_epd, uci, san, to_epd, ours, priority, important, no_study')
+      .select('from_epd, uci, san, to_epd, ours, priority, important, no_study', withCount ? { count: 'exact' } : undefined)
       .eq('repertoire_id', id)
       // Sin un orden fijo, Postgres puede repetir o saltarse filas entre páginas.
       .order('from_epd').order('uci')
-      .range(from, from + 999);
-    if (e) throw e;
-    rows.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  const notes: Omit<NoteRow, 'repertoire_id'>[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error: e } = await db()
+      .range(from, to) as unknown as PromiseLike<{ data: Omit<MoveRow, 'repertoire_id'>[] | null; error: unknown; count: number | null }>),
+    fetchAllPages<Omit<NoteRow, 'repertoire_id'>>((from, to, withCount) => db()
       .from('position_notes')
-      .select('epd, comment, shapes')
+      .select('epd, comment, shapes', withCount ? { count: 'exact' } : undefined)
       .eq('repertoire_id', id)
       .order('epd')
-      .range(from, from + 999);
-    if (e) throw e;
-    notes.push(...((data ?? []) as Omit<NoteRow, 'repertoire_id'>[]));
-    if (!data || data.length < 1000) break;
-  }
+      .range(from, to) as unknown as PromiseLike<{ data: Omit<NoteRow, 'repertoire_id'>[] | null; error: unknown; count: number | null }>),
+  ]);
   return { name: rep.name, color: rep.color as Color, root: rep.root_epd, rows, notes };
 }
 
@@ -262,7 +341,7 @@ export async function deleteRepertoire(id: string) {
  * cada posición, en el orden en que llegan. Si traen su orden (al deshacer un
  * borrado), se respeta.
  */
-export async function addMoves(repertoireId: string, moves: RepMove[], rep?: Repertoire) {
+export async function addMoves(repertoireId: string, moves: RepMove[], rep?: Repertoire): Promise<RepMove[]> {
   const next = new Map<string, number>();
   const priorityOf = (m: RepMove) => {
     if (m.priority !== undefined) return m.priority;
@@ -283,6 +362,8 @@ export async function addMoves(repertoireId: string, moves: RepMove[], rep?: Rep
   }
   // Marca el repertorio como modificado para la lista.
   await db().from('repertoires').update({ updated_at: new Date().toISOString() }).eq('id', repertoireId);
+  // Lo guardado, con su prioridad, para aplicarlo a la pantalla sin volver a descargar.
+  return moves.map((m, i) => ({ ...m, priority: rows[i].priority }));
 }
 
 /**
@@ -317,10 +398,12 @@ export async function markMove(repertoireId: string, move: RepMove, mark: { impo
 }
 
 /** Esta jugada pasa a ser la principal de su posición. */
-export async function promoteMove(repertoireId: string, rep: Repertoire, move: RepMove) {
-  const { error } = await db().from('repertoire_moves').update({ priority: promotedPriority(rep, move) })
+export async function promoteMove(repertoireId: string, rep: Repertoire, move: RepMove): Promise<RepMove> {
+  const priority = promotedPriority(rep, move);
+  const { error } = await db().from('repertoire_moves').update({ priority })
     .eq('repertoire_id', repertoireId).eq('from_epd', move.from).eq('to_epd', move.to);
   if (error) throw error;
+  return { ...move, priority };
 }
 
 /**
@@ -345,8 +428,11 @@ export async function reorderMoves(repertoireId: string, changed: RepMove[]) {
  * Tus tarjetas, una por jugada tuya y comunes a todos tus repertorios
  * (clave: cardKey(posición, posición a la que lleva la jugada)).
  */
+/** Tope de espera a las tarjetas de otros dispositivos antes de usar la copia. */
+export const CARDS_WAIT_MS = 2000;
+
 export async function loadCards(): Promise<Map<string, CardRow>> {
-  const cards = await cached('movecards', fetchCards, (m) => [...m.entries()], (a: [string, CardRow][]) => new Map(a));
+  const cards = await cached('movecards', fetchCards, (m) => [...m.entries()], (a: [string, CardRow][]) => new Map(a), () => true, CARDS_WAIT_MS);
   // Los repasos aún sin subir son más recientes que lo del servidor.
   return withQueued(cards);
 }
@@ -456,8 +542,8 @@ export interface Progress { due: number; learned: number; learning: number; stud
  * repertorios para la lista. Es aproximado: no aplica la profundidad máxima.
  * Sin conexión, la última copia.
  */
-export async function loadProgress(): Promise<Map<string, Progress>> {
-  return cached('progress', fetchProgress, (m) => [...m.entries()], (a: [string, Progress][]) => new Map(a));
+export async function loadProgress(opts?: FastOptions<Map<string, Progress>>): Promise<Map<string, Progress>> {
+  return cachedFast('progress', fetchProgress, (m) => [...m.entries()], (a: [string, Progress][]) => new Map(a), () => true, opts);
 }
 
 async function fetchProgress(): Promise<Map<string, Progress>> {

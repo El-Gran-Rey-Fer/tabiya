@@ -25,7 +25,7 @@ test('arranca y entra con la cuenta de prueba', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
   await expect(nav(page, 'Repertorios')).toBeVisible();
-  await expect(page.locator('.today-date, .welcome').first()).toBeVisible();
+  await expect(page.locator('.library').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 

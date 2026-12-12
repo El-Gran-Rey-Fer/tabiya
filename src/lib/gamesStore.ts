@@ -7,7 +7,7 @@ import { supabase } from './supabase';
 import { fingerprint, gamePositions, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
 import type { Color, Repertoire } from './repertoire';
 import { cardKey, grade, type CardRow } from './srs';
-import { cached, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
+import { cached, cachedFast, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
 import { isNetworkError } from './local';
 
 function db() {
@@ -411,15 +411,15 @@ const toGame = (r: PageRow): StoredGame => ({
  * Una página de tus partidas, filtrada y con el resumen, calculada en el
  * servidor (sin descargar todas). Sin conexión, la última copia de esa misma página.
  */
-export async function gamesPage(filters: GameFilters, offset = 0, limit = 100): Promise<GamesPage> {
+export async function gamesPage(filters: GameFilters, offset = 0, limit = 100, onFresh?: (p: GamesPage) => void): Promise<GamesPage> {
   const clean = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
-  return cached(`games:${JSON.stringify(clean)}:${offset}:${limit}`, async () => {
+  return cachedFast(`games:${JSON.stringify(clean)}:${offset}:${limit}`, async () => {
     if (navigator.onLine === false) throw new Error('Failed to fetch');
     const { data, error } = await db().rpc('games_page', { p_filters: clean, p_offset: offset, p_limit: limit });
     if (error) throw error;
     const d = data as { total: number; sum: GamesSum; rows: PageRow[] };
     return { total: d.total, sum: d.sum, rows: d.rows.map(toGame) };
-  }, (v) => v, (v) => v);
+  }, (v) => v, (v) => v, () => true, { onFresh });
 }
 
 /** Cuentas, ritmos y años con partidas, para los filtros. */

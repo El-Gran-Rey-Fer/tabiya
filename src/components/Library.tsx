@@ -23,8 +23,9 @@ export function Library({ onOpen }: { onOpen: (id: string, mode?: 'study' | 'sta
 
   const [progress, setProgress] = useState<Map<string, Progress>>(new Map());
   const refresh = useCallback(() => {
-    listRepertoires().then(setItems).catch((e) => setError(e.message));
-    loadProgress().then(setProgress).catch(() => {}); // si falla, la lista se ve igual sin el progreso
+    // Con copia en el móvil se enseña al instante y lo nuevo entra por detrás.
+    listRepertoires({ onFresh: setItems }).then(setItems).catch((e) => setError(e.message));
+    loadProgress({ onFresh: setProgress }).then(setProgress).catch(() => {}); // si falla, la lista se ve igual sin el progreso
   }, []);
   useEffect(refresh, [refresh]);
 

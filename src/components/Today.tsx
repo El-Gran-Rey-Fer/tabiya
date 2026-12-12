@@ -34,10 +34,12 @@ export function Today({ onOpen, onPractice, onSeeAll, onOpenAt }: {
   const { go, picker } = useOpenAt({ open: onOpenAt });
 
   const load = () => {
-    listRepertoires().then(setReps).catch((e) => setError(e.message));
-    loadProgress().then(setProgress).catch(() => {});
-    gamesPage({ kind: 'mine', since: new Date(Date.now() - RECENT_DAYS * 864e5).toISOString() }, 0, 1)
-      .then((p) => setSlipsPage({ total: p.total, first: p.rows[0] })).catch(() => {});
+    // Con copia en el móvil se enseña al instante y lo nuevo entra por detrás.
+    listRepertoires({ onFresh: setReps }).then(setReps).catch((e) => setError(e.message));
+    loadProgress({ onFresh: setProgress }).then(setProgress).catch(() => {});
+    const slips = (p: { total: number; rows: StoredGame[] }) => setSlipsPage({ total: p.total, first: p.rows[0] });
+    gamesPage({ kind: 'mine', since: new Date(Date.now() - RECENT_DAYS * 864e5).toISOString() }, 0, 1, slips)
+      .then(slips).catch(() => {});
   };
   useEffect(load, []);
 
