@@ -19,6 +19,10 @@ test('Estadísticas: el contenido no se mueve al cargar', async ({ page }) => {
 
   await page.goto('/');
   await expect(page.locator('.library').first()).toBeVisible();
+  // La app abre en Mis repertorios: se espera a que acabe de cargar su lista y el progreso, para que
+  // sus propios movimientos no cuenten como desplazamiento de Estadísticas.
+  await expect(page.locator('.rep-item, .welcome').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
 
   // stats_summary (lo de arriba y lo que más pesa) tarda a propósito; el estudio, la evolución y
   // lo que no cubres llegan rápido. Antes, lo rápido salía arriba del todo y luego lo lento lo empujaba.
