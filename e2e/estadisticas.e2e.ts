@@ -87,7 +87,7 @@ test('Estadísticas: el contenido no se mueve al cargar y cada pestaña carga lo
     // Red de seguridad de la carga de Partidas: el desplazamiento acumulado es bajo (Chromium lo da).
     await page.waitForTimeout(500);
     const cls = await page.evaluate(() => { const w = window as unknown as { __cls: number; __clsWho: string[] }; return { __cls: w.__cls, __clsWho: w.__clsWho }; });
-    expect(cls.__cls, `CLS durante la carga de Partidas: ${cls.__cls.toFixed(3)} (${cls.__clsWho.join(' | ')})`).toBeLessThan(0.25);
+    expect(cls.__cls, `CLS durante la carga de Partidas: ${cls.__cls.toFixed(3)} (${cls.__clsWho.join(' | ')})`).toBeLessThan(0.1);
     // "Todas las salidas" está plegado: sus tablas no están hasta abrirlo
     await expect(sec.locator('.stats-todas')).toHaveCount(0);
     await sec.locator('.todas-btn').click();
@@ -112,7 +112,7 @@ test('Estadísticas: el contenido no se mueve al cargar y cada pestaña carga lo
   // 4. Lo mismo con la carga de Estudio.
   await page.waitForTimeout(500);
   const clsE = await page.evaluate(() => { const w = window as unknown as { __cls: number; __clsWho: string[] }; return { __cls: w.__cls, __clsWho: w.__clsWho }; });
-  expect(clsE.__cls, `CLS durante la carga de Estudio: ${clsE.__cls.toFixed(3)} (${clsE.__clsWho.join(' | ')})`).toBeLessThan(0.25);
+  expect(clsE.__cls, `CLS durante la carga de Estudio: ${clsE.__cls.toFixed(3)} (${clsE.__clsWho.join(' | ')})`).toBeLessThan(0.1);
   expect(errors).toEqual([]);
 });
 

@@ -86,3 +86,12 @@ export const SKELETON_PX = {
   dificiles: { wide: 3 * CARD_PX, narrow: 5 * CARD_PX },
 } satisfies Record<string, SkeletonHeight>;
 export type SkeletonKind = keyof typeof SKELETON_PX;
+
+/**
+ * ¿Hay que recalcular las salidas guardadas del libro? Solo si el servidor las da por desfasadas y todavía no
+ * se ha intentado en esta tanda (montaje o cambio de `fill.reloads`): así, si siguen desfasadas tras refrescar,
+ * no entra en bucle y se enseña lo que haya.
+ */
+export function shouldRefreshExits(stale: boolean | undefined, attemptedFor: number | null, batch: number): boolean {
+  return stale === true && attemptedFor !== batch;
+}

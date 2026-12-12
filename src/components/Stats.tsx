@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import {
-  gamesFacets, statsProgress, statsSummary, studySummary, uncoveredSummary, usePositionsProgress,
+  gamesFacets, refreshGameExits, statsProgress, statsSummary, studySummary, uncoveredSummary, usePositionsProgress,
   type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type UncoveredRow,
 } from '../lib/gamesStore';
 import { speedLabel, type Speed } from '../lib/games';
@@ -17,7 +17,7 @@ import { MiniBoard, type MiniArrow } from './MiniBoard';
 import { ProgressChart } from './ProgressChart';
 import { UncoveredTable } from './Uncovered';
 import { Skeleton } from './Skeleton';
-import { statsPlan, type SectionId, type SectionState, type Tab } from '../lib/statsLayout';
+import { shouldRefreshExits, statsPlan, type SectionId, type SectionState, type Tab } from '../lib/statsLayout';
 import { FailBar, ScoreBar, StackBar } from './StatsBlocks';
 import { moveLabel, msg } from './Cuentas';
 import { useOpenAt } from './PickRepertoire';
@@ -88,16 +88,31 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const fill = usePositionsProgress();
   const dataKey = JSON.stringify([account, speed, source, season, rid]);
   const shownKey = useRef('');
+  // Salidas guardadas del libro: se recalculan como mucho una vez por tanda (montaje o cambio de fill.reloads).
+  const exitsAttempt = useRef<number | null>(null);
+  const [refreshingExits, setRefreshingExits] = useState(false);
+  const [exitsTick, setExitsTick] = useState(0);
   useEffect(() => {
     if (!onGames) return;
     let live = true;
     const silent = shownKey.current === dataKey; // mismos filtros: solo se refrescan los datos
     if (!silent) { setData(null); setErr('resumen', null); }
     statsSummary({ account, speed, source, season, repertoire: rid })
-      .then((d) => { if (live) { shownKey.current = dataKey; setData(d); setSeasons(d.seasons); setErr('resumen', null); } })
+      .then((d) => {
+        if (!live) return;
+        shownKey.current = dataKey; setData(d); setSeasons(d.seasons); setErr('resumen', null);
+        if (shouldRefreshExits(d.stale, exitsAttempt.current, fill.reloads)) {
+          exitsAttempt.current = fill.reloads;
+          setRefreshingExits(true); setErr('salidas', null);
+          refreshGameExits()
+            .then(() => setExitsTick((n) => n + 1)) // recarga en silencio resumen y evolución
+            .catch((e) => setErr('salidas', msg(e)))
+            .finally(() => setRefreshingExits(false));
+        }
+      })
       .catch((e) => { if (live) setErr('resumen', msg(e)); });
     return () => { live = false; };
-  }, [onGames, account, speed, source, season, rid, dataKey, fill.reloads]);
+  }, [onGames, account, speed, source, season, rid, dataKey, fill.reloads, exitsTick]);
   // La evolución usa cuenta, ritmo, fuente y repertorio, pero no la temporada: precisamente se compara en el tiempo.
   useEffect(() => {
     if (!onGames) return;
@@ -108,7 +123,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
       .then((d) => { if (live) { progKey.current = key; setProg(d); setErr('evolucion', null); } })
       .catch((e) => { if (live) setErr('evolucion', msg(e)); });
     return () => { live = false; };
-  }, [onGames, account, speed, source, rid, period, fill.reloads]);
+  }, [onGames, account, speed, source, rid, period, fill.reloads, exitsTick]);
   // Lo que no cubres es de Partidas; el estudio, de Estudio. Al volver a una pestaña con el mismo repertorio se queda lo que había.
   useEffect(() => {
     if (!onGames) return;
@@ -256,6 +271,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
         </div>
       )}
       {onGames && fill.running && <p className="muted preparando">{t('partidas.preparando', { done: fill.done, total: fill.total })}</p>}
+      {onGames && <p className="muted salidas-estado" role="status">{refreshingExits ? t('estadisticas.actualizandoSalidas') : ''}</p>}
       {onGames && fill.error && <p className="error">{fill.error}</p>}
       {error && <p className="error">{error}</p>}
       {/* Un solo aviso de carga, para lectores de pantalla: los esqueletos no se repiten ni empujan nada. */}

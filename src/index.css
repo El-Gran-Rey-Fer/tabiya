@@ -153,6 +153,8 @@ input[type=radio], input[type=checkbox] { accent-color: var(--primary); }
 .auth { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 button.google { background: #fff; color: #1f1f1f; border-color: #dadce0; font-weight: 500; }
 .muted { color: var(--muted); font-size: 0.9rem; }
+/* Línea de estado de las salidas del libro: su alto está reservado para que al aparecer no mueva nada. */
+.salidas-estado { min-height: 1.4em; margin: 4px 0; }
 .error { color: var(--bad); font-size: 0.9rem; }
 
 main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 24px; align-items: start; }

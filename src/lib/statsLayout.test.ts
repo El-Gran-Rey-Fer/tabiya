@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SKELETON_PX, TAB_SECTIONS, statsPlan, type PlanInput } from './statsLayout';
+import { SKELETON_PX, TAB_SECTIONS, shouldRefreshExits, statsPlan, type PlanInput } from './statsLayout';
 
 const base: PlanInput = { tab: 'partidas', games: null, prog: false, openings: false, study: false, failed: {} };
 const plan = (i: Partial<PlanInput>) => statsPlan({ ...base, ...i });
@@ -47,5 +47,20 @@ describe('estadísticas: secciones fijas mientras carga', () => {
       expect(h.wide).toBeGreaterThan(100 - 1);
       expect(h.narrow).toBeGreaterThanOrEqual(h.wide);
     }
+  });
+});
+
+describe('estadísticas: refresco de las salidas guardadas del libro', () => {
+  it('refresca si están desfasadas y aún no se ha intentado en esta tanda', () => {
+    expect(shouldRefreshExits(true, null, 0)).toBe(true);
+    expect(shouldRefreshExits(true, 0, 1)).toBe(true); // cambió fill.reloads: otra tanda
+  });
+  it('no entra en bucle: si sigue desfasada tras intentarlo en esta tanda, no vuelve a refrescar', () => {
+    expect(shouldRefreshExits(true, 0, 0)).toBe(false);
+    expect(shouldRefreshExits(true, 3, 3)).toBe(false);
+  });
+  it('no refresca si están al día o si el servidor no informa (sin la migración)', () => {
+    expect(shouldRefreshExits(false, null, 0)).toBe(false);
+    expect(shouldRefreshExits(undefined, null, 0)).toBe(false);
   });
 });
