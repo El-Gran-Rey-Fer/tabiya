@@ -312,6 +312,9 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
           editShapes={noteEditing ? draft.shapes : undefined} onShapes={(shapes) => setDraft({ shapes })}
           onSquareTap={noteEditing ? (sq) => setDraft((d) => tapSquare(d, sq, brush)) : undefined} />
         <GamePanel tree={tree} current={current} base={base} notice={notice} onSelect={select} pending={pendingKeys}>
+          {onTrainBranch && current && hasCardsBelow && pending.length === 0 && (
+            <button className="train-branch with-ico" onClick={() => onTrainBranch(base.id)}><Icon name="play" />{t('explorador.entrenarRama')}</button>
+          )}
           {onSave && (
             <div className="introduce">
               <button className={introducing ? 'primary' : ''} aria-pressed={introducing}
@@ -349,9 +352,6 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
             <NoteEditor note={noteHere} editing={noteEditing} text={noteText} onText={setNoteText} brush={brush} onBrush={setBrush}
               saving={noteSaving} error={noteError} canEdit={canEdit} hideButton={introducing}
               onEdit={startNote} onCancel={() => { setNoteEditing(false); setNoteError(null); }} onSave={() => void saveNoteHere()} />
-          )}
-          {onTrainBranch && current && hasCardsBelow && pending.length === 0 && (
-            <button className="train-branch with-ico" onClick={() => onTrainBranch(base.id)}><Icon name="play" />{t('explorador.entrenarRama')}</button>
           )}
         </GamePanel>
       </div>
