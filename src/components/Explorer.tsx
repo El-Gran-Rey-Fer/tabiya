@@ -14,7 +14,6 @@ import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf
 import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
-import { Icon } from './Icon';
 import { buildTree, lineText, moveKey, type TreeNode } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
 import { onSettingsPulled, readSetting, saveSetting } from '../lib/settingsSync';
