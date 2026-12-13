@@ -308,13 +308,13 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
     <>
     <main>
       <div className="board-wrap" ref={boardRef}>
+        {onTrainBranch && current && hasCardsBelow && pending.length === 0 && (
+          <button className="train-branch with-ico" onClick={() => onTrainBranch(base.id)}><Icon name="play" />{t('explorador.entrenarRama')}</button>
+        )}
         <Board reset={tick} fen={fen} orientation={rep.color} lastMove={lastMove} onMove={play} arrows={noteShapes}
           editShapes={noteEditing ? draft.shapes : undefined} onShapes={(shapes) => setDraft({ shapes })}
           onSquareTap={noteEditing ? (sq) => setDraft((d) => tapSquare(d, sq, brush)) : undefined} />
         <GamePanel tree={tree} current={current} base={base} notice={notice} onSelect={select} pending={pendingKeys}>
-          {onTrainBranch && current && hasCardsBelow && pending.length === 0 && (
-            <button className="train-branch with-ico" onClick={() => onTrainBranch(base.id)}><Icon name="play" />{t('explorador.entrenarRama')}</button>
-          )}
           {onSave && (
             <div className="introduce">
               <button className={introducing ? 'primary' : ''} aria-pressed={introducing}
