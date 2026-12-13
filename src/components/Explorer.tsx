@@ -297,7 +297,8 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   // en el móvil la página se quedaba abajo, donde estaba el enlace.
   const boardRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!startAt) return;
+    // Sin posición concreta, arriba del todo: no heredar el scroll de la pantalla anterior.
+    if (!startAt) { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); return; }
     const el = boardRef.current;
     if (!el) return;
     const top = el.getBoundingClientRect().top + window.scrollY - 8;
