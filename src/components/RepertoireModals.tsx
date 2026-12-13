@@ -80,6 +80,7 @@ export function AddPgnModal({ id, name, rep, onClose, onAdded }: {
       )}
       {parsed && <p>{t('modal.anadirLineas.resumen', { nuevas: freshOurs, ya: total - freshOurs })}{fresh.length > freshOurs && t('modal.anadirLineas.rival', { count: fresh.length - freshOurs })}</p>}
       {parsed && parsed.errors.length > 0 && <p className="error">{t('modal.anadirLineas.ilegibles', { count: parsed.errors.length })}</p>}
+      {parsed && parsed.badStart > 0 && <p className="error">{t('modal.anadirLineas.inicioAjeno')}</p>}
       {error && <p className="error">{error}</p>}
     </Modal>
   );
@@ -382,7 +383,8 @@ export function AddRepertoiresModal({ existingNames, start, onClose, onCreated }
                   <span className="muted">{e.source}</span>
                   {!e.color && <span className="error">{t('modal.nuevo.colorDudoso')}</span>}
                   {e.color && p?.repertoire && <span className="muted">{t('modal.nuevo.tuyas', { count: ours })}{e.chapters.length > 1 && t('modal.nuevo.enCapitulos', { count: e.chapters.length })}</span>}
-                  {e.color && !p?.repertoire?.moves.size && <span className="error">{t('modal.nuevo.sinJugadas')}</span>}
+                  {e.color && !p?.repertoire?.moves.size && !p?.badStart && <span className="error">{t('modal.nuevo.sinJugadas')}</span>}
+                  {p && p.badStart > 0 && <span className="error">{t('modal.nuevo.inicioAjeno')}</span>}
                   {e.detected && e.color && e.detected !== e.color && <span className="error">{t('modal.nuevo.pareceDe', { color: t(`colorMin.${e.detected}`) })}</span>}
                   {colors.size > 1 && <span className="error">{t('modal.nuevo.mezcla')}</span>}
                   {p && p.errors.length > 0 && <span className="error">{t('modal.nuevo.ilegibles', { count: p.errors.length })}</span>}

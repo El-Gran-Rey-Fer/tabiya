@@ -138,10 +138,15 @@ function walkTree(rep: Repertoire, node: Node<PgnNodeData>, pos: Position, error
   }
 }
 
+/** EPD de la posición inicial del ajedrez: todo repertorio debe empezar aquí. */
+export const INITIAL_EPD = epd(Chess.default());
+
 /** Importa uno o varios PGN (con variantes) a un repertorio del color dado. */
 export function importPgn(pgn: string, color: Color, into?: Repertoire) {
   const games = parsePgn(pgn);
   const errors: string[] = [];
+  /** Partidas que no empiezan en la posición inicial: no se admiten. */
+  let badStart = 0;
   let rep = into;
   for (const game of games) {
     const start = startingPosition(game.headers);
@@ -150,12 +155,16 @@ export function importPgn(pgn: string, color: Color, into?: Repertoire) {
       continue;
     }
     const pos = start.unwrap();
+    if (epd(pos) !== INITIAL_EPD) {
+      badStart++;
+      continue;
+    }
     if (!rep) rep = emptyRepertoire(color, pos);
     if (!rep.positions.has(epd(pos))) rep.positions.set(epd(pos), makeFen(pos.toSetup()));
     addNote(rep, epd(pos), game.comments);
     walkTree(rep, game.moves, pos, errors);
   }
-  return { repertoire: rep, errors, games: games.length };
+  return { repertoire: rep, errors, games: games.length, badStart };
 }
 
 /** Posiciones donde le toca mover al dueño y el libro tiene respuesta: las futuras tarjetas. */
