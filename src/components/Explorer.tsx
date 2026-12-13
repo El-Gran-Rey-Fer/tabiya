@@ -14,7 +14,6 @@ import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf
 import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
-import { Icon } from './Icon';
 import { buildTree, lineText, moveKey, type TreeNode } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
 import { onSettingsPulled, readSetting, saveSetting } from '../lib/settingsSync';
@@ -28,7 +27,7 @@ const parentId = (id: string) => id.split(' ').slice(0, -1).join(' ');
  * Con onSave se puede activar el modo introducir: las jugadas que no están en el
  * libro se añaden como provisionales hasta que se guardan o se descartan.
  */
-export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorder, onMark, repertoireId, onTrainBranch, onSaveNote, canEdit = true, startAt }: {
+export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorder, onMark, repertoireId, onTrainBranch, onBranchTarget, onSaveNote, canEdit = true, startAt }: {
   rep: Repertoire; onSave?: (moves: RepMove[]) => Promise<void>;
   /** Borrar una jugada y lo que cuelga de ella; devuelve lo borrado (para deshacer) */
   onDelete?: (move: RepMove) => Promise<RepMove[]>;
@@ -44,6 +43,8 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   repertoireId?: string;
   /** Entrenar solo la rama de la posición actual */
   onTrainBranch?: (id: string) => void;
+  /** Avisa de la rama que se entrenaría desde aquí (o null): el botón vive en la fila de arriba. */
+  onBranchTarget?: (id: string | null) => void;
   /** Guardar la nota del plan de una posición (una nota vacía la borra) */
   onSaveNote?: (epd: string, note: PositionNote) => Promise<void>;
   /** false = sin conexión: no se pueden introducir jugadas */
@@ -305,6 +306,9 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
     window.scrollTo({ top: Math.max(0, top), behavior: 'instant' as ScrollBehavior });
   }, [startAt]);
 
+  const branchTarget = onTrainBranch && current && hasCardsBelow && pending.length === 0 ? base.id : null;
+  useEffect(() => { onBranchTarget?.(branchTarget); return () => onBranchTarget?.(null); }, [branchTarget, onBranchTarget]);
+
   return (
     <>
     <main>
@@ -350,9 +354,6 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
             <NoteEditor note={noteHere} editing={noteEditing} text={noteText} onText={setNoteText} brush={brush} onBrush={setBrush}
               saving={noteSaving} error={noteError} canEdit={canEdit} hideButton={introducing}
               onEdit={startNote} onCancel={() => { setNoteEditing(false); setNoteError(null); }} onSave={() => void saveNoteHere()} />
-          )}
-          {onTrainBranch && current && hasCardsBelow && pending.length === 0 && (
-            <button className="train-branch with-ico" onClick={() => onTrainBranch(base.id)}><Icon name="play" />{t('explorador.entrenarRama')}</button>
           )}
         </GamePanel>
       </div>
