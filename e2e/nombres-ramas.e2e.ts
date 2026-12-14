@@ -101,6 +101,8 @@ async function menu(page: Page, san: string) {
     await el.dispatchEvent('pointerdown', { pointerType: 'touch', clientX: box.x + 5, clientY: box.y + 5, isPrimary: true });
     await page.waitForTimeout(800);
     await el.dispatchEvent('pointerup', { pointerType: 'touch', clientX: box.x + 5, clientY: box.y + 5, isPrimary: true });
+    // El móvil lanza un clic al soltar; la jugada lo ignora porque ya se abrió el menú.
+    await el.dispatchEvent('click');
   } else {
     await el.click({ button: 'right' });
   }
