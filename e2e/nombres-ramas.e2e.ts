@@ -92,7 +92,20 @@ async function openRepertoire(page: Page) {
 }
 
 const move = (page: Page, san: string) => page.locator('.tree button', { hasText: san }).first().click();
-const menu = (page: Page, san: string) => page.locator('.tree button', { hasText: san }).first().click({ button: 'right' });
+/** Abre el menú de la jugada: clic derecho en ordenador, pulsación larga en móvil. */
+async function menu(page: Page, san: string) {
+  const el = page.locator('.tree button', { hasText: san }).first();
+  if (test.info().project.name === 'movil') {
+    const box = (await el.boundingBox())!;
+    await el.dispatchEvent('pointerdown', { pointerType: 'touch', clientX: box.x + 5, clientY: box.y + 5, isPrimary: true });
+    await page.waitForTimeout(800);
+    await el.dispatchEvent('pointerup', { pointerType: 'touch', clientX: box.x + 5, clientY: box.y + 5, isPrimary: true });
+    await page.mouse.click(box.x + 5, box.y + 5);
+  } else {
+    await el.click({ button: 'right' });
+  }
+  await expect(page.locator('.move-menu')).toBeVisible();
+}
 const campo = (page: Page) => page.getByLabel('Nombre de la rama', { exact: true });
 const guardar = (page: Page) => page.getByRole('button', { name: 'Guardar', exact: true }).click();
 const poner = (page: Page) => page.getByRole('menuitem', { name: 'Poner nombre a la rama', exact: true });
