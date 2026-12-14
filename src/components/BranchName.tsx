@@ -3,14 +3,14 @@ import { useTranslation } from 'react-i18next';
 
 /**
  * Cadena de ramas hasta la posición actual. Con nombre propio se ve en negrita (y se puede cambiar o quitar);
- * si solo hereda, en pequeño. Solo se ofrece poner nombre si la jugada es una bifurcación.
+ * si solo hereda, en pequeño. El nombre es de toda la rama; `startLabel` dice dónde empieza.
  */
-export function BranchName({ own, chain, canName, canEdit, hideButton, resetKey, onSave }: {
+export function BranchName({ own, chain, startLabel, canEdit, hideButton, resetKey, onSave }: {
   own: string | undefined;
   /** Nombres de las ramas del camino, de la raíz a aquí (la actual incluida) */
   chain: string[];
-  /** La jugada actual está en una bifurcación: se puede nombrar */
-  canName: boolean;
+  /** Jugada donde empieza la rama (p. ej. "4.Cg5"); sin ella (raíz) no se puede nombrar */
+  startLabel: string | undefined;
   canEdit: boolean;
   /** Sin botones (p. ej. mientras se introducen jugadas) */
   hideButton?: boolean;
@@ -52,21 +52,24 @@ export function BranchName({ own, chain, canName, canEdit, hideButton, resetKey,
     );
   }
   const edit = () => { setText(own ?? ''); setError(null); setEditing(true); };
-  const showLink = canEdit && !hideButton;
+  const showLink = canEdit && !hideButton && !!startLabel;
   const label = chain.join(' > ');
+  const starts = startLabel ? <p className="muted small">{t('rama.empieza', { jugada: startLabel })}</p> : null;
   if (own) {
     return (
       <div className="branch-name">
         <p className="branch-name-text"><strong>{t('rama.rama', { name: label })}</strong></p>
+        {starts}
         {showLink && <button className="link" onClick={edit}>{t('rama.cambiar')}</button>}
       </div>
     );
   }
-  if (chain.length === 0 && !(showLink && canName)) return null;
+  if (chain.length === 0 && !showLink) return null;
   return (
     <div className="branch-name">
       {chain.length > 0 && <p className="muted small branch-name-text">{t('rama.rama', { name: label })}</p>}
-      {showLink && canName && <button className="link" onClick={edit}>{t('rama.poner')}</button>}
+      {starts}
+      {showLink && <button className="link" onClick={edit}>{t('rama.poner')}</button>}
     </div>
   );
 }

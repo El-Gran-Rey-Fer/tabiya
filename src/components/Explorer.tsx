@@ -15,7 +15,7 @@ import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf
 import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, branchChainFor, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
-import { buildTree, lineText, moveKey, type TreeNode } from '../lib/tree';
+import { branchStartId, buildTree, lineText, moveKey, moveLabel, type TreeNode } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
 import { onSettingsPulled, readSetting, saveSetting } from '../lib/settingsSync';
 
@@ -131,12 +131,10 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
     }
     return branchChainFor(rep, path);
   }, [rep, tree, base.id]);
-  // Solo se puede nombrar una jugada que está en una bifurcación (su posición anterior tiene 2 o más jugadas).
-  const canNameHere = (() => {
-    if (!node.move) return false;
-    const parent = tree.byId.get(parentId(node.id));
-    return !!parent && canonicalOf(parent).children.length >= 2;
-  })();
+  // Inicio de la rama de la jugada actual: ahí se guarda el nombre (salvo datos viejos con nombre en la propia posición).
+  const startId = branchStartId(tree, base.id);
+  const startEpd = startId !== undefined ? tree.byId.get(startId)!.epd : undefined;
+  const nameEpd = rep.names?.has(base.epd) || startEpd === undefined ? base.epd : startEpd;
   const [noteEditing, setNoteEditing] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [draft, setDraft] = useState<TapState>({ shapes: [] });
@@ -371,8 +369,9 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
             <LichessMoves data={lichess.get(base.epd)} book={base.children.map((c) => c.move!.san)} epd={base.epd} color={rep.color} repertoireId={repertoireId} />
           )}
           {onSaveBranchName && noteAllowed && (
-            <BranchName own={rep.names?.get(base.epd)} chain={branchChain} canName={canNameHere} canEdit={canEdit} hideButton={introducing}
-              resetKey={base.epd} onSave={(name) => onSaveBranchName(base.epd, name)} />
+            <BranchName own={rep.names?.get(nameEpd)} chain={branchChain} startLabel={startId ? moveLabel(tree, startId) : undefined}
+              canEdit={canEdit && !!node.move} hideButton={introducing}
+              resetKey={nameEpd} onSave={(name) => onSaveBranchName(nameEpd, name)} />
           )}
           {onSaveNote && noteAllowed && (
             <NoteEditor note={noteHere} editing={noteEditing} text={noteText} onText={setNoteText} brush={brush} onBrush={setBrush}

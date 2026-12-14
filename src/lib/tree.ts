@@ -107,6 +107,28 @@ export function lineText(tree: Tree, id: string): string {
   }).join(' ');
 }
 
+/** Jugada con su número: "4.Cg5" o "4...Cf6". */
+export function moveLabel(tree: Tree, id: string): string {
+  const n = tree.byId.get(id);
+  if (!n?.move) return '';
+  const { number, white } = moveNumber(n.ply, tree.blackStarts);
+  return `${number}${white ? '.' : '...'}${fmtSan(n.move.san)}`;
+}
+
+/**
+ * Inicio de la rama de una jugada: ella misma o su ancestro más cercano que sea hija de un padre con 2 o más hijos.
+ * Sin bifurcaciones en el camino, la primera jugada. En la raíz, undefined.
+ */
+export function branchStartId(tree: Tree, nodeId: string): string | undefined {
+  if (!nodeId) return undefined;
+  const ucis = nodeId.split(' ');
+  for (let k = ucis.length; k >= 1; k--) {
+    const parent = tree.byId.get(ucis.slice(0, k - 1).join(' '));
+    if (k === 1 || (parent && parent.children.length >= 2)) return ucis.slice(0, k).join(' ');
+  }
+  return undefined;
+}
+
 /** Cuánto hay que mover el scroll interno de una caja para que `item` quede a la vista (0 si ya se ve). */
 export function scrollDelta(box: { top: number; bottom: number }, item: { top: number; bottom: number }): number {
   if (item.top < box.top) return item.top - box.top;

@@ -91,43 +91,62 @@ async function openRepertoire(page: Page) {
   await expect(page.locator('.tree')).toBeVisible();
 }
 
-const poner = (page: Page) => page.getByRole('button', { name: 'Poner nombre a la rama que empieza aquí', exact: true });
+const poner = (page: Page) => page.getByRole('button', { name: 'Poner nombre a esta rama', exact: true });
 const move = (page: Page, san: string) => page.locator('.tree button', { hasText: san }).first().click();
+const campo = (page: Page) => page.getByLabel('Nombre de la rama', { exact: true });
+const guardar = (page: Page) => page.getByRole('button', { name: 'Guardar', exact: true }).click();
 
-test('solo se nombra una jugada en bifurcación; se pone, se cambia y se quita', async ({ page }) => {
+test('el nombre es de toda la rama y se pone desde cualquier jugada', async ({ page }) => {
   await mockData(page);
   const writes = await captureWrites(page);
   await openRepertoire(page);
   const box = page.locator('.branch-name');
+  const text = box.locator('.branch-name-text');
 
-  // 1.e4 no es bifurcación (única jugada desde el inicio): sin enlace.
-  await move(page, 'e4');
-  await expect(poner(page)).toHaveCount(0);
-  // 1...e5 sí (frente a 1...c5).
+  // Desde una jugada profunda (2.Nf3) se nombra la rama que empieza en 1...e5.
   await move(page, 'e5');
+  await move(page, 'Nf3');
+  await expect(box).toContainText('La rama empieza en 1...e5');
   await poner(page).click();
-  await page.getByLabel('Nombre de la rama (empieza en esta jugada)').fill('Abierta');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(box.locator('.branch-name-text')).toHaveText('Rama: Abierta');
+  await campo(page).fill('Abierta');
+  await guardar(page);
+  await expect(text).toHaveText('Rama: Abierta');
   expect(writes.filter((w) => w.method === 'POST')).toHaveLength(1);
   expect(writes[0].body).toContain('Abierta');
 
-  // 2.Nf3 no es bifurcación: sin enlace, pero hereda y se ve la cadena.
+  // Lo ven la jugada de inicio y las siguientes.
+  await move(page, 'e5');
+  await expect(text).toHaveText('Rama: Abierta');
   await move(page, 'Nf3');
-  await expect(poner(page)).toHaveCount(0);
-  await expect(box.locator('.branch-name-text')).toHaveText('Rama: Abierta');
-  // 2...Nc6 sí: segundo nivel, la cadena muestra los dos.
+  await expect(text).toHaveText('Rama: Abierta');
+  // La rama hermana (1...c5) no lo hereda, pero se puede nombrar.
+  await move(page, 'c5');
+  await expect(text).toHaveCount(0);
+  await expect(poner(page)).toBeVisible();
+  // 1.e4, sin alternativas, también se nombra (empieza en 1.e4).
+  await move(page, 'e4');
+  await expect(box).toContainText('La rama empieza en 1.e4');
+  await expect(poner(page)).toBeVisible();
+
+  // Subrama con su propio nombre (desde 3...Nxe5 no; desde 2...Nc6): la cadena muestra los dos.
+  await move(page, 'e5');
+  await move(page, 'Nf3');
   await move(page, 'Nc6');
   await poner(page).click();
-  await page.getByLabel('Nombre de la rama (empieza en esta jugada)').fill('Escocesa');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(box.locator('.branch-name-text')).toHaveText('Rama: Abierta > Escocesa');
+  await campo(page).fill('Escocesa');
+  await guardar(page);
+  await expect(text).toHaveText('Rama: Abierta > Escocesa');
+  // La otra subrama (2...Nf6) solo tiene el nombre de arriba.
+  await move(page, 'Nf6');
+  await expect(text).toHaveText('Rama: Abierta');
 
+  // Cambiar y quitar.
+  await move(page, 'Nc6');
   await box.getByRole('button', { name: 'Cambiar nombre', exact: true }).click();
-  await expect(page.getByLabel('Nombre de la rama (empieza en esta jugada)')).toHaveValue('Escocesa');
-  await page.getByLabel('Nombre de la rama (empieza en esta jugada)').fill('');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(box.locator('.branch-name-text')).toHaveText('Rama: Abierta');
+  await expect(campo(page)).toHaveValue('Escocesa');
+  await campo(page).fill('');
+  await guardar(page);
+  await expect(text).toHaveText('Rama: Abierta');
   await expect(poner(page)).toBeVisible();
   expect(writes.some((w) => w.method === 'DELETE')).toBe(true);
 });
