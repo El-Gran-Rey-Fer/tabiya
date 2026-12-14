@@ -235,20 +235,20 @@ Puede llegar a tener dominio propio y ser "otro bebé", como el podcast.
 
 Está en `docs/bandeja.md`, para apuntar ideas sin cargar este documento.
 
-### Candidatas al próximo sprint (limpiado el 14 dic)
+### Candidatas al próximo sprint (limpiado el 14 dic; plan por sprints aprobado el 14 dic, detalle en `docs/sprints.md`)
 
 Lo pendiente, por orden de recomendación. Lo hecho sale de aquí y pasa a "Hecho"; lo que entra en un sprint queda apuntado en `docs/sprints.md`.
 
 | Tarea | Prioridad | Estado |
 |---|---|---|
-| Móvil: ir rápido entre árbol y tablero (10 dic). Al estar profundo en una línea y subir al tablero, no te encuentras al volver al árbol. Opción A: botón flotante que salta entre tablero y árbol y centra el árbol en la jugada actual | Alta | Pendiente. Recomendada junto con la siguiente |
-| Móvil: plegar solas las ramas donde no estás (opción C, con opción de abrirlas a mano), para que el árbol sea corto y se encuentre la línea actual | Alta | Pendiente. Recomendada junto con la anterior |
-| Estadísticas, feedback de Fer tras probar la #113 (12 dic). Idea de fondo: todo debe ser relativo a su repertorio (quién se sale del libro, tú o el rival, y qué pasa después), no estadísticas que ya da Lichess; esto aplica también a la parte de arriba. Puntos: (1) "¿Mejoras?" por trimestre, temporada y año no sirve: temporada y año son casi lo mismo y año es muy largo; decidir entre mes, trimestre y año, o solo trimestre. (2) "Todas las salidas" no se entiende (y el nombre suena mal): renombrar o replantear. (3) El gráfico "Por apertura" no se entiende: qué queremos decir con él. (4) En "Lo importante" no queda claro si te sales tú o se sale el rival y qué pasa: decirlo explícito (quién, en qué posición de tu repertorio y qué ocurre después). (5) Los nombres de aperturas de Lichess no gustan: referirlos a nuestros repertorios (nombre del repertorio o de la rama), hay que pensar cómo  Se le suma el feedback de un betatester (13 dic): más estadísticas a la vista sin filtrar, al estilo Lichess (cómo te va con cada apertura, bajo Blancas y Negras); coincide en que arriba debe salir algo útil sin filtros, pero relativo a los repertorios (cómo te va en cada repertorio o rama). Incluye también la antigua "Vista global de todos los repertorios" (qué repasar más, rendimiento según Elo, salidas y huecos) y, en la pestaña Estudio, la racha de estudio (hoy no se guarda en el servidor: hay que guardarla) | Alta | Feedback recogido. Diseñar con Fer, sin código, antes de tocar nada |
-| Ordenador: la vista del repertorio aprovecha poco el espacio lateral (11 dic; en el móvil, tras la #100, va bien) | Media | Pendiente. Sprint por decidir |
-| Subpáginas con dirección propia (por ejemplo `/estadisticas`, `/repertorio/<id>/estadisticas`): al refrescar no te lleva a la principal y se puede abrir una pantalla directamente (1 dic). No acelera por sí sola | Media | Pendiente |
-| Prueba de CLS de Estadísticas (e2e/estadisticas.e2e.ts): puede ser más tolerante, porque Estadísticas se va a rehacer (11 dic) | Baja | Pendiente |
-| Futuro Inicio de verdad (decidido 12 dic), cosa de final de producto y solo si es rápido: hiperresumen de la semana (repertorios y líneas aprendidas, racha, partidas jugadas y salidas del libro), rachas, logros, avatar, amigos, clases y novedades de la app | Baja | Más adelante |
-| Elo de los rivales de Lichess: 3 o 4 tramos de Elo sin ritmos, quizá elegido según el Elo de tus rivales (24 nov). El ritmo se descartó | Baja | Idea |
+| Móvil: ir rápido entre árbol y tablero (10 dic). Al estar profundo en una línea y subir al tablero, no te encuentras al volver al árbol. Opción A: botón flotante que salta entre tablero y árbol y centra el árbol en la jugada actual | Alta | Sprint 1 (PR 1) |
+| Móvil: plegar solas las ramas donde no estás (opción C, con opción de abrirlas a mano), para que el árbol sea corto y se encuentre la línea actual | Alta | Sprint 1 (PR 2) |
+| Estadísticas, feedback de Fer tras probar la #113 (12 dic). Idea de fondo: todo debe ser relativo a su repertorio (quién se sale del libro, tú o el rival, y qué pasa después), no estadísticas que ya da Lichess; esto aplica también a la parte de arriba. Puntos: (1) "¿Mejoras?" por trimestre, temporada y año no sirve: temporada y año son casi lo mismo y año es muy largo; decidir entre mes, trimestre y año, o solo trimestre. (2) "Todas las salidas" no se entiende (y el nombre suena mal): renombrar o replantear. (3) El gráfico "Por apertura" no se entiende: qué queremos decir con él. (4) En "Lo importante" no queda claro si te sales tú o se sale el rival y qué pasa: decirlo explícito (quién, en qué posición de tu repertorio y qué ocurre después). (5) Los nombres de aperturas de Lichess no gustan: referirlos a nuestros repertorios (nombre del repertorio o de la rama), hay que pensar cómo  Se le suma el feedback de un betatester (13 dic): más estadísticas a la vista sin filtrar, al estilo Lichess (cómo te va con cada apertura, bajo Blancas y Negras); coincide en que arriba debe salir algo útil sin filtros, pero relativo a los repertorios (cómo te va en cada repertorio o rama). Incluye también la antigua "Vista global de todos los repertorios" (qué repasar más, rendimiento según Elo, salidas y huecos) y, en la pestaña Estudio, la racha de estudio (hoy no se guarda en el servidor: hay que guardarla) | Alta | Diseño en el sprint 1; construcción en el sprint 3 (PR 6), con nombre a ramas y racha en el sprint 2 |
+| Ordenador: la vista del repertorio aprovecha poco el espacio lateral (11 dic; en el móvil, tras la #100, va bien) | Media | Sprint 4 (PR 9) |
+| Subpáginas con dirección propia (por ejemplo `/estadisticas`, `/repertorio/<id>/estadisticas`): al refrescar no te lleva a la principal y se puede abrir una pantalla directamente (1 dic). No acelera por sí sola | Media | Sprint 4 (PR 10) |
+| Prueba de CLS de Estadísticas (e2e/estadisticas.e2e.ts): puede ser más tolerante, porque Estadísticas se va a rehacer (11 dic) | Baja | Sprint 3, dentro de la PR 6 |
+| Futuro Inicio de verdad (decidido 12 dic), cosa de final de producto y solo si es rápido: hiperresumen de la semana (repertorios y líneas aprendidas, racha, partidas jugadas y salidas del libro), rachas, logros, avatar, amigos, clases y novedades de la app | Baja | Más adelante (final de producto) |
+| Elo de los rivales de Lichess: 3 o 4 tramos de Elo sin ritmos, quizá elegido según el Elo de tus rivales (24 nov). El ritmo se descartó | Baja | Idea sin fecha |
 
 Descartado el 14 dic: "Inicio: al pulsar un repertorio se pierde un clic" (Inicio ya no está) y la opción B del árbol en el móvil (tablero fijo y árbol en panel propio).
 
@@ -267,13 +267,13 @@ Casi cumplida (30 nov): Fer ya no estudia en ChessTempo, lo tiene de referencia.
 | Vista global de todos los repertorios: qué repasar más, rendimiento según Elo, desviaciones y huecos | Alta | Fusionada en Estadísticas v2 (candidatas) |
 | Guardar flechas en el estudio (planes e ideas en una posición) | Media | Hecho: notas del plan con texto y flechas (#95, #97, #98) |
 | Editar y podar líneas (quitar, reordenar) y resúmenes para repasar solo lo podado | Alta | Hecho: menú de cada jugada con promover, borrar con deshacer y copiar (#65); ⭐ importante (se estudia antes, resaltado en el árbol, y "Lo importante" estudia solo eso: el resumen del repertorio) y sin estudiar (#66). Fer hará a mano el resumen de la Italiana desde la mini. |
-| Poner nombre a ramas | Baja | Pendiente |
-| Límite de jugadas nuevas al día, elegido por cada usuario | Baja | Pendiente |
+| Poner nombre a ramas | Baja | Sprint 2 (PR 3) |
+| Límite de jugadas nuevas al día, elegido por cada usuario | Baja | Sprint 4 (PR 8) |
 | Sonidos activables | Baja | Hecho (PR #45): grabaciones de PyChess y silenciar en Ajustes |
-| Rueda del ratón y atajos de teclado de Lichess | Baja | Pendiente |
+| Rueda del ratón y atajos de teclado de Lichess | Baja | Sprint 4 (PR 7) |
 | Jugadas automáticas más rápidas lejos de la posición que toca | Baja | Hecho (PR #44) |
 | Posiciones comunes primero, con la frecuencia de Lichess, y prioridad de líneas elegida en el árbol (la columna priority ya existe en la base). Diferenciador directo | Alta | Hecho: porcentajes del rival en el árbol y huecos (#51); lo visto con flecha estudiando cuenta en todos los dispositivos (#54); lo nuevo por frecuencia, que elige la línea más frecuente y la completa entera, con "cada línea" hasta el final, hasta una jugada o mientras sea frecuente (#55); nivel y ritmos de Lichess en Ajustes (#56, sustituido el 24 nov por un único nivel, todo Lichess, para no duplicar datos); lo que más te puede salir y no tienes, en Estadísticas (#57), calculado en el servidor (`uncovered_summary`) y para todos los repertorios a la vez o para uno (#76, a probar en producción). La frecuencia es de todo Lichess, contada sobre las partidas que entran en el repertorio. Prioridades de ramas: hecho con ⭐ (#66). |
-| Animación mientras se descargan partidas | Baja | Pendiente |
+| Animación mientras se descargan partidas | Baja | Sprint 5, dentro de la PR 11 |
 | Colores en el árbol según cómo llevas cada jugada (aprendida, aprendiendo, sin ver, la fallas mucho) | Baja | Aparcado |
 
 ### Meta 2: betatesters (prealfa con el compañero de entrenamiento y Andrés)
@@ -283,11 +283,11 @@ En marcha (30 nov): ya hay betatesters usando la app y dando feedback.
 | Tarea | Prioridad | Estado |
 |---|---|---|
 | Datos seguros: staging con un segundo proyecto de Supabase para las vistas previas, y copia de seguridad diaria automática (que además evita la pausa por inactividad) | Alta | Hecho (PR #30): staging tabiya-staging para las vistas previas, migraciones primero en staging y en producción al mergear, copia diaria 3:17 UTC guardada 30 días |
-| Traducción: todos los textos como claves (i18next, claves tipadas, plurales, fechas por idioma). Primero la estructura en español; luego inglés y otros | Alta | Hecho (PR #31): estructura en español, 390 claves; falta traducir a inglés y otros |
+| Traducción: todos los textos como claves (i18next, claves tipadas, plurales, fechas por idioma). Primero la estructura en español; luego inglés y otros | Alta | Hecho (PR #31): estructura en español, 390 claves; falta traducir a inglés y otros. Inglés: sprint 5 (PR 12) |
 | Botón de enviar comentario o informar de un fallo | Alta | Hecho (PR #32) |
 | Primera pantalla para una cuenta vacía | Alta | Hecho (PR #33); falta activar el repertorio de regalo |
-| Repertorio de regalo en cada cuenta nueva: el gratuito de la web de Andrés, con su permiso y su nombre | Media | Ejemplo hecho (PR #39: Sistema Londres de un estudio público de Lichess); el de Andrés, cuando dé permiso |
-| Descargar solas las partidas nuevas de Lichess | Baja | Idea |
+| Repertorio de regalo en cada cuenta nueva: el gratuito de la web de Andrés, con su permiso y su nombre | Media | Sprint 5 (PR 14), si Andrés da permiso |
+| Descargar solas las partidas nuevas de Lichess | Baja | Sprint 5 (PR 13) |
 
 Para la prealfa basta entrar con Google. El enlace por email no les llegaría hasta tener correo propio.
 
@@ -295,19 +295,19 @@ Para la prealfa basta entrar con Google. El enlace por email no les llegaría ha
 
 | Tarea | Prioridad | Estado |
 |---|---|---|
-| Profesor y alumnos: compartir repertorios y seguir el progreso. Antes de abrir el compartir a más gente, revisar las políticas de miembros: hoy un propietario puede meter a cualquier usuario como miembro y, con altas y bajas repetidas, dejarle la caché de salidas siempre obsoleta (sin fuga de datos; 12 dic) | Alta | Pendiente |
-| Preparar una partida contra un rival cruzando su repertorio con el tuyo | Media | Pendiente |
-| Política de privacidad: nadie consulta datos de usuarios salvo para soporte y con permiso | Media | Pendiente |
+| Profesor y alumnos: compartir repertorios y seguir el progreso. Antes de abrir el compartir a más gente, revisar las políticas de miembros: hoy un propietario puede meter a cualquier usuario como miembro y, con altas y bajas repetidas, dejarle la caché de salidas siempre obsoleta (sin fuga de datos; 12 dic) | Alta | Sprints 6 y 7 (PR 15, 16 y 17) |
+| Preparar una partida contra un rival cruzando su repertorio con el tuyo | Media | Más adelante (final de producto) |
+| Política de privacidad: nadie consulta datos de usuarios salvo para soporte y con permiso | Media | Sprint 7 (PR 18) |
 
 ### Meta 4: escaparate
 
 | Tarea | Prioridad | Estado |
 |---|---|---|
-| Dominio propio y que Google muestre "Tabiya" al entrar (verificar la marca) | Media | Pendiente |
-| Email y contraseña, y correo propio para los enlaces (necesita dominio) | Media | Pendiente |
+| Dominio propio y que Google muestre "Tabiya" al entrar (verificar la marca) | Media | Antes de abrir al público |
+| Email y contraseña, y correo propio para los enlaces (necesita dominio) | Media | Antes de abrir al público |
 | Pruebas de interfaz automáticas en el repositorio | Media | Hecho (PR #63): tipos, tests y lint en cada PR, y pruebas de humo en el navegador (ordenador y móvil) contra cada vista previa |
-| Página de presentación y README | Baja | Pendiente |
-| Estadísticas de visitas (Vercel Web Analytics), cuando haya página de presentación: saber cuánta gente llega desde LinkedIn o Lichess | Baja | Idea |
+| Página de presentación y README | Baja | Antes de abrir al público |
+| Estadísticas de visitas (Vercel Web Analytics), cuando haya página de presentación: saber cuánta gente llega desde LinkedIn o Lichess | Baja | Antes de abrir al público, con la página de presentación |
 
 ### Meta 5: sueño (pública o comercial)
 
