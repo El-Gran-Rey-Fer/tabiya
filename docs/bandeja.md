@@ -4,3 +4,4 @@ Ideas sin clasificar todavía. Se vacía en el triage: cada idea pasa a una meta
 
 | Fecha | Idea |
 |---|---|
+| 14 dic 2026 | Prueba inestable: `e2e/estadisticas.e2e.ts` (móvil, medición de saltos de diseño) falló una vez y pasó al relanzar, sin tocar código. Para la prueba de saltos más tolerante de la PR 6. |
