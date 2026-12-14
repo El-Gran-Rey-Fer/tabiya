@@ -24,11 +24,6 @@ Orden: primero lo que Fer usa cada día (árbol en el móvil); después Estadís
 
 **Tareas de Fer:** decidir dónde va el botón y qué ramas se pliegan; cerrar el diseño de Estadísticas; probar en producción las notas del plan, Estadísticas (#113), "Entrenar esta rama" (#110) y "Ordenar por frecuencia"; oír el enroque en el móvil.
 
-**Cierre del sprint corto del 11 al 13 dic (14 dic):**
-- Salió: todo el plan y más. Lateral (#100), trasposiciones (#103), abrir al instante (#107), Inicio desactivado (#109), camino de la rama (#110), Partidas en Ajustes (#111), Estadísticas en dos pestañas con salidas guardadas (#113, sustituye a la #112), bloquear repertorios (#115), retoques (#114, #116, #117) y "sin ver" en Estudio (#118).
-- No salió: nada del plan. Queda que Fer pruebe en producción lo nuevo.
-- Por qué: los encargos cerrados al constructor fueron rápidos; planificamos de menos. La hoja de ruta no se limpiaba tras cada merge: desde ahora, sí.
-
 ## Sprint corto del 11 al 13 dic
 
 **Objetivo:** que la app vaya ágil en el móvil y cerrar lo que quedó a medias.
@@ -52,6 +47,13 @@ Orden: primero lo que Fer usa cada día (árbol en el móvil); después Estadís
 **Realista:** caben del 1 al 3. El 4 es el más grande; si no llega, abre el sprint del lunes. El 5 y el 6, si sobra un rato.
 
 **Para el lunes:** árbol en el móvil (botón flotante y plegar ramas) y repensar Inicio.
+
+**Cierre (14 dic):**
+- Salió: los seis puntos y más. Lateral (#100), trasposiciones (#103), abrir al instante (#107), Estadísticas lentas resueltas con las salidas guardadas (#113, sustituye a la #112), bloquear repertorios sin posición inicial (#115) y "Estudiar esta rama" en azul (#114). Además: Inicio desactivado (#109), entrenar rama con el camino previo (#110), Partidas en Ajustes (#111), Estadísticas en dos pestañas (#113), repertorio abierto arriba (#116), salir del modo introducir al guardar (#117) y "sin ver" en Estudio (#118).
+- No salió: nada del plan. Queda que Fer pruebe en producción lo nuevo (notas, Estadísticas, entrenar rama, ordenar por frecuencia).
+- Por qué: los encargos cerrados al constructor fueron rápidos y "Realista: caben del 1 al 3" se quedó corto; planificamos de menos. A cambio, la hoja de ruta y la bandeja no se limpiaban tras cada merge y se acumuló trabajo de orden.
+- Pasa al siguiente sprint: árbol en el móvil (botón flotante y plegar ramas) y diseñar Estadísticas v2. "Repensar Inicio" queda para el final de producto.
+- Para la revisión: ser más ambiciosos al planificar (adaptar sobre la marcha) y limpiar hoja de ruta, bandeja y bitácora tras cada merge.
 
 ## Semana del 30 nov
 
