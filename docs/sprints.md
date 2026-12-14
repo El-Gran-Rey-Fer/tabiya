@@ -2,6 +2,29 @@
 
 Un sprint por semana. El lunes se escriben el objetivo y el plan; al cerrar la semana, qué salió, qué no y por qué, en tres líneas. Sirve para ver si planificamos de más o de menos. Lo más nuevo, arriba.
 
+## Plan hasta finales de enero (aprobado por Fer el 14 dic; ese mismo día el sprint 1 se amplía con nombre a ramas y racha, y todo se adelanta una semana)
+
+Orden: primero lo que Fer usa cada día (árbol en el móvil); después Estadísticas v2, lo que más diferencia, que antes necesita diseño y dos piezas de datos (nombre de ramas y racha); luego cerrar la Meta 1 con la comodidad de ChessTempo; después la imagen para más betatesters; y al final compartir y clases, lo más grande y delicado. Es flexible: si vamos más rápido o más lento, se adapta al cerrar cada sprint. Tamaños: P (horas), M (un día), G (varios días).
+
+- **Sprint 2 (21 a 27 dic): Estadísticas v2.** PR 5: guardar el Elo del usuario en cada partida (P, Sonnet, migración). PR 6: pestaña Partidas nueva, con lo útil arriba sin filtros, quién se sale y qué pasa, periodos y textos nuevos, y la prueba de saltos más tolerante (G, Sonnet, revisión a fondo). Depende del diseño y de la PR 3 del sprint 1. Fer: probarla con sus partidas.
+- **Sprint 3 (28 dic a 3 ene): nivel ChessTempo.** PR 7: atajos de teclado y rueda (P, Haiku). PR 8: límite de jugadas nuevas al día (M, Sonnet). PR 9: espacio lateral en el ordenador (M, Sonnet). PR 10: dirección propia por pantalla (M, Sonnet). Fer: qué va en el lateral y el límite por defecto; al cerrar, ver si la Meta 1 está cumplida.
+- **Sprint 4 (4 a 10 ene): listos para más betatesters.** PR 11: diseño del front con la marca Mate en Dos (logo, entrada, repaso visual, animación al descargar partidas) (G, Sonnet). PR 12: inglés (M, Haiku). PR 13: descargar solas las partidas nuevas de Lichess (M, Sonnet). PR 14: repertorio de regalo de Andrés (P, Haiku). Fer: colores y logo, permiso de Andrés.
+- **Sprints 5 y 6 (11 a 24 ene): compartir y clases.** PR 15: reglas de miembros (M, Sonnet, revisor). PR 16: compartir por invitación con roles (G, Sonnet, revisor). PR 17: el profesor ve progreso y partidas del alumno con permiso (G, Sonnet, revisor). PR 18: política de privacidad (P, Haiku). Fer: permisos de cada rol y probarlo con Andrés.
+- **Más adelante:** antes de abrir al público, dominio, marca en Google, email con contraseña y correo propio, página de presentación con README y visitas. Final de producto: Inicio de verdad con rachas y logros, preparar partida contra un rival. Sin fecha: tramos de Elo de Lichess, colores en el árbol, login con Lichess, Chess.com, importar o exportar cursos, espacio en la base y licencia.
+
+## Sprint 1: 14 a 20 dic
+
+**Objetivo:** el árbol cómodo en el móvil, y Estadísticas v2 diseñadas y con sus piezas de datos (nombre de ramas y racha).
+
+**Plan, en orden:**
+1. PR 1: botón flotante que salta entre árbol y tablero y centra el árbol en la jugada actual (M, Sonnet). Hecho cuando: en el móvil, profundo en una línea, un toque lleva al tablero y otro vuelve a la jugada en el árbol. Con su prueba en Playwright.
+2. PR 2: plegar solas las ramas donde no estás, con opción de abrirlas a mano (M, Sonnet). Después de la PR 1, porque toca el mismo árbol. Hecho cuando: el árbol enseña abierta solo la línea actual y se puede desplegar cualquier rama.
+3. PR 3: nombre a las ramas (M, Sonnet, migración). Hecho cuando: se puede poner y cambiar el nombre de una rama en el árbol y se ve allí. Con su prueba.
+4. PR 4: guardar la racha de estudio (días seguidos) en el servidor y enseñarla en la pestaña Estudio (M, Sonnet, migración). Hecho cuando: la racha sale igual en dos dispositivos. Con su prueba.
+5. Sesión de diseño de Estadísticas v2 con Fer, sin código (su feedback del 12 dic, el del betatester, vista global y racha). Hecho cuando: el diseño está apuntado en la hoja de ruta.
+
+**Tareas de Fer:** decidir dónde va el botón y qué ramas se pliegan; nombrar sus ramas principales; cerrar el diseño de Estadísticas; probar en producción las notas del plan, Estadísticas (#113), "Entrenar esta rama" (#110) y "Ordenar por frecuencia"; oír el enroque en el móvil.
+
 ## Sprint corto del 11 al 13 dic
 
 **Objetivo:** que la app vaya ágil en el móvil y cerrar lo que quedó a medias.
@@ -25,6 +48,14 @@ Un sprint por semana. El lunes se escriben el objetivo y el plan; al cerrar la s
 **Realista:** caben del 1 al 3. El 4 es el más grande; si no llega, abre el sprint del lunes. El 5 y el 6, si sobra un rato.
 
 **Para el lunes:** árbol en el móvil (botón flotante y plegar ramas) y repensar Inicio.
+
+**Cierre (14 dic):**
+- Salió: los seis puntos del plan, en fecha (el último, el sábado 13): lateral (#100), trasposiciones (#103), abrir al instante (#107, con Inicio desactivado en la #109), Estadísticas lentas resueltas con las salidas guardadas (#113, sustituye a la #112), bloquear repertorios sin posición inicial (#115) y "Estudiar esta rama" en azul (#114).
+- Entró fuera del plan: entrenar rama con el camino previo (#110), Partidas en Ajustes (#111), Estadísticas en dos pestañas (#113), repertorio abierto arriba (#116), salir del modo introducir al guardar (#117) y "sin ver" en Estudio (#118). Todo eran ideas del 12 y 13 dic que se hicieron en el momento.
+- No salió: nada del plan. Queda que Fer pruebe en producción lo nuevo (notas, Estadísticas, entrenar rama, ordenar por frecuencia).
+- Por qué: el plan cabía; lo que falló fue la estimación ("caben del 1 al 3" fue pesimista) y la disciplina: el trabajo extra se coló sin pasar por la bandeja, justo la semana de la regla de oro. Además, la hoja de ruta y la bandeja no se limpiaban tras cada merge.
+- Pasa al siguiente sprint: árbol en el móvil (botón flotante y plegar ramas) y diseñar Estadísticas v2. "Repensar Inicio" queda para el final de producto.
+- Para la revisión: lo nuevo va a la bandeja y entra en el sprint solo si Fer lo dice; estimar con lo que de verdad tarda el constructor; limpiar hoja de ruta, bandeja y bitácora tras cada merge.
 
 ## Semana del 30 nov
 

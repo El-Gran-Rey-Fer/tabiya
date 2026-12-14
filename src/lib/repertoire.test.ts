@@ -109,3 +109,33 @@ describe('estudios de Lichess', () => {
     expect(lichessStudyId('https://lichess.org/AbCd1234')).toBeUndefined();
   });
 });
+
+describe('repertorios que no empiezan en la posición inicial', () => {
+  const FEN = '[FEN "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"]\n[SetUp "1"]\n\n2. Nf3 Nc6 *';
+
+  it('rechaza un PGN con FEN de otra posición', () => {
+    const r = importPgn(FEN, 'white');
+    expect(r.badStart).toBe(1);
+    expect(r.repertoire).toBeUndefined();
+  });
+
+  it('acepta un PGN con la FEN de la posición inicial', () => {
+    const ini = '[FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"]\n[SetUp "1"]\n\n1. e4 e5 *';
+    const r = importPgn(ini, 'white');
+    expect(r.badStart).toBe(0);
+    expect(r.repertoire?.moves.size).toBe(2);
+  });
+
+  it('en un archivo mezclado, descarta solo las partidas ajenas', () => {
+    const r = importPgn(`1. e4 e5 *\n\n${FEN}`, 'white');
+    expect(r.badStart).toBe(1);
+    expect(r.repertoire?.moves.size).toBe(2);
+  });
+
+  it('no deja añadir líneas ajenas a un repertorio existente', () => {
+    const base = importPgn('1. e4 e5 *', 'white').repertoire!;
+    const r = importPgn(FEN, 'white', base);
+    expect(r.badStart).toBe(1);
+    expect(r.repertoire!.moves.size).toBe(2);
+  });
+});

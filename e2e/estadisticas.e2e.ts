@@ -108,6 +108,10 @@ test('Estadísticas: el contenido no se mueve al cargar y cada pestaña carga lo
   expect(await y(ESTUDIO.progreso)).toBeLessThan(await y(ESTUDIO.repasos));
   expect(await y(ESTUDIO.repasos)).toBeLessThan(await y(ESTUDIO.fallas));
   expect(rpcs).toContain('study_summary');
+  if (await sec.locator('.stats-progreso').count()) {
+    await expect(sec.locator('.resumen-leyenda li', { hasText: 'Sin ver' })).toBeVisible();
+    await expect(sec.locator('.resumen-leyenda li', { hasText: 'Total de posiciones' })).toBeVisible();
+  }
 
   // 4. Lo mismo con la carga de Estudio.
   await page.waitForTimeout(500);

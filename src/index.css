@@ -367,7 +367,7 @@ kbd { font: 600 0.78rem var(--font); padding: 1px 6px; border-radius: 5px; backg
 .pos-stats dd { margin: 0; }
 p.pos-stats { display: block; }
 .due-badge { font-size: 0.75rem; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--on-accent-soft); font-weight: 600; white-space: nowrap; flex-shrink: 0; }
-.train-branch { justify-self: start; }
+.train-branch { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
 .offline-status { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink); white-space: nowrap; }
 .offline-status.off { background: var(--bad-soft); color: var(--bad); font-weight: 600; }
 .pos-stats-title dd { font-size: 1rem; }

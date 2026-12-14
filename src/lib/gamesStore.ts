@@ -581,7 +581,7 @@ export async function statsProgress(filters: StatsFilters, period: 'quarter' | '
 
 export interface HardMove { epd: string; to_epd: string; failures: number; attempts: number; san: string; repertoire_id: string; color: Color }
 export interface StudySummary {
-  weeks: { week: string; reviews: number; good: number }[]; learned: number; learning: number; hardest: HardMove[];
+  weeks: { week: string; reviews: number; good: number }[]; learned: number; learning: number; total: number; unseen: number; hardest: HardMove[];
 }
 /** Tu estudio: repasos de las últimas semanas, jugadas aprendidas y las que más te cuestan. */
 export async function studySummary(filters: StatsFilters = {}): Promise<StudySummary> {
@@ -591,7 +591,7 @@ export async function studySummary(filters: StatsFilters = {}): Promise<StudySum
     const { data, error } = await db().rpc('study_summary', { p_filters: clean });
     if (error) throw error;
     const d = data as Partial<StudySummary>;
-    return { weeks: d.weeks ?? [], learned: d.learned ?? 0, learning: d.learning ?? 0, hardest: d.hardest ?? [] };
+    return { weeks: d.weeks ?? [], learned: d.learned ?? 0, learning: d.learning ?? 0, total: d.total ?? 0, unseen: d.unseen ?? 0, hardest: d.hardest ?? [] };
   }, (v) => v, (v) => v);
 }
 
