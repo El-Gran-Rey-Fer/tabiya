@@ -220,7 +220,7 @@ button .ico + span, button span + .ico { margin-left: 0; }
 
 /* Árbol del repertorio */
 .tree { max-height: 70vh; overflow: auto; font-size: 0.95rem; line-height: 1.6; padding-right: 4px; }
-@media (max-width: 760px) { .tree { max-height: none; } .tree-moves { padding-bottom: 160px; } }
+@media (max-width: 760px) { .tree { max-height: none; } aside { padding-bottom: 160px; } }
 .tree-line { display: flex; align-items: flex-start; gap: 6px; }
 .tree-moves { flex: 1; }
 .tree-children { margin-left: 9px; padding-left: 12px; }
