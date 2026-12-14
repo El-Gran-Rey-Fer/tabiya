@@ -651,4 +651,5 @@ p.small, span.small { font-size: 0.85rem; }
 .branch-name { margin: 6px 0; }
 .branch-name-text { margin: 0 0 2px; }
 .branch-name input { width: 100%; box-sizing: border-box; }
+.branch-name .note-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .tree-branch-name { margin-left: 6px; font-size: 0.75em; font-weight: 700; color: var(--muted); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
