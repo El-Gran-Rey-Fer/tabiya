@@ -303,10 +303,7 @@ async function fetchRepRows(id: string): Promise<StoredRep> {
       .select('epd, name', withCount ? { count: 'exact' } : undefined)
       .eq('repertoire_id', id)
       .order('epd')
-      .range(from, to) as unknown as PromiseLike<{ data: Omit<NameRow, 'repertoire_id'>[] | null; error: unknown; count: number | null }>)
-      // Los nombres son un extra: si la tabla aún no existe (la migración llega a producción antes o
-      // después que la app) o falla, el repertorio se abre igual, sin nombres.
-      .catch((): Omit<NameRow, 'repertoire_id'>[] => []),
+      .range(from, to) as unknown as PromiseLike<{ data: Omit<NameRow, 'repertoire_id'>[] | null; error: unknown; count: number | null }>),
   ]);
   return { name: rep.name, color: rep.color as Color, root: rep.root_epd, rows, notes, names };
 }
