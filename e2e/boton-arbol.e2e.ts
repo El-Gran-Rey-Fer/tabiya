@@ -73,7 +73,8 @@ async function open(page: Page, w: number, h: number) {
 
 test('el botón salta del tablero al árbol y de vuelta', async ({ page }) => {
   await open(page, 390, 844);
-  await page.locator('aside .tree-move').last().click();
+  // dispatchEvent: la jugada puede quedar justo bajo el botón flotante o la barra inferior.
+  await page.locator('aside .tree-move').last().dispatchEvent('click');
   await page.locator('aside .tree-move.current').scrollIntoViewIfNeeded();
   const fab = page.locator('.jump-fab');
   await expect(fab).toBeVisible();
