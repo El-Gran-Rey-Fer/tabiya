@@ -268,6 +268,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
     try {
       await onSave(pending.map((p) => p.move));
       setPending([]);
+      setIntroducing(false);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : String(e));
     } finally {
