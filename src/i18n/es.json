@@ -274,6 +274,8 @@
     "errorRepasos": "No se han podido cargar tus repasos de este repertorio: {{error}}"
   },
   "arbol": {
+    "irAlArbol": "Ir a la jugada en el árbol",
+    "irAlTablero": "Ir al tablero",
     "vacio": "El repertorio está vacío. Pulsa Introducir y mueve en el tablero para añadir líneas.",
     "desplegar": "Desplegar",
     "plegar": "Plegar",

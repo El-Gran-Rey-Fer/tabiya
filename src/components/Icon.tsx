@@ -17,6 +17,7 @@ const PATHS = {
   book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M9 7h6',
   clock: 'M5 7h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM7 4h4M8.5 11v2l1.5 1M15.5 11v2',
   tree: 'M6 3v12M6 18a3 3 0 1 0 0 .01M18 6a3 3 0 1 0 0 .01M18 9a9 9 0 0 1-9 9',
+  board: 'M4 4h16v16H4zM12 4v16M4 12h16',
   home: 'M3 11l9-7 9 7M5 10v10h14V10',
   alert: 'M12 3l9 16H3zM12 10v4M12 17h.01',
   check: 'M5 12.5l4.5 4.5L19 7',

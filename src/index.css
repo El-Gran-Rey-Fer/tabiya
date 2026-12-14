@@ -220,7 +220,7 @@ button .ico + span, button span + .ico { margin-left: 0; }
 
 /* Árbol del repertorio */
 .tree { max-height: 70vh; overflow: auto; font-size: 0.95rem; line-height: 1.6; padding-right: 4px; }
-@media (max-width: 760px) { .tree { max-height: none; } }
+@media (max-width: 760px) { .tree { max-height: none; } aside { padding-bottom: 160px; } }
 .tree-line { display: flex; align-items: flex-start; gap: 6px; }
 .tree-moves { flex: 1; }
 .tree-children { margin-left: 9px; padding-left: 12px; }
@@ -647,6 +647,12 @@ p.small, span.small { font-size: 0.85rem; }
 
 .library-practice { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
 
+.jump-fab { display: none; }
+@media (max-width: 760px) {
+  .jump-fab { display: inline-flex; align-items: center; justify-content: center; position: fixed; right: 16px;
+    bottom: calc(84px + env(safe-area-inset-bottom) + 8px); width: 48px; height: 48px; padding: 0; border: none;
+    border-radius: 50%; background: var(--primary); color: #fff; box-shadow: 0 8px 28px rgba(0,0,0,.22); z-index: 39; }
+}
 /* Nombre de la rama: en el panel de la posición y como etiqueta pequeña en el árbol. */
 .branch-name { margin: 6px 0; }
 .branch-name-text { margin: 0 0 2px; }

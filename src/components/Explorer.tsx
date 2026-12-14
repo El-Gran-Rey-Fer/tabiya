@@ -15,6 +15,8 @@ import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf
 import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, branchChainFor, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
+import { Icon } from './Icon';
+import { boardInView } from '../lib/saltoArbol';
 import { branchStartId, buildTree, lineText, moveKey, moveLabel, type TreeNode } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
 import { onSettingsPulled, readSetting, saveSetting } from '../lib/settingsSync';
@@ -354,6 +356,30 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
     window.scrollTo({ top: Math.max(0, top), behavior: 'instant' as ScrollBehavior });
   }, [startAt]);
 
+  // Botón flotante del móvil: salta entre el tablero y el árbol.
+  const [boardVisible, setBoardVisible] = useState(true);
+  useEffect(() => {
+    const update = () => {
+      const el = boardRef.current;
+      if (el) setBoardVisible(boardInView(el.getBoundingClientRect(), window.innerHeight));
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+    return () => { window.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
+  }, []);
+  const jump = () => {
+    const el = boardRef.current;
+    if (!el) return;
+    if (boardInView(el.getBoundingClientRect(), window.innerHeight)) {
+      const target = document.querySelector('aside .tree-move.current') ?? document.querySelector('aside');
+      target?.scrollIntoView({ block: target.matches('.tree-move') ? 'center' : 'start', behavior: 'smooth' });
+    } else {
+      const top = el.getBoundingClientRect().top + window.scrollY - 8;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }
+  };
+
   const branchTarget = onTrainBranch && current && hasCardsBelow && pending.length === 0 ? base.id : null;
   useEffect(() => { onBranchTarget?.(branchTarget); return () => onBranchTarget?.(null); }, [branchTarget, onBranchTarget]);
 
@@ -494,6 +520,13 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
         </Modal>
       )}
     </main>
+    {tree.root.children.length > 0 && (
+      <button type="button" className="jump-fab" onClick={jump}
+        aria-label={boardVisible ? t('arbol.irAlArbol') : t('arbol.irAlTablero')}
+        title={boardVisible ? t('arbol.irAlArbol') : t('arbol.irAlTablero')}>
+        <Icon name={boardVisible ? 'tree' : 'board'} size={22} />
+      </button>
+    )}
     </>
   );
 }
