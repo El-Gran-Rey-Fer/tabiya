@@ -49,11 +49,12 @@ Orden: primero lo que Fer usa cada día (árbol en el móvil); después Estadís
 **Para el lunes:** árbol en el móvil (botón flotante y plegar ramas) y repensar Inicio.
 
 **Cierre (14 dic):**
-- Salió: los seis puntos y más. Lateral (#100), trasposiciones (#103), abrir al instante (#107), Estadísticas lentas resueltas con las salidas guardadas (#113, sustituye a la #112), bloquear repertorios sin posición inicial (#115) y "Estudiar esta rama" en azul (#114). Además: Inicio desactivado (#109), entrenar rama con el camino previo (#110), Partidas en Ajustes (#111), Estadísticas en dos pestañas (#113), repertorio abierto arriba (#116), salir del modo introducir al guardar (#117) y "sin ver" en Estudio (#118).
+- Salió: los seis puntos del plan, en fecha (el último, el sábado 13): lateral (#100), trasposiciones (#103), abrir al instante (#107, con Inicio desactivado en la #109), Estadísticas lentas resueltas con las salidas guardadas (#113, sustituye a la #112), bloquear repertorios sin posición inicial (#115) y "Estudiar esta rama" en azul (#114).
+- Entró fuera del plan: entrenar rama con el camino previo (#110), Partidas en Ajustes (#111), Estadísticas en dos pestañas (#113), repertorio abierto arriba (#116), salir del modo introducir al guardar (#117) y "sin ver" en Estudio (#118). Todo eran ideas del 12 y 13 dic que se hicieron en el momento.
 - No salió: nada del plan. Queda que Fer pruebe en producción lo nuevo (notas, Estadísticas, entrenar rama, ordenar por frecuencia).
-- Por qué: los encargos cerrados al constructor fueron rápidos y "Realista: caben del 1 al 3" se quedó corto; planificamos de menos. A cambio, la hoja de ruta y la bandeja no se limpiaban tras cada merge y se acumuló trabajo de orden.
+- Por qué: el plan cabía; lo que falló fue la estimación ("caben del 1 al 3" fue pesimista) y la disciplina: el trabajo extra se coló sin pasar por la bandeja, justo la semana de la regla de oro. Además, la hoja de ruta y la bandeja no se limpiaban tras cada merge.
 - Pasa al siguiente sprint: árbol en el móvil (botón flotante y plegar ramas) y diseñar Estadísticas v2. "Repensar Inicio" queda para el final de producto.
-- Para la revisión: ser más ambiciosos al planificar (adaptar sobre la marcha) y limpiar hoja de ruta, bandeja y bitácora tras cada merge.
+- Para la revisión: lo nuevo va a la bandeja y entra en el sprint solo si Fer lo dice; estimar con lo que de verdad tarda el constructor; limpiar hoja de ruta, bandeja y bitácora tras cada merge.
 
 ## Semana del 30 nov
 
