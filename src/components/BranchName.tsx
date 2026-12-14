@@ -62,7 +62,7 @@ export function BranchName({ own, chain, canName, canEdit, hideButton, resetKey,
       </div>
     );
   }
-  if (!canName && chain.length === 0) return null;
+  if (chain.length === 0 && !(showLink && canName)) return null;
   return (
     <div className="branch-name">
       {chain.length > 0 && <p className="muted small branch-name-text">{t('rama.rama', { name: label })}</p>}
