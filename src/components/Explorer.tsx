@@ -89,6 +89,13 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   const [showShares, setShowSharesRaw] = useState(() => readSetting('tabiya-porcentajes') !== '0');
   useEffect(() => onSettingsPulled(() => setShowSharesRaw(readSetting('tabiya-porcentajes') !== '0')), []);
   const setShowShares = (v: boolean) => { setShowSharesRaw(v); saveSetting('tabiya-porcentajes', v ? '1' : '0'); };
+  const [showNames, setShowNamesRaw] = useState(() => readSetting('tabiya-nombres-rama') !== '0');
+  useEffect(() => onSettingsPulled(() => setShowNamesRaw(readSetting('tabiya-nombres-rama') !== '0')), []);
+  const setShowNames = (v: boolean) => { setShowNamesRaw(v); saveSetting('tabiya-nombres-rama', v ? '1' : '0'); };
+  const [nameFor, setNameFor] = useState<{ epd: string } | null>(null);
+  const [nameText, setNameText] = useState('');
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameErr, setNameErr] = useState<string | null>(null);
   const canonicalOf = (n: TreeNode) => (n.transposedTo !== undefined ? tree.byId.get(n.transposedTo)! : n);
   const [introducing, setIntroducing] = useState(false);
   const [pending, setPending] = useState<Added[]>([]);
@@ -186,7 +193,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   }, [undo]);
   const editable = (n: TreeNode) => canEdit && !introducing && !pendingKeys.has(moveKey(n.move!));
   const menuOf = (n: TreeNode) => {
-    const items: { label: string; icon: 'promote' | 'trash' | 'copy' | 'star' | 'eyeOff' | 'eye'; onClick: () => void; danger?: boolean }[] = [];
+    const items: { label: string; icon: 'promote' | 'tree' | 'trash' | 'copy' | 'star' | 'eyeOff' | 'eye'; onClick: () => void; danger?: boolean }[] = [];
     const siblings = canonicalOf(tree.byId.get(parentId(n.id)) ?? tree.root).children;
     if (onPromote && editable(n) && siblings[0]?.id !== n.id) {
       items.push({ label: t('arbol.promover'), icon: 'promote', onClick: () => run(() => onPromote(n.move!)) });
@@ -199,6 +206,16 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
       items.push(m.noStudy
         ? { label: t('arbol.volverEstudiar'), icon: 'eye', onClick: () => run(() => onMark(m, { noStudy: false })) }
         : { label: t('arbol.noEstudiar'), icon: 'eyeOff', onClick: () => run(() => onMark(m, { noStudy: true })) });
+    }
+    if (onSaveBranchName && editable(n)) {
+      const sid = branchStartId(tree, n.id);
+      const epd = sid !== undefined ? tree.byId.get(sid)?.move?.to : undefined;
+      if (epd) {
+        const own = rep.names?.get(epd);
+        items.push({ label: own ? t('rama.cambiar') : t('rama.poner'), icon: 'tree', onClick: () => {
+          setNameText(own ?? ''); setNameErr(null); setNameFor({ epd });
+        } });
+      }
     }
     if (onDelete && editable(n)) {
       items.push({ label: t('arbol.borrarDesde'), icon: 'trash', danger: true, onClick: () => {
@@ -214,6 +231,19 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   async function run(fn: () => Promise<void>) {
     setEditError(null);
     try { await fn(); } catch (e) { setEditError(t('arbol.errorEditar', { error: e instanceof Error ? e.message : String(e) })); }
+  }
+  async function saveName() {
+    if (!nameFor || !onSaveBranchName) return;
+    setNameSaving(true);
+    setNameErr(null);
+    try {
+      await onSaveBranchName(nameFor.epd, nameText);
+      setNameFor(null);
+    } catch (e) {
+      setNameErr(t('rama.error', { error: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      setNameSaving(false);
+    }
   }
   async function confirmDelete() {
     if (!toDelete || !onDelete) return;
@@ -369,9 +399,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
             <LichessMoves data={lichess.get(base.epd)} book={base.children.map((c) => c.move!.san)} epd={base.epd} color={rep.color} repertoireId={repertoireId} />
           )}
           {onSaveBranchName && noteAllowed && (
-            <BranchName own={rep.names?.get(nameEpd)} chain={branchChain} startLabel={startId ? moveLabel(tree, startId) : undefined}
-              canEdit={canEdit && !!node.move} hideButton={introducing}
-              resetKey={nameEpd} onSave={(name) => onSaveBranchName(nameEpd, name)} />
+            <BranchName own={rep.names?.get(nameEpd)} chain={branchChain} startLabel={startId ? moveLabel(tree, startId) : undefined} />
           )}
           {onSaveNote && noteAllowed && (
             <NoteEditor note={noteHere} editing={noteEditing} text={noteText} onText={setNoteText} brush={brush} onBrush={setBrush}
@@ -387,12 +415,17 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
             <input type="checkbox" checked={showShares} onChange={(e) => setShowShares(e.target.checked)} /> {t('lichess.porcentajes')}
           </label>
         )}
+        {onSaveBranchName && (
+          <label className="muted small tree-share-toggle" title={t('rama.mostrarTitulo')}>
+            <input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> {t('rama.mostrar')}
+          </label>
+        )}
         {repertoireId && onReorder && (
           <button className="tree-order-btn" disabled={!canEdit || introducing || !lichessLoaded}
             title={!canEdit ? t('comun.necesitaConexion') : !lichessLoaded ? t('arbol.ordenarEspera') : t('arbol.ordenarLichessTitulo')}
             onClick={() => { setNotice(null); setAskOrder(true); }}>{t('arbol.ordenarLichess')}</button>
         )}
-        <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} menuOf={menuOf} marks={marks} hasNote={(n) => !!rep.notes?.has(n.move!.to)} nameOf={(n) => rep.names?.get(n.move!.to)}
+        <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} menuOf={menuOf} marks={marks} hasNote={(n) => !!rep.notes?.has(n.move!.to)} nameOf={showNames ? (n) => rep.names?.get(n.move!.to) : undefined}
           shareOf={repertoireId && showShares ? (n) => {
             // Solo donde el rival tiene varias jugadas en tu libro: ahí es donde importa.
             const parent = tree.byId.get(n.id.split(' ').slice(0, -1).join(' ')) ?? tree.root;
@@ -417,6 +450,20 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
           </>}
         >
           <p>{t('arbol.ordenarTexto')}</p>
+        </Modal>
+      )}
+      {nameFor && (
+        <Modal
+          title={t('rama.titulo')}
+          onClose={() => { if (!nameSaving) setNameFor(null); }}
+          footer={<>
+            <button disabled={nameSaving} onClick={() => setNameFor(null)}>{t('comun.cancelar')}</button>
+            <button className="primary" disabled={nameSaving} onClick={() => void saveName()}>{nameSaving ? t('comun.guardando') : t('comun.guardar')}</button>
+          </>}
+        >
+          <input className="branch-name-input" aria-label={t('rama.campo')} value={nameText} maxLength={80} disabled={nameSaving} autoFocus
+            onChange={(e) => setNameText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void saveName(); }} />
+          {nameErr && <p className="error small">{nameErr}</p>}
         </Modal>
       )}
       {toDelete && (

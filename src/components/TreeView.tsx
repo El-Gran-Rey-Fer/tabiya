@@ -110,10 +110,10 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
                     onPointerUp={() => { if (press.current && !press.current.fired) { clearTimeout(press.current.timer); press.current = null; } }}
                     onPointerMove={(e) => { if (press.current && !press.current.fired && (Math.abs(e.movementX) + Math.abs(e.movementY) > 6)) { clearTimeout(press.current.timer); press.current = null; } }}
                   >
+                    {nameOf?.(n) && <span className="tree-branch-name" title={nameOf(n)}>{nameOf(n)}</span>}
                     {label}
                     {fmtSan(n.move!.san)}
                     {n.move!.important && <span className="tree-mark star" title={t('arbol.importante')}><Icon name="star" size={12} filled /></span>}
-                    {nameOf?.(n) && <span className="tree-branch-name" title={nameOf(n)}>{nameOf(n)}</span>}
                     {hasNote?.(n) && <span className="tree-mark note" title={t('arbol.tieneNota')}><Icon name="message" size={12} /></span>}
                     {n.move!.noStudy && <span className="tree-mark off" title={t('arbol.sinEstudiar')}><Icon name="eyeOff" size={12} /></span>}
                   </button>

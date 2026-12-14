@@ -1,4 +1,4 @@
-// Nombres de ramas en el editor: poner, cambiar y quitar; sin edición no hay enlace.
+// Nombres de ramas: poner, cambiar y quitar con el clic derecho del árbol; sin edición no hay opción.
 // Los datos se sustituyen en el navegador (page.route) y lo que se sube no llega a la cuenta de prueba.
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { Chess } from 'chessops/chess';
@@ -91,12 +91,14 @@ async function openRepertoire(page: Page) {
   await expect(page.locator('.tree')).toBeVisible();
 }
 
-const poner = (page: Page) => page.getByRole('button', { name: 'Poner nombre a esta rama', exact: true });
 const move = (page: Page, san: string) => page.locator('.tree button', { hasText: san }).first().click();
+const menu = (page: Page, san: string) => page.locator('.tree button', { hasText: san }).first().click({ button: 'right' });
 const campo = (page: Page) => page.getByLabel('Nombre de la rama', { exact: true });
 const guardar = (page: Page) => page.getByRole('button', { name: 'Guardar', exact: true }).click();
+const poner = (page: Page) => page.getByRole('menuitem', { name: 'Poner nombre a la rama', exact: true });
+const cambiar = (page: Page) => page.getByRole('menuitem', { name: 'Cambiar nombre de la rama', exact: true });
 
-test('el nombre es de toda la rama y se pone desde cualquier jugada', async ({ page }) => {
+test('el nombre se pone, cambia y quita con el clic derecho del árbol', async ({ page }) => {
   await mockData(page);
   const writes = await captureWrites(page);
   await openRepertoire(page);
@@ -104,59 +106,86 @@ test('el nombre es de toda la rama y se pone desde cualquier jugada', async ({ p
   const text = box.locator('.branch-name-text');
 
   // Desde una jugada profunda (2.Nf3) se nombra la rama que empieza en 1...e5.
-  await move(page, 'e5');
-  await move(page, 'Nf3');
-  await expect(box).toContainText('La rama empieza en 1...e5');
+  await menu(page, 'Nf3');
   await poner(page).click();
   await campo(page).fill('Abierta');
   await guardar(page);
-  await expect(text).toHaveText('Rama: Abierta');
+  await expect(campo(page)).toHaveCount(0);
   expect(writes.filter((w) => w.method === 'POST')).toHaveLength(1);
   expect(writes[0].body).toContain('Abierta');
 
-  // Lo ven la jugada de inicio y las siguientes.
-  await move(page, 'e5');
-  await expect(text).toHaveText('Rama: Abierta');
+  // La caja bajo el tablero es de solo lectura y dice dónde empieza.
   await move(page, 'Nf3');
   await expect(text).toHaveText('Rama: Abierta');
-  // La rama hermana (1...c5) no lo hereda, pero se puede nombrar.
+  await expect(box).not.toContainText('Poner nombre');
+  await expect(box.getByRole('button')).toHaveCount(0);
+  await move(page, 'e5');
+  await expect(text).toHaveText('Rama: Abierta');
+  await expect(box).toContainText('La rama empieza en 1...e5');
+  // La rama hermana (1...c5) no lo hereda.
   await move(page, 'c5');
   await expect(text).toHaveCount(0);
-  await expect(poner(page)).toBeVisible();
-  // 1.e4, sin alternativas, también se nombra (empieza en 1.e4).
-  await move(page, 'e4');
-  await expect(box).toContainText('La rama empieza en 1.e4');
-  await expect(poner(page)).toBeVisible();
 
-  // Subrama con su propio nombre (desde 3...Nxe5 no; desde 2...Nc6): la cadena muestra los dos.
-  await move(page, 'e5');
-  await move(page, 'Nf3');
-  await move(page, 'Nc6');
+  // El nombre sale antes de la jugada donde empieza la rama.
+  const etiqueta = page.locator('.tree button', { has: page.locator('.tree-branch-name', { hasText: 'Abierta' }) });
+  await expect(etiqueta).toHaveCount(1);
+  const html = await etiqueta.innerHTML();
+  expect(html.indexOf('tree-branch-name')).toBeLessThan(html.indexOf('e5'));
+
+  // Subrama con su propio nombre: la cadena muestra los dos.
+  await menu(page, 'Nc6');
   await poner(page).click();
   await campo(page).fill('Escocesa');
   await guardar(page);
+  await move(page, 'Nc6');
   await expect(text).toHaveText('Rama: Abierta > Escocesa');
-  // La otra subrama (2...Nf6) solo tiene el nombre de arriba.
   await move(page, 'Nf6');
   await expect(text).toHaveText('Rama: Abierta');
 
   // Cambiar y quitar.
-  await move(page, 'Nc6');
-  await box.getByRole('button', { name: 'Cambiar nombre', exact: true }).click();
+  await menu(page, 'Nc6');
+  await expect(poner(page)).toHaveCount(0);
+  await cambiar(page).click();
   await expect(campo(page)).toHaveValue('Escocesa');
+  await campo(page).fill('Italiana');
+  await guardar(page);
+  await move(page, 'Nc6');
+  await expect(text).toHaveText('Rama: Abierta > Italiana');
+  await menu(page, 'Nc6');
+  await cambiar(page).click();
   await campo(page).fill('');
   await guardar(page);
+  await move(page, 'Nc6');
   await expect(text).toHaveText('Rama: Abierta');
-  await expect(poner(page)).toBeVisible();
   expect(writes.some((w) => w.method === 'DELETE')).toBe(true);
 });
 
-test('sin permiso de edición (sin conexión) no se ve el enlace', async ({ page }) => {
+test('la casilla oculta y muestra los nombres de rama', async ({ page }) => {
+  await mockData(page);
+  await captureWrites(page);
+  await openRepertoire(page);
+  await menu(page, 'e5');
+  await poner(page).click();
+  await campo(page).fill('Abierta');
+  await guardar(page);
+  const label = page.locator('.tree-branch-name', { hasText: 'Abierta' });
+  await expect(label).toHaveCount(1);
+  const casilla = page.getByLabel('Nombres de rama', { exact: true });
+  await expect(casilla).toBeChecked();
+  await casilla.uncheck();
+  await expect(label).toHaveCount(0);
+  await casilla.check();
+  await expect(label).toHaveCount(1);
+});
+
+test('sin conexión no sale la opción de poner nombre', async ({ page }) => {
   await mockData(page);
   await openRepertoire(page);
-  await move(page, 'e5');
+  await menu(page, 'e5');
   await expect(poner(page)).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.context().setOffline(true);
+  await menu(page, 'e5');
+  await expect(page.getByRole('menuitem', { name: 'Copiar línea' })).toBeVisible();
   await expect(poner(page)).toHaveCount(0);
-  await expect(page.locator('.branch-name')).toHaveCount(0);
 });
