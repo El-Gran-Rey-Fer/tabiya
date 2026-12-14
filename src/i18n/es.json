@@ -281,6 +281,7 @@
     "plegar": "Plegar",
     "transposicion": "Transposición: esta posición sigue en otra rama",
     "variantes": " ({{count}} variantes)",
+    "masVariantes": " +{{count}}",
     "porcentajeLichess": "Cuánto se juega esta rama en Lichess",
     "promover": "Promover jugada",
     "ordenarLichess": "Ordenar por frecuencia",

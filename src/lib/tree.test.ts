@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { importPgn } from './repertoire';
-import { branchStartId, buildTree, moveLabel, moveNumber, pathTo, scrollDelta, segment } from './tree';
+import { branchStartId, buildTree, moveLabel, moveNumber, pathTo, scrollDelta, segment, isOnPath } from './tree';
 
 const REP = `
 1. e4 e5 2. Nf3 Nc6 3. Bc4 (3. Bb5 a6) 3... Bc5 *
@@ -108,5 +108,16 @@ describe('branchStartId', () => {
   it('moveLabel pone número de jugada', () => {
     expect(moveLabel(t, Bc4)).toBe('3.Bc4');
     expect(moveLabel(t, 'e2e4 e7e5')).toBe('1...e5');
+  });
+});
+
+describe('isOnPath', () => {
+  it('es el camino de la jugada actual', () => {
+    expect(isOnPath('e2e4', 'e2e4')).toBe(true);
+    expect(isOnPath('e2e4', 'e2e4 e7e5')).toBe(true);
+    expect(isOnPath('e2e4 e7e5', 'e2e4')).toBe(false);
+    expect(isOnPath('e2e4 e7e5', 'e2e4 e7e5 g1f3')).toBe(true);
+    expect(isOnPath('e2e4 e7e5', 'e2e4 e7e50')).toBe(false);
+    expect(isOnPath('e2e4 c7c5', 'e2e4 e7e5')).toBe(false);
   });
 });
