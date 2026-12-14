@@ -613,6 +613,14 @@
     "porcentajes": "% de Lichess",
     "porcentajesTitulo": "Mostrar en el árbol cuánto juegan los rivales cada jugada (solo donde tu libro tiene varias)"
   },
+  "rama": {
+    "rama": "Rama: {{name}}",
+    "cambiar": "Cambiar",
+    "ponerAqui": "Poner nombre aquí",
+    "poner": "Poner nombre a esta rama",
+    "campo": "Nombre de la rama",
+    "error": "No se pudo guardar el nombre: {{error}}"
+  },
   "nota": {
     "titulo": "Nota",
     "anadir": "Añadir nota",

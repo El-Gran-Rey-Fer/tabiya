@@ -49,6 +49,21 @@ export interface Repertoire {
   moves: Map<string, RepMove[]>;
   /** EPD -> nota del plan de esa posición (en este repertorio) */
   notes?: Map<string, PositionNote>;
+  /** EPD -> nombre de la rama que empieza (o sigue) en esa posición, en este repertorio */
+  names?: Map<string, string>;
+}
+
+/**
+ * Nombre de la rama de una posición: el de la posición más profunda del camino que tenga uno.
+ * `path` son los EPD desde la raíz hasta la posición (incluida).
+ */
+export function branchNameFor(rep: Repertoire, path: string[]): string | undefined {
+  if (!rep.names) return undefined;
+  for (let i = path.length - 1; i >= 0; i--) {
+    const name = rep.names.get(path[i]);
+    if (name) return name;
+  }
+  return undefined;
 }
 
 export const epd = (pos: Position): string => makeFen(pos.toSetup(), { epd: true });

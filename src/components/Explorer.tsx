@@ -7,12 +7,13 @@ import { TreeView } from './TreeView';
 import { Modal } from './Modal';
 import { PositionStats } from './PositionStats';
 import { NoteEditor } from './NoteEditor';
+import { BranchName } from './BranchName';
 import { tapSquare, type Brush, type TapState } from '../lib/noteEdit';
 import { cardKey, type CardRow } from '../lib/srs';
 import { bookMovesAt, loadCards } from '../lib/store';
 import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan, marksOf } from '../lib/study';
-import { boardMove, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
+import { boardMove, branchNameFor, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
 import { buildTree, lineText, moveKey, type TreeNode } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
@@ -27,7 +28,7 @@ const parentId = (id: string) => id.split(' ').slice(0, -1).join(' ');
  * Con onSave se puede activar el modo introducir: las jugadas que no están en el
  * libro se añaden como provisionales hasta que se guardan o se descartan.
  */
-export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorder, onMark, repertoireId, onTrainBranch, onBranchTarget, onSaveNote, canEdit = true, startAt }: {
+export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorder, onMark, repertoireId, onTrainBranch, onBranchTarget, onSaveNote, onSaveBranchName, canEdit = true, startAt }: {
   rep: Repertoire; onSave?: (moves: RepMove[]) => Promise<void>;
   /** Borrar una jugada y lo que cuelga de ella; devuelve lo borrado (para deshacer) */
   onDelete?: (move: RepMove) => Promise<RepMove[]>;
@@ -47,6 +48,8 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   onBranchTarget?: (id: string | null) => void;
   /** Guardar la nota del plan de una posición (una nota vacía la borra) */
   onSaveNote?: (epd: string, note: PositionNote) => Promise<void>;
+  /** Guardar el nombre de rama de una posición (un nombre vacío lo quita) */
+  onSaveBranchName?: (epd: string, name: string) => Promise<void>;
   /** false = sin conexión: no se pueden introducir jugadas */
   canEdit?: boolean;
   /** Empezar en esta posición (EPD), si está en el árbol */
@@ -118,6 +121,16 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   // Nota del plan de la posición actual del libro (no en jugadas provisionales fuera de libro).
   const noteHere = node.move && pendingKeys.has(moveKey(node.move)) ? undefined : rep.notes?.get(base.epd);
   const noteAllowed = !(node.move && pendingKeys.has(moveKey(node.move)));
+  // Nombre de rama heredado: el de la posición más profunda del camino hasta aquí (sin contar la actual).
+  const inheritedName = useMemo(() => {
+    const parts = base.id ? base.id.split(' ') : [];
+    const path: string[] = [];
+    for (let k = 0; k < parts.length; k++) {
+      const n = tree.byId.get(parts.slice(0, k).join(' '));
+      if (n) path.push(n.epd);
+    }
+    return branchNameFor(rep, path);
+  }, [rep, tree, base.id]);
   const [noteEditing, setNoteEditing] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [draft, setDraft] = useState<TapState>({ shapes: [] });
@@ -351,6 +364,10 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
           {repertoireId && base.epd.split(' ')[1] !== (rep.color === 'white' ? 'w' : 'b') && (
             <LichessMoves data={lichess.get(base.epd)} book={base.children.map((c) => c.move!.san)} epd={base.epd} color={rep.color} repertoireId={repertoireId} />
           )}
+          {onSaveBranchName && noteAllowed && (
+            <BranchName own={rep.names?.get(base.epd)} inherited={inheritedName} canEdit={canEdit} hideButton={introducing}
+              resetKey={base.epd} onSave={(name) => onSaveBranchName(base.epd, name)} />
+          )}
           {onSaveNote && noteAllowed && (
             <NoteEditor note={noteHere} editing={noteEditing} text={noteText} onText={setNoteText} brush={brush} onBrush={setBrush}
               saving={noteSaving} error={noteError} canEdit={canEdit} hideButton={introducing}
@@ -370,7 +387,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
             title={!canEdit ? t('comun.necesitaConexion') : !lichessLoaded ? t('arbol.ordenarEspera') : t('arbol.ordenarLichessTitulo')}
             onClick={() => { setNotice(null); setAskOrder(true); }}>{t('arbol.ordenarLichess')}</button>
         )}
-        <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} menuOf={menuOf} marks={marks} hasNote={(n) => !!rep.notes?.has(n.move!.to)}
+        <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} menuOf={menuOf} marks={marks} hasNote={(n) => !!rep.notes?.has(n.move!.to)} nameOf={(n) => rep.names?.get(n.move!.to)}
           shareOf={repertoireId && showShares ? (n) => {
             // Solo donde el rival tiene varias jugadas en tu libro: ahí es donde importa.
             const parent = tree.byId.get(n.id.split(' ').slice(0, -1).join(' ')) ?? tree.root;

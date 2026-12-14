@@ -23,8 +23,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
-import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote, rememberRepertoire, onRefreshing, refreshingCount, CARDS_WAIT_MS } from './lib/store';
-import { withAdded, withMark, withNote, withoutMoves, withPriorities } from './lib/edit';
+import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote, saveBranchName, rememberRepertoire, onRefreshing, refreshingCount, CARDS_WAIT_MS } from './lib/store';
+import { withAdded, withBranchName, withMark, withNote, withoutMoves, withPriorities } from './lib/edit';
 import { useSession } from './lib/useSession';
 import { useAutoUpdate } from './lib/useAutoUpdate';
 import { startPositionsBackfill } from './lib/gamesStore';
@@ -360,7 +360,8 @@ function OpenRepertoire({ open, onBack, onReload, onPatch, onStudying }: {
         onPromote={async (move) => { const moved = await promoteMove(open.id, open.repertoire, move); onPatch((r) => withPriorities(r, [moved])); }}
         onReorder={async (moves) => { await reorderMoves(open.id, moves); onPatch((r) => withPriorities(r, moves)); }}
         onMark={async (move, mark) => { await markMove(open.id, move, mark); onPatch((r) => withMark(r, move, mark)); }}
-        onSaveNote={async (epd, note) => { await saveNote(open.id, epd, note); onPatch((r) => withNote(r, epd, note)); }} />
+        onSaveNote={async (epd, note) => { await saveNote(open.id, epd, note); onPatch((r) => withNote(r, epd, note)); }}
+        onSaveBranchName={async (epd, name) => { await saveBranchName(open.id, epd, name); onPatch((r) => withBranchName(r, epd, name)); }} />
       {modal === 'props' && (
         <PropertiesModal id={open.id} name={open.name} color={open.repertoire.color}
           onClose={() => setModal(null)} onSaved={() => { setModal(null); onReload(); }} />
