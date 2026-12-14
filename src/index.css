@@ -653,3 +653,8 @@ p.small, span.small { font-size: 0.85rem; }
     bottom: calc(84px + env(safe-area-inset-bottom) + 8px); width: 48px; height: 48px; padding: 0; border: none;
     border-radius: 50%; background: var(--primary); color: #fff; box-shadow: 0 8px 28px rgba(0,0,0,.22); z-index: 39; }
 }
+/* Nombre de la rama: en el panel de la posición y como etiqueta pequeña en el árbol. */
+.branch-name { margin: 6px 0; }
+.branch-name-text { margin: 0 0 2px; }
+.branch-name-input { width: 100%; box-sizing: border-box; }
+.tree-branch-name { margin-right: 6px; font-size: 0.75em; font-weight: 700; color: var(--muted); }

@@ -267,7 +267,7 @@ Casi cumplida (30 nov): Fer ya no estudia en ChessTempo, lo tiene de referencia.
 | Vista global de todos los repertorios: qué repasar más, rendimiento según Elo, desviaciones y huecos | Alta | Fusionada en Estadísticas v2 (candidatas) |
 | Guardar flechas en el estudio (planes e ideas en una posición) | Media | Hecho: notas del plan con texto y flechas (#95, #97, #98) |
 | Editar y podar líneas (quitar, reordenar) y resúmenes para repasar solo lo podado | Alta | Hecho: menú de cada jugada con promover, borrar con deshacer y copiar (#65); ⭐ importante (se estudia antes, resaltado en el árbol, y "Lo importante" estudia solo eso: el resumen del repertorio) y sin estudiar (#66). Fer hará a mano el resumen de la Italiana desde la mini. |
-| Poner nombre a ramas | Baja | Sprint 1 (PR 3) |
+| Poner nombre a ramas | Baja | Hecho: el nombre es de toda la rama, se pone con clic derecho en cualquier jugada y se ve antes de su primera jugada, con casilla para ocultarlos y cadena (Italiana > Fegatello). Falta usarlo en Estadísticas v2 (`branchChainFor` ya está lista) (#120) |
 | Límite de jugadas nuevas al día, elegido por cada usuario | Baja | Sprint 3 (PR 8) |
 | Sonidos activables | Baja | Hecho (PR #45): grabaciones de PyChess y silenciar en Ajustes |
 | Rueda del ratón y atajos de teclado de Lichess | Baja | Sprint 3 (PR 7) |
@@ -384,7 +384,6 @@ Histórico (14 dic): esta tabla ya no se usa. Lo que figura como pendiente está
 | Repaso básico: acierto o fallo automático (FSRS), la app juega hasta la posición y sigues tú hasta el final de la línea, posición nueva con flecha, fallo vuelve en la sesión, por líneas con profundidad máxima (8 por defecto), pausa al final de línea. Parámetros del algoritmo ajustables por nosotros, no por el usuario (recuerdo buscado 97 %: con todo acertado 1, 2, 4, 7, 13, 22, 36, 58, 90 días… y más de un año hacia el acierto 13) | Alta | 2 (primer PR, hecho: también refuerzo hasta aprendida a 7 días, repasos adelantados y cambio de camino con aviso) | Hecho |
 | Entrenar una rama (profundidad = jugada de inicio + X) y contadores: por repasar, aprendidas, aprendiendo, sin ver; datos de cada posición (aciertos, última vez, racha, próximo repaso) | Alta | 2 (segundo PR, hecho; incluye aviso de "por repasar" en Mis repertorios, transposiciones en ramas y las 3 primeras veces siempre a mano) | Hecho |
 | Prioridad "posiciones comunes primero" con la frecuencia de Lichess | Media | 3 | Pendiente |
-| Poner nombre a ramas del repertorio (p. ej. "Morra rechazado con Cf6") | Baja | Después del 2 | Pendiente |
 | Estudio: jugadas automáticas más rápidas cuanto más lejos de la posición que toca, y más lentas al acercarse | Baja | Después del 2 | Pendiente |
 | Sonidos (mover, capturar, acierto, fallo…), activables y desactivables | Baja | 2b, con el diseño | Pendiente |
 | Probar toda la app en el móvil (de momento solo se prueba en ordenador); ya visto: algunos menús se cortan | Media | 2b, con el diseño | Pendiente |
