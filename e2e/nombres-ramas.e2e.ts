@@ -96,11 +96,11 @@ const move = (page: Page, san: string) => page.locator('.tree button', { hasText
 async function menu(page: Page, san: string) {
   const el = page.locator('.tree button', { hasText: san }).first();
   if (test.info().project.name === 'movil') {
+    await el.scrollIntoViewIfNeeded();
     const box = (await el.boundingBox())!;
     await el.dispatchEvent('pointerdown', { pointerType: 'touch', clientX: box.x + 5, clientY: box.y + 5, isPrimary: true });
     await page.waitForTimeout(800);
     await el.dispatchEvent('pointerup', { pointerType: 'touch', clientX: box.x + 5, clientY: box.y + 5, isPrimary: true });
-    await page.mouse.click(box.x + 5, box.y + 5);
   } else {
     await el.click({ button: 'right' });
   }
@@ -201,4 +201,5 @@ test('sin conexión no sale la opción de poner nombre', async ({ page }) => {
   await menu(page, 'e5');
   await expect(page.getByRole('menuitem', { name: 'Copiar línea' })).toBeVisible();
   await expect(poner(page)).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
