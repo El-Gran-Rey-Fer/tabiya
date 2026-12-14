@@ -595,6 +595,18 @@ export async function studySummary(filters: StatsFilters = {}): Promise<StudySum
   }, (v) => v, (v) => v);
 }
 
+export interface StudyStreak { current: number; best: number; today: boolean }
+/** Racha de estudio (días seguidos con algún repaso), contada en el servidor con tu zona horaria. */
+export async function studyStreak(): Promise<StudyStreak> {
+  return cached('stats:racha', async () => {
+    if (navigator.onLine === false) throw new Error('Failed to fetch');
+    const { data, error } = await db().rpc('study_streak', { p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+    if (error) throw error;
+    const d = (data ?? {}) as Partial<StudyStreak>;
+    return { current: d.current ?? 0, best: d.best ?? 0, today: d.today ?? false };
+  }, (v) => v, (v) => v);
+}
+
 export interface UncoveredRow { epd: string; san: string; uci: string; freq: number; color: Color; repertoire_id: string | null }
 /** Recorte defensivo a las TOP de mayor frecuencia (el servidor ya las manda así). */
 export const normalizeUncovered = (v: UncoveredRow[] | null | undefined): UncoveredRow[] => top(v ?? []);
