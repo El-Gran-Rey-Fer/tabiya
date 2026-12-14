@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chessops/chess';
-import { branchNameFor, epd, type Repertoire } from './repertoire';
+import { branchChainFor, branchNameFor, epd, type Repertoire } from './repertoire';
 import { withBranchName } from './edit';
 import { fromRows, toNameRows } from './store';
 
@@ -21,6 +21,23 @@ describe('branchNameFor', () => {
   });
   it('un camino sin ninguna posición con nombre no devuelve nada', () => {
     expect(branchNameFor(rep(new Map([['z', 'Otra']])), [root, 'a', 'b'])).toBeUndefined();
+  });
+});
+
+describe('branchChainFor', () => {
+  it('sin nombres, cadena vacía', () => {
+    expect(branchChainFor(rep(), [root, 'a'])).toEqual([]);
+  });
+  it('un nombre', () => {
+    expect(branchChainFor(rep(new Map([['a', 'Italiana']])), [root, 'a', 'b'])).toEqual(['Italiana']);
+  });
+  it('tres niveles, de la raíz a aquí', () => {
+    const r = rep(new Map([[root, 'e4'], ['a', 'Italiana'], ['c', 'Fegatello']]));
+    expect(branchChainFor(r, [root, 'a', 'b', 'c'])).toEqual(['e4', 'Italiana', 'Fegatello']);
+  });
+  it('sin repetidos consecutivos ni vacíos', () => {
+    const r = rep(new Map([['a', 'Italiana'], ['b', 'Italiana'], ['c', ''], ['d', 'Fegatello']]));
+    expect(branchChainFor(r, [root, 'a', 'b', 'c', 'd'])).toEqual(['Italiana', 'Fegatello']);
   });
 });
 

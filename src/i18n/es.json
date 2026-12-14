@@ -620,10 +620,9 @@
   },
   "rama": {
     "rama": "Rama: {{name}}",
-    "cambiar": "Cambiar",
-    "ponerAqui": "Poner nombre aquí",
-    "poner": "Poner nombre a esta rama",
-    "campo": "Nombre de la rama",
+    "cambiar": "Cambiar nombre",
+    "poner": "Poner nombre a la rama que empieza aquí",
+    "campo": "Nombre de la rama (empieza en esta jugada)",
     "error": "No se pudo guardar el nombre: {{error}}"
   },
   "nota": {

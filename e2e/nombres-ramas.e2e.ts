@@ -6,21 +6,27 @@ import { makeFen } from 'chessops/fen';
 import { makeUci } from 'chessops/util';
 import { parseSan, makeSan } from 'chessops/san';
 
-/** Línea de prueba: 1. e4 e5 2. Nf3, con el repertorio de blancas. */
+/** Líneas de prueba (repertorio de blancas): 1. e4 e5 2. Nf3 Nc6 / 2...Nf6 y 1...c5. Bifurcan 1...e5 (frente a c5) y 2...Nc6 (frente a Nf6). */
 function line() {
-  const pos = Chess.default();
-  const epds: string[] = [makeFen(pos.toSetup(), { epd: true })];
+  const epds: string[] = [];
+  const seen = new Set<string>();
   const rows: { from_epd: string; uci: string; san: string; to_epd: string; ours: boolean; priority: number; important: boolean; no_study: boolean }[] = [];
-  for (const san of ['e4', 'e5', 'Nf3']) {
-    const move = parseSan(pos, san)!;
-    const from = makeFen(pos.toSetup(), { epd: true });
-    const ours = pos.turn === 'white';
-    const uci = makeUci(move);
-    const canonical = makeSan(pos, move);
-    pos.play(move);
-    const to = makeFen(pos.toSetup(), { epd: true });
-    epds.push(to);
-    rows.push({ from_epd: from, uci, san: canonical, to_epd: to, ours, priority: 1, important: false, no_study: false });
+  for (const sans of [['e4', 'e5', 'Nf3', 'Nc6'], ['e4', 'e5', 'Nf3', 'Nf6'], ['e4', 'c5']]) {
+    const pos = Chess.default();
+    if (epds.length === 0) epds.push(makeFen(pos.toSetup(), { epd: true }));
+    for (const san of sans) {
+      const move = parseSan(pos, san)!;
+      const from = makeFen(pos.toSetup(), { epd: true });
+      const ours = pos.turn === 'white';
+      const uci = makeUci(move);
+      const canonical = makeSan(pos, move);
+      pos.play(move);
+      const to = makeFen(pos.toSetup(), { epd: true });
+      if (seen.has(from + uci)) continue;
+      seen.add(from + uci);
+      epds.push(to);
+      rows.push({ from_epd: from, uci, san: canonical, to_epd: to, ours, priority: 1, important: false, no_study: false });
+    }
   }
   return { epds, rows };
 }
@@ -85,39 +91,53 @@ async function openRepertoire(page: Page) {
   await expect(page.locator('.tree')).toBeVisible();
 }
 
-test('se pone nombre a una rama, se cambia y se quita', async ({ page }) => {
+const poner = (page: Page) => page.getByRole('button', { name: 'Poner nombre a la rama que empieza aquí', exact: true });
+const move = (page: Page, san: string) => page.locator('.tree button', { hasText: san }).first().click();
+
+test('solo se nombra una jugada en bifurcación; se pone, se cambia y se quita', async ({ page }) => {
   await mockData(page);
   const writes = await captureWrites(page);
   await openRepertoire(page);
   const box = page.locator('.branch-name');
 
-  await page.getByRole('button', { name: 'Poner nombre a esta rama', exact: true }).click();
-  await page.getByLabel('Nombre de la rama').fill('Morra rechazado con Cf6');
+  // 1.e4 no es bifurcación (única jugada desde el inicio): sin enlace.
+  await move(page, 'e4');
+  await expect(poner(page)).toHaveCount(0);
+  // 1...e5 sí (frente a 1...c5).
+  await move(page, 'e5');
+  await poner(page).click();
+  await page.getByLabel('Nombre de la rama (empieza en esta jugada)').fill('Abierta');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(box.locator('.branch-name-text')).toHaveText('Rama: Morra rechazado con Cf6');
+  await expect(box.locator('.branch-name-text')).toHaveText('Rama: Abierta');
   expect(writes.filter((w) => w.method === 'POST')).toHaveLength(1);
-  expect(writes[0].body).toContain('Morra rechazado con Cf6');
+  expect(writes[0].body).toContain('Abierta');
 
-  await box.getByRole('button', { name: 'Cambiar', exact: true }).click();
-  await expect(page.getByLabel('Nombre de la rama')).toHaveValue('Morra rechazado con Cf6');
-  await page.getByLabel('Nombre de la rama').fill('Morra cambiado');
+  // 2.Nf3 no es bifurcación: sin enlace, pero hereda y se ve la cadena.
+  await move(page, 'Nf3');
+  await expect(poner(page)).toHaveCount(0);
+  await expect(box.locator('.branch-name-text')).toHaveText('Rama: Abierta');
+  // 2...Nc6 sí: segundo nivel, la cadena muestra los dos.
+  await move(page, 'Nc6');
+  await poner(page).click();
+  await page.getByLabel('Nombre de la rama (empieza en esta jugada)').fill('Escocesa');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(box.locator('.branch-name-text')).toHaveText('Rama: Morra cambiado');
+  await expect(box.locator('.branch-name-text')).toHaveText('Rama: Abierta > Escocesa');
 
-  // Con el texto vacío, Guardar quita el nombre.
-  await box.getByRole('button', { name: 'Cambiar', exact: true }).click();
-  await page.getByLabel('Nombre de la rama').fill('');
+  await box.getByRole('button', { name: 'Cambiar nombre', exact: true }).click();
+  await expect(page.getByLabel('Nombre de la rama (empieza en esta jugada)')).toHaveValue('Escocesa');
+  await page.getByLabel('Nombre de la rama (empieza en esta jugada)').fill('');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Poner nombre a esta rama', exact: true })).toBeVisible();
-  await expect(box.locator('.branch-name-text')).toHaveCount(0);
+  await expect(box.locator('.branch-name-text')).toHaveText('Rama: Abierta');
+  await expect(poner(page)).toBeVisible();
   expect(writes.some((w) => w.method === 'DELETE')).toBe(true);
 });
 
-test('sin permiso de edición (sin conexión) y sin nombre no se ve el enlace', async ({ page }) => {
+test('sin permiso de edición (sin conexión) no se ve el enlace', async ({ page }) => {
   await mockData(page);
   await openRepertoire(page);
-  await expect(page.getByRole('button', { name: 'Poner nombre a esta rama', exact: true })).toBeVisible();
+  await move(page, 'e5');
+  await expect(poner(page)).toBeVisible();
   await page.context().setOffline(true);
-  await expect(page.getByRole('button', { name: 'Poner nombre a esta rama', exact: true })).toHaveCount(0);
+  await expect(poner(page)).toHaveCount(0);
   await expect(page.locator('.branch-name')).toHaveCount(0);
 });

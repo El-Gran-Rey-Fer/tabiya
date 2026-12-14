@@ -13,7 +13,7 @@ import { cardKey, type CardRow } from '../lib/srs';
 import { bookMovesAt, loadCards } from '../lib/store';
 import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan, marksOf } from '../lib/study';
-import { boardMove, branchNameFor, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
+import { boardMove, branchChainFor, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
 import { buildTree, lineText, moveKey, type TreeNode } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
@@ -121,16 +121,22 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   // Nota del plan de la posición actual del libro (no en jugadas provisionales fuera de libro).
   const noteHere = node.move && pendingKeys.has(moveKey(node.move)) ? undefined : rep.notes?.get(base.epd);
   const noteAllowed = !(node.move && pendingKeys.has(moveKey(node.move)));
-  // Nombre de rama heredado: el de la posición más profunda del camino hasta aquí (sin contar la actual).
-  const inheritedName = useMemo(() => {
+  // Cadena de nombres de rama del camino, de la raíz a la posición actual (incluida).
+  const branchChain = useMemo(() => {
     const parts = base.id ? base.id.split(' ') : [];
     const path: string[] = [];
-    for (let k = 0; k < parts.length; k++) {
+    for (let k = 0; k <= parts.length; k++) {
       const n = tree.byId.get(parts.slice(0, k).join(' '));
       if (n) path.push(n.epd);
     }
-    return branchNameFor(rep, path);
+    return branchChainFor(rep, path);
   }, [rep, tree, base.id]);
+  // Solo se puede nombrar una jugada que está en una bifurcación (su posición anterior tiene 2 o más jugadas).
+  const canNameHere = (() => {
+    if (!node.move) return false;
+    const parent = tree.byId.get(parentId(node.id));
+    return !!parent && canonicalOf(parent).children.length >= 2;
+  })();
   const [noteEditing, setNoteEditing] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [draft, setDraft] = useState<TapState>({ shapes: [] });
@@ -365,7 +371,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
             <LichessMoves data={lichess.get(base.epd)} book={base.children.map((c) => c.move!.san)} epd={base.epd} color={rep.color} repertoireId={repertoireId} />
           )}
           {onSaveBranchName && noteAllowed && (
-            <BranchName own={rep.names?.get(base.epd)} inherited={inheritedName} canEdit={canEdit} hideButton={introducing}
+            <BranchName own={rep.names?.get(base.epd)} chain={branchChain} canName={canNameHere} canEdit={canEdit} hideButton={introducing}
               resetKey={base.epd} onSave={(name) => onSaveBranchName(base.epd, name)} />
           )}
           {onSaveNote && noteAllowed && (

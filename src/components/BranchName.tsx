@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
- * Nombre de la rama en la posición actual. Si la posición tiene nombre propio se ve (y se puede cambiar);
- * si solo lo hereda del camino, se ve en pequeño y se puede poner uno aquí; sin nombre, un enlace para ponerlo.
- * Sin permiso de edición y sin nombre propio ni heredado no se muestra nada.
+ * Cadena de ramas hasta la posición actual. Con nombre propio se ve en negrita (y se puede cambiar o quitar);
+ * si solo hereda, en pequeño. Solo se ofrece poner nombre si la jugada es una bifurcación.
  */
-export function BranchName({ own, inherited, canEdit, hideButton, resetKey, onSave }: {
+export function BranchName({ own, chain, canName, canEdit, hideButton, resetKey, onSave }: {
   own: string | undefined;
-  inherited: string | undefined;
+  /** Nombres de las ramas del camino, de la raíz a aquí (la actual incluida) */
+  chain: string[];
+  /** La jugada actual está en una bifurcación: se puede nombrar */
+  canName: boolean;
   canEdit: boolean;
   /** Sin botones (p. ej. mientras se introducen jugadas) */
   hideButton?: boolean;
@@ -51,26 +53,20 @@ export function BranchName({ own, inherited, canEdit, hideButton, resetKey, onSa
   }
   const edit = () => { setText(own ?? ''); setError(null); setEditing(true); };
   const showLink = canEdit && !hideButton;
+  const label = chain.join(' > ');
   if (own) {
     return (
       <div className="branch-name">
-        <p className="branch-name-text"><strong>{t('rama.rama', { name: own })}</strong></p>
+        <p className="branch-name-text"><strong>{t('rama.rama', { name: label })}</strong></p>
         {showLink && <button className="link" onClick={edit}>{t('rama.cambiar')}</button>}
       </div>
     );
   }
-  if (inherited) {
-    return (
-      <div className="branch-name">
-        <p className="muted small branch-name-text">{t('rama.rama', { name: inherited })}</p>
-        {showLink && <button className="link" onClick={edit}>{t('rama.ponerAqui')}</button>}
-      </div>
-    );
-  }
-  if (!showLink) return null;
+  if (!canName && chain.length === 0) return null;
   return (
     <div className="branch-name">
-      <button className="link" onClick={edit}>{t('rama.poner')}</button>
+      {chain.length > 0 && <p className="muted small branch-name-text">{t('rama.rama', { name: label })}</p>}
+      {showLink && canName && <button className="link" onClick={edit}>{t('rama.poner')}</button>}
     </div>
   );
 }
