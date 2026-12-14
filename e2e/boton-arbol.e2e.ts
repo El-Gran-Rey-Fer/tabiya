@@ -77,9 +77,6 @@ test('el botón salta del tablero al árbol y de vuelta', async ({ page }) => {
   await page.locator('aside .tree-move').last().dispatchEvent('click');
   await page.locator('aside .tree-move.current').scrollIntoViewIfNeeded();
   const fab = page.locator('.jump-fab');
-  // DIAG TEMPORAL
-  const diag = await page.evaluate(() => { const b = document.querySelector('.jump-fab') as HTMLElement | null; if (!b) return { existe: false, cuantos: document.querySelectorAll('.jump-fab').length, ancho: window.innerWidth }; const cs = getComputedStyle(b); const r = b.getBoundingClientRect(); return { existe: true, display: cs.display, visibility: cs.visibility, opacity: cs.opacity, rect: [r.x, r.y, r.width, r.height], ancho: window.innerWidth, padre: b.parentElement?.tagName + '.' + b.parentElement?.className, ariaLabel: b.getAttribute('aria-label') }; });
-  throw new Error('DIAG ' + JSON.stringify(diag));
   await expect(fab).toBeVisible();
   const boardTop = () => page.evaluate(() => (document.querySelector('.board-wrap') as HTMLElement).getBoundingClientRect().top + window.scrollY);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(await boardTop());
