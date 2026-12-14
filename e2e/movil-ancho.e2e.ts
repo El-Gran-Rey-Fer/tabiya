@@ -70,6 +70,10 @@ test('con un árbol muy ancho la página no se desplaza en horizontal y el árbo
   await page.locator('button:visible', { hasText: 'Repertorios' }).first().click();
   await page.locator('.rep-item').first().click();
   await expect(page.locator('.tree .tree-move').first()).toBeVisible({ timeout: 30_000 });
+  // Las bifurcaciones salen plegadas: se abren todas para que el árbol sea el completo.
+  for (let n = await page.locator('.tree-toggle[aria-label="Desplegar"]').count(); n > 0; n = await page.locator('.tree-toggle[aria-label="Desplegar"]').count()) {
+    await page.locator('.tree-toggle[aria-label="Desplegar"]').first().click();
+  }
 
   const m = await page.evaluate(() => {
     const doc = document.documentElement;

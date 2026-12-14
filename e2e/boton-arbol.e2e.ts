@@ -69,6 +69,10 @@ async function open(page: Page, w: number, h: number) {
   await page.locator('button:visible', { hasText: 'Repertorios' }).first().click();
   await page.locator('.rep-item').first().click();
   await expect(page.locator('aside .tree-move').first()).toBeVisible({ timeout: 30_000 });
+  // Las bifurcaciones salen plegadas: se abren todas para que el árbol sea el completo.
+  for (let n = await page.locator('.tree-toggle[aria-label="Desplegar"]').count(); n > 0; n = await page.locator('.tree-toggle[aria-label="Desplegar"]').count()) {
+    await page.locator('.tree-toggle[aria-label="Desplegar"]').first().click();
+  }
 }
 
 test('el botón salta del tablero al árbol y de vuelta', async ({ page }) => {
