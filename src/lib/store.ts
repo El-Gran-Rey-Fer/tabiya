@@ -147,7 +147,18 @@ export function toNoteRows(repertoireId: string, notes: Map<string, PositionNote
     .map(([epd, n]) => ({ repertoire_id: repertoireId, epd, comment: n.text, shapes: n.shapes }));
 }
 
-export function fromRows(color: Color, root: string, rows: Omit<MoveRow, 'repertoire_id'>[], noteRows: Omit<NoteRow, 'repertoire_id'>[] = []): Repertoire {
+/** Fila de branch_names (nombre de rama en una posición de un repertorio). */
+export interface NameRow {
+  repertoire_id: string;
+  epd: string;
+  name: string;
+}
+
+export function toNameRows(repertoireId: string, names: Map<string, string> | undefined): NameRow[] {
+  return [...(names ?? [])].filter(([, name]) => name.trim()).map(([epd, name]) => ({ repertoire_id: repertoireId, epd, name }));
+}
+
+export function fromRows(color: Color, root: string, rows: Omit<MoveRow, 'repertoire_id'>[], noteRows: Omit<NoteRow, 'repertoire_id'>[] = [], nameRows: Omit<NameRow, 'repertoire_id'>[] = []): Repertoire {
   const positions = new Map<string, string>([[root, epdToFen(root)]]);
   const moves = new Map<string, RepMove[]>();
   for (const r of rows) {
@@ -163,6 +174,7 @@ export function fromRows(color: Color, root: string, rows: Omit<MoveRow, 'repert
   for (const list of moves.values()) list.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
   const rep: Repertoire = { color, root, positions, moves };
   if (noteRows.length > 0) rep.notes = new Map(noteRows.map((n) => [n.epd, { text: n.comment, shapes: Array.isArray(n.shapes) ? n.shapes : [] }]));
+  if (nameRows.length > 0) rep.names = new Map(nameRows.map((n) => [n.epd, n.name]));
   return rep;
 }
 
@@ -223,10 +235,10 @@ async function fetchList(): Promise<RepertoireSummary[]> {
   }));
 }
 
-// `notes` es opcional: una copia guardada antes de existir las notas sigue siendo válida.
-interface StoredRep { name: string; color: Color; root: string; rows: Omit<MoveRow, 'repertoire_id'>[]; notes?: Omit<NoteRow, 'repertoire_id'>[] }
+// `notes` y `names` son opcionales: una copia guardada antes de existir las notas o los nombres sigue siendo válida.
+interface StoredRep { name: string; color: Color; root: string; rows: Omit<MoveRow, 'repertoire_id'>[]; notes?: Omit<NoteRow, 'repertoire_id'>[]; names?: Omit<NameRow, 'repertoire_id'>[] }
 
-const toLoaded = (r: StoredRep) => ({ name: r.name, repertoire: fromRows(r.color, r.root, r.rows, r.notes) });
+const toLoaded = (r: StoredRep) => ({ name: r.name, repertoire: fromRows(r.color, r.root, r.rows, r.notes, r.names) });
 
 /**
  * Con `onFresh`: si hay copia en el dispositivo se devuelve al instante y lo nuevo llega por `onFresh`.
@@ -247,7 +259,8 @@ export async function loadRepertoire(id: string, opts: FastOptions<{ name: strin
 export function rememberRepertoire(id: string, name: string, rep: Repertoire) {
   const rows = toRows(id, rep).map(({ repertoire_id: _r, ...row }) => row);
   const notes = toNoteRows(id, rep.notes).map(({ repertoire_id: _r, ...row }) => row);
-  const stored: StoredRep = { name, color: rep.color, root: rep.root, rows, notes };
+  const names = toNameRows(id, rep.names).map(({ repertoire_id: _r, ...row }) => row);
+  const stored: StoredRep = { name, color: rep.color, root: rep.root, rows, notes, names };
   putLocal(`rep:${id}`, stored).catch(() => {});
 }
 
@@ -271,7 +284,7 @@ async function fetchAllPages<R>(page: (from: number, to: number, withCount: bool
 async function fetchRepRows(id: string): Promise<StoredRep> {
   const { data: rep, error } = await db().from('repertoires').select('name, color, root_epd').eq('id', id).single();
   if (error) throw error;
-  const [rows, notes] = await Promise.all([
+  const [rows, notes, names] = await Promise.all([
     fetchAllPages<Omit<MoveRow, 'repertoire_id'>>((from, to, withCount) => db()
       .from('repertoire_moves')
       .select('from_epd, uci, san, to_epd, ours, priority, important, no_study', withCount ? { count: 'exact' } : undefined)
@@ -285,8 +298,14 @@ async function fetchRepRows(id: string): Promise<StoredRep> {
       .eq('repertoire_id', id)
       .order('epd')
       .range(from, to) as unknown as PromiseLike<{ data: Omit<NoteRow, 'repertoire_id'>[] | null; error: unknown; count: number | null }>),
+    fetchAllPages<Omit<NameRow, 'repertoire_id'>>((from, to, withCount) => db()
+      .from('branch_names')
+      .select('epd, name', withCount ? { count: 'exact' } : undefined)
+      .eq('repertoire_id', id)
+      .order('epd')
+      .range(from, to) as unknown as PromiseLike<{ data: Omit<NameRow, 'repertoire_id'>[] | null; error: unknown; count: number | null }>),
   ]);
-  return { name: rep.name, color: rep.color as Color, root: rep.root_epd, rows, notes };
+  return { name: rep.name, color: rep.color as Color, root: rep.root_epd, rows, notes, names };
 }
 
 /** Guarda notas de posiciones; las posiciones que ya tienen nota no se tocan. */
@@ -313,6 +332,19 @@ export async function saveNote(repertoireId: string, epd: string, note: Position
     return;
   }
   const { error } = await db().from('position_notes').upsert(noteRowOf(repertoireId, epd, note), { onConflict: 'repertoire_id,epd' });
+  if (error) throw error;
+}
+
+/** Pone nombre a una rama (en una posición); un nombre vacío tras recortar borra la fila. */
+export async function saveBranchName(repertoireId: string, epd: string, name: string) {
+  const clean = name.trim();
+  if (!clean) {
+    const { error } = await db().from('branch_names').delete().eq('repertoire_id', repertoireId).eq('epd', epd);
+    if (error) throw error;
+    return;
+  }
+  const { error } = await db().from('branch_names')
+    .upsert({ repertoire_id: repertoireId, epd, name: clean, updated_at: new Date().toISOString() }, { onConflict: 'repertoire_id,epd' });
   if (error) throw error;
 }
 

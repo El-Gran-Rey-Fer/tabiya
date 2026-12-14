@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { importPgn } from './repertoire';
-import { buildTree, moveNumber, pathTo, scrollDelta, segment } from './tree';
+import { branchStartId, buildTree, moveLabel, moveNumber, pathTo, scrollDelta, segment } from './tree';
 
 const REP = `
 1. e4 e5 2. Nf3 Nc6 3. Bc4 (3. Bb5 a6) 3... Bc5 *
@@ -84,5 +84,29 @@ describe('buildTree: la línea principal lleva la continuación', () => {
     const viaMain = t.byId.get('e2e4 e7e5 g1f3 b8c6 d2d4 e5d4')!;
     expect(viaMain.transposedTo).toBeUndefined();
     expect(t.byId.get('e2e4 e7e5 d2d4 e5d4 g1f3 b8c6')!.transposedTo).toBe('e2e4 e7e5 g1f3 b8c6 d2d4 e5d4');
+  });
+});
+
+describe('branchStartId', () => {
+  // 1.e4 e5 2.Nf3 Nc6 3.Bc4 / 3.Bb5 a6: bifurca tras 2...Nc6 (Bc4 frente a Bb5).
+  const t = buildTree(importPgn('1. e4 e5 2. Nf3 Nc6 3. Bc4 (3. Bb5 a6) 3... Bc5 4. c3 *', 'white').repertoire!);
+  const Bc4 = 'e2e4 e7e5 g1f3 b8c6 f1c4';
+  it('una jugada dentro de la rama empieza en la hija de la bifurcación', () => {
+    expect(branchStartId(t, `${Bc4} f8c5 c2c3`)).toBe(Bc4);
+    expect(branchStartId(t, 'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6')).toBe('e2e4 e7e5 g1f3 b8c6 f1b5');
+  });
+  it('la jugada que es el propio inicio', () => {
+    expect(branchStartId(t, Bc4)).toBe(Bc4);
+  });
+  it('sin bifurcaciones en el camino, la primera jugada', () => {
+    expect(branchStartId(t, 'e2e4 e7e5 g1f3')).toBe('e2e4');
+    expect(branchStartId(t, 'e2e4')).toBe('e2e4');
+  });
+  it('en la raíz no hay inicio', () => {
+    expect(branchStartId(t, '')).toBeUndefined();
+  });
+  it('moveLabel pone número de jugada', () => {
+    expect(moveLabel(t, Bc4)).toBe('3.Bc4');
+    expect(moveLabel(t, 'e2e4 e7e5')).toBe('1...e5');
   });
 });

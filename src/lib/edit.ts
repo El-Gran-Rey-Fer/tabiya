@@ -67,3 +67,14 @@ export function withNote(rep: Repertoire, epd: string, note: PositionNote): Repe
   out.notes = notes.size ? notes : undefined;
   return out;
 }
+
+/** Nombre de rama de una posición; un nombre vacío (tras recortar) lo quita. */
+export function withBranchName(rep: Repertoire, epd: string, name: string): Repertoire {
+  const out = copy(rep);
+  const names = new Map(out.names ?? []);
+  const clean = name.trim();
+  if (!clean) names.delete(epd);
+  else names.set(epd, clean);
+  out.names = names.size ? names : undefined;
+  return out;
+}

@@ -646,3 +646,9 @@ p.small, span.small { font-size: 0.85rem; }
 @media (prefers-reduced-motion: reduce) { .refreshing-bar::after { animation: none; width: 100%; opacity: 0.4; } }
 
 .library-practice { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+
+/* Nombre de la rama: en el panel de la posición y como etiqueta pequeña en el árbol. */
+.branch-name { margin: 6px 0; }
+.branch-name-text { margin: 0 0 2px; }
+.branch-name-input { width: 100%; box-sizing: border-box; }
+.tree-branch-name { margin-right: 6px; font-size: 0.75em; font-weight: 700; color: var(--muted); }
