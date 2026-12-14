@@ -5,3 +5,4 @@ Ideas sin clasificar todavía. Se vacía en el triage: cada idea pasa a una meta
 | Fecha | Idea |
 |---|---|
 | 14 dic 2026 | Prueba inestable: `e2e/estadisticas.e2e.ts` (móvil, medición de saltos de diseño) falló una vez y pasó al relanzar, sin tocar código. Para la prueba de saltos más tolerante de la PR 6. |
+| 14 dic 2026 | Panel de uso privado para Fer: usuarios (altas, activos por semana) y qué usan más (repasos por modo: repasar, aprender, drill, partida, repertorios, partidas importadas), para decidir qué desarrollar. Es solo para Fer y el equipo, NO es una pantalla de la app de los usuarios. Hoy no hay analítica de visitas ni de pantallas; los datos salen de Supabase por consultas de solo lectura. Diseño pendiente. |
