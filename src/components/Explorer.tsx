@@ -461,7 +461,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
             <button className="primary" disabled={nameSaving} onClick={() => void saveName()}>{nameSaving ? t('comun.guardando') : t('comun.guardar')}</button>
           </>}
         >
-          <input className="branch-name-input" aria-label={t('rama.campo')} value={nameText} maxLength={80} disabled={nameSaving} autoFocus
+          <input className="branch-name-input" aria-label={t('rama.campo')} value={nameText} maxLength={40} disabled={nameSaving} autoFocus
             onChange={(e) => setNameText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void saveName(); }} />
           {nameErr && <p className="error small">{nameErr}</p>}
         </Modal>
