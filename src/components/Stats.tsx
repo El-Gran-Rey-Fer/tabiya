@@ -440,6 +440,8 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
                 <ul className="resumen-leyenda">
                   <li><span className="dot learned" />{t('estadisticas.aprendidas')}: <strong>{numero(study.learned)}</strong></li>
                   <li><span className="dot learning" />{t('estadisticas.aprendiendo')}: <strong>{numero(study.learning)}</strong></li>
+                  <li>{t('estadisticas.sinVer')}: <strong>{numero(study.unseen)}</strong></li>
+                  <li>{t('estadisticas.totalPosiciones')}: <strong>{numero(study.total)}</strong></li>
                 </ul>
               </div>
             )}

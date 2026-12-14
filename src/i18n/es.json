@@ -31,6 +31,8 @@
     "comoTeVa": "Cómo te va",
     "aprendidas": "Aprendidas",
     "aprendiendo": "Aprendiendo",
+    "sinVer": "Sin ver",
+    "totalPosiciones": "Total de posiciones",
     "repasos12": "Repasos en 12 semanas",
     "repasosSemana": "Repasos por semana: en color, los acertados",
     "semana": "Semana del {{week}}: {{n}} repasos, {{ok}} acertados",
