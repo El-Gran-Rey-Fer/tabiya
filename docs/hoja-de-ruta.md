@@ -235,32 +235,22 @@ Puede llegar a tener dominio propio y ser "otro bebé", como el podcast.
 
 Está en `docs/bandeja.md`, para apuntar ideas sin cargar este documento.
 
-### Candidatas al próximo sprint (ordenado el 10 dic)
+### Candidatas al próximo sprint (limpiado el 14 dic)
 
-Lo que Fer ha ido diciendo hasta el 10 dic, por orden de recomendación. Se mueven a su meta al entrar en un sprint o al hacerse.
+Lo pendiente, por orden de recomendación. Lo hecho sale de aquí y pasa a "Hecho"; lo que entra en un sprint queda apuntado en `docs/sprints.md`.
 
 | Tarea | Prioridad | Estado |
 |---|---|---|
-| Móvil: con un árbol muy ancho, toda la página se desplaza en horizontal, tablero incluido (10 dic). Esperado: tablero fijo al ancho de la pantalla y solo el árbol se desplaza dentro de su caja. Arreglo hecho en la PR #100 con su prueba | Alta | Hecho el 11 dic (PR #100, mergeada; Fer lo probó en el móvil) |
-| Árbol: el botón de flechas (⇄) de una trasposición debe llevar al sitio del árbol donde sigue la línea, con la posición seleccionada y visible, para poder continuar (10 dic) | Alta | Código hecho en la PR #103 (abierta, sin aprobar). Falta revisarla y probarla |
-| Árbol: al ordenar las líneas, la principal lleva la continuación completa y las trasposiciones quedan abajo, apuntando hacia arriba; nunca una trasposición en la principal que mande a una secundaria (10 dic) | Alta | Código hecho en la PR #103 (abierta, sin aprobar), junto con la anterior |
-| Rapidez de la app, prioridad subida por Fer (11 dic): con más repertorios la lentitud la hace inusable, para él y para cualquiera. Va por delante de lo demás | Alta | Pendiente. Sprint por decidir |
-| Prueba de CLS de Estadísticas (e2e/estadisticas.e2e.ts): puede ser más tolerante, porque Estadísticas se va a rehacer (11 dic) | Baja | Pendiente |
-| Rendimiento, arreglo elegido (10 dic): enseñar al instante la copia guardada en el móvil y actualizarla por detrás (hoy cada pantalla espera a la red y la copia solo se usa si falla), y que Inicio no lance su consulta de 4 s si no se mira. Aprobado por Fer como idea | Alta | Pendiente. Recomendada como lo siguiente tras cerrar #100 y #103 |
-| Rendimiento (10 dic, medido en producción, solo lectura): al abrir Inicio, la cuenta de salidas del libro de los últimos 30 días tarda 4,3 s en el servidor; Estadísticas, 3 s; progreso de repasos, 0,6 s; lista de repertorios 14 ms; abrir el mayor repertorio (3 959 jugadas) 140 ms de consulta, pero se descarga entero tras cada guardado. Ideas: guardar el cálculo de salidas por versión del libro, no recargar el repertorio entero al guardar, paquete único de 580 KB sin dividir por pantallas. Las subpáginas con dirección propia (bandeja, 1 dic) no aceleran por sí solas | Alta | Diagnóstico. Lo urgente va en la fila anterior |
-| Estadísticas lentas en el móvil: la base corta la consulta de un repertorio por tardar demasiado (1 dic, real en v0.88). Arreglo: guardar las salidas del libro por versión y no repetir el cálculo pesado en resumen y evolución. Viene del sprint del 30 nov | Alta | Pendiente |
-| Estadísticas rediseñadas (diseño decidido con Fer el 12 dic, sin código): dos pestañas, Partidas y Estudio. Partidas: pocas tarjetas con una frase y una acción, más gráfico y menos tabla, filtros recogidos; una salida es importante si se repite y puntúas bajo el 50 % (si ganas, se esconde); las salidas del libro se guardan calculadas y se recalculan por detrás al cambiar un repertorio (abre al instante, sustituye al arreglo de la fila anterior). Estudio: progreso, racha, repasos por semana y las 5 posiciones que más fallas con botón para entrenarlas. La pantalla Partidas desaparece: conectar cuentas e importar pasan a Ajustes y las partidas solo se ven desde Estadísticas | Alta | Diseño decidido. Sprint por decidir |
-| Estadísticas, feedback de Fer tras probar la #113 (12 dic). Idea de fondo: todo debe ser relativo a su repertorio (quién se sale del libro, tú o el rival, y qué pasa después), no estadísticas que ya da Lichess; esto aplica también a la parte de arriba. Puntos: (1) "¿Mejoras?" por trimestre, temporada y año no sirve: temporada y año son casi lo mismo y año es muy largo; decidir entre mes, trimestre y año, o solo trimestre. (2) "Todas las salidas" no se entiende (y el nombre suena mal): renombrar o replantear. (3) El gráfico "Por apertura" no se entiende: qué queremos decir con él. (4) En "Lo importante" no queda claro si te sales tú o se sale el rival y qué pasa: decirlo explícito (quién, en qué posición de tu repertorio y qué ocurre después). (5) Los nombres de aperturas de Lichess no gustan: referirlos a nuestros repertorios (nombre del repertorio o de la rama), hay que pensar cómo | Alta | Feedback recogido. Diseñar con Fer, sin código, antes de tocar nada |
 | Móvil: ir rápido entre árbol y tablero (10 dic). Al estar profundo en una línea y subir al tablero, no te encuentras al volver al árbol. Opción A: botón flotante que salta entre tablero y árbol y centra el árbol en la jugada actual | Alta | Pendiente. Recomendada junto con la siguiente |
 | Móvil: plegar solas las ramas donde no estás (opción C, con opción de abrirlas a mano), para que el árbol sea corto y se encuentre la línea actual | Alta | Pendiente. Recomendada junto con la anterior |
-| Inicio (decidido 12 dic): se desactiva por ahora (la app abre en Mis repertorios; si Inicio no es la pantalla de inicio, no tiene sentido mantenerla) y "Repasar todo" pasa como botón a Mis repertorios. Futuro Inicio de verdad, cosa de final de producto y solo si es rápido: hiperresumen de la semana (repertorios y líneas aprendidas, racha, partidas jugadas y salidas del libro), rachas, logros, avatar, amigos, clases y novedades de la app | Media | Decidido. Desactivar y mover el botón: sprint por decidir. El futuro Inicio: más adelante |
-| Inicio: al pulsar un repertorio te lleva a Mis repertorios en vez de abrirlo, y se pierde un clic (11 dic) | Media | Pendiente. Sprint por decidir |
+| Estadísticas, feedback de Fer tras probar la #113 (12 dic). Idea de fondo: todo debe ser relativo a su repertorio (quién se sale del libro, tú o el rival, y qué pasa después), no estadísticas que ya da Lichess; esto aplica también a la parte de arriba. Puntos: (1) "¿Mejoras?" por trimestre, temporada y año no sirve: temporada y año son casi lo mismo y año es muy largo; decidir entre mes, trimestre y año, o solo trimestre. (2) "Todas las salidas" no se entiende (y el nombre suena mal): renombrar o replantear. (3) El gráfico "Por apertura" no se entiende: qué queremos decir con él. (4) En "Lo importante" no queda claro si te sales tú o se sale el rival y qué pasa: decirlo explícito (quién, en qué posición de tu repertorio y qué ocurre después). (5) Los nombres de aperturas de Lichess no gustan: referirlos a nuestros repertorios (nombre del repertorio o de la rama), hay que pensar cómo  Se le suma el feedback de un betatester (13 dic): más estadísticas a la vista sin filtrar, al estilo Lichess (cómo te va con cada apertura, bajo Blancas y Negras); coincide en que arriba debe salir algo útil sin filtros, pero relativo a los repertorios (cómo te va en cada repertorio o rama). Incluye también la antigua "Vista global de todos los repertorios" (qué repasar más, rendimiento según Elo, salidas y huecos) y, en la pestaña Estudio, la racha de estudio (hoy no se guarda en el servidor: hay que guardarla) | Alta | Feedback recogido. Diseñar con Fer, sin código, antes de tocar nada |
 | Ordenador: la vista del repertorio aprovecha poco el espacio lateral (11 dic; en el móvil, tras la #100, va bien) | Media | Pendiente. Sprint por decidir |
-| Bloquear repertorios que no empiezan en la posición inicial, con un mensaje claro (decidido el 30 nov). Viene del sprint del 30 nov | Media | Pendiente |
 | Subpáginas con dirección propia (por ejemplo `/estadisticas`, `/repertorio/<id>/estadisticas`): al refrescar no te lleva a la principal y se puede abrir una pantalla directamente (1 dic). No acelera por sí sola | Media | Pendiente |
-| Retoque: el botón "Estudiar esta rama" en azul, como "Estudiar" (1 dic) | Baja | Para la PR de Retoques |
-| Móvil: tablero fijo arriba y árbol en un panel con su propio scroll que sigue la jugada (opción B). Cambio de diseño mayor; le quita sitio al árbol en pantallas pequeñas | Baja | Pendiente. Solo si A y C se quedan cortas |
+| Prueba de CLS de Estadísticas (e2e/estadisticas.e2e.ts): puede ser más tolerante, porque Estadísticas se va a rehacer (11 dic) | Baja | Pendiente |
+| Futuro Inicio de verdad (decidido 12 dic), cosa de final de producto y solo si es rápido: hiperresumen de la semana (repertorios y líneas aprendidas, racha, partidas jugadas y salidas del libro), rachas, logros, avatar, amigos, clases y novedades de la app | Baja | Más adelante |
 | Elo de los rivales de Lichess: 3 o 4 tramos de Elo sin ritmos, quizá elegido según el Elo de tus rivales (24 nov). El ritmo se descartó | Baja | Idea |
+
+Descartado el 14 dic: "Inicio: al pulsar un repertorio se pierde un clic" (Inicio ya no está) y la opción B del árbol en el móvil (tablero fijo y árbol en panel propio).
 
 ### Meta 1: me voy de ChessTempo
 
@@ -273,16 +263,16 @@ Casi cumplida (30 nov): Fer ya no estudia en ChessTempo, lo tiene de referencia.
 | Retoques: flechas del tablero visibles, Mis repertorios ordenados por color y alfabético, dos columnas en ordenador, quitar "Comprobar una partida" | Alta | Hecho (PR #29; blancas en crema y negras en marrón) |
 | Pasar los repertorios reales de Fer (Drive y CT) y sus partidas, y usarla a diario | Alta | En paralelo |
 | Probar toda la app en el móvil | Alta | En curso, con el uso real de Fer y los betatesters |
-| Partidas: rediseño con la cuenta real. Resumen calculado en el servidor (sin descargar todo cada vez), estadísticas de conjunto (dónde te sales y con qué jugada), tablero con la partida en el punto donde te saliste y miniatura de esa posición | Alta | 4. En curso (decidido el 23 nov). Estadísticas globales como sección propia del menú (como Hoy, Repertorios, Partidas, Ajustes), con filtros de ritmo, cuenta, fuente y temporada de julio a junio; por defecto, todo. Toda estadística de repertorio o de partida lleva un tablero pequeño con la posición de la que habla, que se amplía al pasar el ratón (o al tocarlo en el móvil). Partidas: lista por páginas desde el servidor y visor de partida en la desviación con "Entrenar esta posición". Orden: servidor (#67), tablero pequeño en estadísticas, visor, Estadísticas globales. Importar partidas OTB: ya veremos. |
-| Vista global de todos los repertorios: qué repasar más, rendimiento según Elo, desviaciones y huecos | Alta | 4. Con el rediseño de Partidas |
-| Guardar flechas en el estudio (planes e ideas en una posición) | Media | En curso: notas del plan por la posición, por fases (a base y lectura en el estudio, b escribir en el árbol, c escribir en el estudio); ver bitácora #77 |
+| Partidas: rediseño con la cuenta real. Resumen calculado en el servidor (sin descargar todo cada vez), estadísticas de conjunto (dónde te sales y con qué jugada), tablero con la partida en el punto donde te saliste y miniatura de esa posición | Alta | Hecho y sustituido: lista y resumen en el servidor (#67), Partidas pasa a Ajustes (#111) y Estadísticas en dos pestañas (#113) |
+| Vista global de todos los repertorios: qué repasar más, rendimiento según Elo, desviaciones y huecos | Alta | Fusionada en Estadísticas v2 (candidatas) |
+| Guardar flechas en el estudio (planes e ideas en una posición) | Media | Hecho: notas del plan con texto y flechas (#95, #97, #98) |
 | Editar y podar líneas (quitar, reordenar) y resúmenes para repasar solo lo podado | Alta | Hecho: menú de cada jugada con promover, borrar con deshacer y copiar (#65); ⭐ importante (se estudia antes, resaltado en el árbol, y "Lo importante" estudia solo eso: el resumen del repertorio) y sin estudiar (#66). Fer hará a mano el resumen de la Italiana desde la mini. |
 | Poner nombre a ramas | Baja | Pendiente |
 | Límite de jugadas nuevas al día, elegido por cada usuario | Baja | Pendiente |
 | Sonidos activables | Baja | Hecho (PR #45): grabaciones de PyChess y silenciar en Ajustes |
 | Rueda del ratón y atajos de teclado de Lichess | Baja | Pendiente |
 | Jugadas automáticas más rápidas lejos de la posición que toca | Baja | Hecho (PR #44) |
-| Posiciones comunes primero, con la frecuencia de Lichess, y prioridad de líneas elegida en el árbol (la columna priority ya existe en la base). Diferenciador directo | Alta | 3. En curso. Hecho: porcentajes del rival en el árbol y huecos (#51); lo visto con flecha estudiando cuenta en todos los dispositivos (#54); lo nuevo por frecuencia, que elige la línea más frecuente y la completa entera, con "cada línea" hasta el final, hasta una jugada o mientras sea frecuente (#55); nivel y ritmos de Lichess en Ajustes (#56, sustituido el 24 nov por un único nivel, todo Lichess, para no duplicar datos); lo que más te puede salir y no tienes, en Estadísticas (#57), calculado en el servidor (`uncovered_summary`) y para todos los repertorios a la vez o para uno (#76, a probar en producción). La frecuencia es de todo Lichess, contada sobre las partidas que entran en el repertorio. Prioridades de ramas: hecho con ⭐ (#66). |
+| Posiciones comunes primero, con la frecuencia de Lichess, y prioridad de líneas elegida en el árbol (la columna priority ya existe en la base). Diferenciador directo | Alta | Hecho: porcentajes del rival en el árbol y huecos (#51); lo visto con flecha estudiando cuenta en todos los dispositivos (#54); lo nuevo por frecuencia, que elige la línea más frecuente y la completa entera, con "cada línea" hasta el final, hasta una jugada o mientras sea frecuente (#55); nivel y ritmos de Lichess en Ajustes (#56, sustituido el 24 nov por un único nivel, todo Lichess, para no duplicar datos); lo que más te puede salir y no tienes, en Estadísticas (#57), calculado en el servidor (`uncovered_summary`) y para todos los repertorios a la vez o para uno (#76, a probar en producción). La frecuencia es de todo Lichess, contada sobre las partidas que entran en el repertorio. Prioridades de ramas: hecho con ⭐ (#66). |
 | Animación mientras se descargan partidas | Baja | Pendiente |
 | Colores en el árbol según cómo llevas cada jugada (aprendida, aprendiendo, sin ver, la fallas mucho) | Baja | Aparcado |
 
@@ -305,7 +295,7 @@ Para la prealfa basta entrar con Google. El enlace por email no les llegaría ha
 
 | Tarea | Prioridad | Estado |
 |---|---|---|
-| Profesor y alumnos: compartir repertorios y seguir el progreso | Alta | Pendiente |
+| Profesor y alumnos: compartir repertorios y seguir el progreso. Antes de abrir el compartir a más gente, revisar las políticas de miembros: hoy un propietario puede meter a cualquier usuario como miembro y, con altas y bajas repetidas, dejarle la caché de salidas siempre obsoleta (sin fuga de datos; 12 dic) | Alta | Pendiente |
 | Preparar una partida contra un rival cruzando su repertorio con el tuyo | Media | Pendiente |
 | Política de privacidad: nadie consulta datos de usuarios salvo para soporte y con permiso | Media | Pendiente |
 
@@ -341,6 +331,8 @@ PR 50 a 54 (22 y 23 nov): jugadas aprendidas comunes a todos los repertorios (#5
 
 PR 55 a 64 (23 nov): lo nuevo por frecuencia de Lichess y "cada línea" hasta el final, hasta una jugada o mientras sea frecuente (#55), nivel y ritmos de Lichess en Ajustes (#56), lo que más te puede salir y no tienes en Estadísticas, sin lo que tienes en otro repertorio (#57, #58), coordenadas del tablero (#59), aprendida al tercer acierto seguido (#60), ver en el árbol lleva al tablero (#61), ajustes en la cuenta (#62), pruebas automáticas (#63) y datos de Lichess descargados de madrugada en el servidor (#64).
 
+PR 65 a 118 (24 nov a 13 dic): editar y podar líneas con ⭐ importante y sin estudiar (#65, #66), partidas en el servidor (#67), un solo libro por color (#86), estadísticas sin saltos (#92), móvil al introducir (#93), notas del plan con flechas (#95, #97, #98), sin desplazamiento lateral (#100), trasposiciones en el árbol (#103), abrir al instante con la copia del móvil (#107), Inicio desactivado y Repasar todo en Mis repertorios (#109), entrenar rama con el camino previo (#110), Partidas en Ajustes (#111), Estadísticas en dos pestañas con salidas guardadas (#113), retoques (#114, #116, #117), bloquear repertorios sin posición inicial (#115) y "sin ver" en Estudio (#118).
+
 Copias de seguridad: las hacemos nosotros cada noche (el plan gratuito de Supabase no las tiene). El token de GitHub para Supabase caduca a los 90 días: cuando falle la Action con un error de autenticación, se genera otro con los mismos permisos y los dos proyectos.
 
 ## Roadmap v1 (histórico hasta el 19 de noviembre)
@@ -360,7 +352,7 @@ El paso 0 está publicado en [tabiya-two.vercel.app](https://tabiya-two.vercel.a
 
 **Pendientes**
 
-Cada idea nueva se apunta aquí con su prioridad y el paso donde va; se hace cuando llega ese paso.
+Histórico (14 dic): esta tabla ya no se usa. Lo que figura como pendiente está hecho o repetido en las metas del roadmap v2.
 
 | Idea | Prioridad | Paso | Estado |
 |---|---|---|---|
