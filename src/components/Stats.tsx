@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import {
-  gamesFacets, refreshGameExits, statsProgress, statsSummary, studySummary, uncoveredSummary, usePositionsProgress,
+  gamesFacets, refreshGameExits, statsProgress, statsSummary, studyStreak, type StudyStreak, studySummary, uncoveredSummary, usePositionsProgress,
   type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type UncoveredRow,
 } from '../lib/gamesStore';
 import { speedLabel, type Speed } from '../lib/games';
@@ -51,6 +51,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const [data, setData] = useState<StatsSummary | null>(null);
   const [prog, setProg] = useState<ProgressRow[] | null>(null);
   const [study, setStudy] = useState<StudySummary | null>(null);
+  const [streak, setStreak] = useState<StudyStreak | null | undefined>(undefined);
   const [uncovered, setUncovered] = useState<UncoveredRow[] | null>(null);
   const [facets, setFacets] = useState<{ accounts: string[]; speeds: Speed[] }>({ accounts: [], speeds: [] });
   const [reps, setReps] = useState<RepertoireSummary[]>([]);
@@ -153,6 +154,14 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
       .catch((e) => { if (live) setErr('estudio', msg(e)); });
     return () => { live = false; };
   }, [onGames, rid]);
+
+  // La racha es global (no depende del repertorio). Si falla, se oculta sin tocar el resto.
+  useEffect(() => {
+    if (onGames) return;
+    let live = true;
+    studyStreak().then((d) => { if (live) setStreak(d); }).catch(() => { if (live) setStreak(null); });
+    return () => { live = false; };
+  }, [onGames]);
 
   // "Lo importante": la regla de Fer sobre las filas que ya llegan (dónde te sales y falta en tu libro).
   const imp = useMemo(() => (data ? salidasImportantes([...data.mine, ...data.gaps]) : null), [data]);
@@ -432,6 +441,13 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
 
       {!onGames && (
         <div role="tabpanel" id="stats-panel-estudio" aria-labelledby="stats-tab-estudio">
+          {streak === undefined ? <Skeleton kind="cards" /> : streak && <div className="stats-racha">
+            <dl className="stats-cards">
+              <div><dt>{t('estadisticas.rachaActual')}</dt><dd>{t('estadisticas.rachaDias', { count: streak.current })}</dd></div>
+              <div><dt>{t('estadisticas.mejorRacha')}</dt><dd>{t('estadisticas.rachaDias', { count: streak.best })}</dd></div>
+            </dl>
+            {streak.current > 0 && !streak.today && <p className="muted small">{t('estadisticas.estudiaHoy')}</p>}
+          </div>}
           {st.progreso !== 'none' && <>
             <h3>{t('estadisticas.tuProgreso')}</h3>
             {!study ? <Skeleton kind="progreso" /> : (
