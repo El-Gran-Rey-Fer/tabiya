@@ -83,7 +83,9 @@ const toggles = (page: Page) => page.locator('.tree-toggle');
 test('solo está desplegada la bifurcación del camino actual y se abre a mano', async ({ page }) => {
   await mockData(page);
   await openRepertoire(page);
-  // Al entrar (sin jugada elegida) todo sale plegado, con el resumen de variantes.
+  // Sin camino elegido, la bifurcación tras 1.e4 sale plegada y 1.e4 la abre.
+  await expect(page.locator('.tree button', { hasText: 'e5' })).toHaveCount(0);
+  await move(page, 'e4');
   await move(page, 'e5');
   // Camino 1.e4 e5: la bifurcación de 1.e4 está abierta y se ve el arranque de c5.
   await expect(page.locator('.tree button', { hasText: 'c5' })).toHaveCount(1);
