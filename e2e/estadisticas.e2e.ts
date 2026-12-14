@@ -74,6 +74,7 @@ test('Estadísticas: el contenido no se mueve al cargar y cada pestaña carga lo
   await expect(sec.locator('.skeleton[aria-busy="true"]').first()).toBeVisible();
   // Estudio no ha pedido nada todavía
   expect(rpcs).not.toContain('study_summary');
+  expect(rpcs).not.toContain('study_streak');
 
   // 2. Llega lo lento. Con partidas, el orden de las secciones es el mismo.
   await expect(sec.locator('.sin-partidas, .stats-resumen').first()).toBeVisible({ timeout: 30_000 });
@@ -108,6 +109,8 @@ test('Estadísticas: el contenido no se mueve al cargar y cada pestaña carga lo
   expect(await y(ESTUDIO.progreso)).toBeLessThan(await y(ESTUDIO.repasos));
   expect(await y(ESTUDIO.repasos)).toBeLessThan(await y(ESTUDIO.fallas));
   expect(rpcs).toContain('study_summary');
+  expect(rpcs).toContain('study_streak');
+  await expect(sec.locator('.stats-racha dt', { hasText: 'Racha actual' })).toBeVisible();
   if (await sec.locator('.stats-progreso').count()) {
     await expect(sec.locator('.resumen-leyenda li', { hasText: 'Sin ver' })).toBeVisible();
     await expect(sec.locator('.resumen-leyenda li', { hasText: 'Total de posiciones' })).toBeVisible();

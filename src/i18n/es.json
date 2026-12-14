@@ -53,6 +53,11 @@
     "tuProgreso": "Tu progreso",
     "repasosTitulo": "Repasos por semana",
     "estaSemana": "Última semana",
+    "rachaActual": "Racha actual",
+    "mejorRacha": "Mejor racha",
+    "rachaDias_one": "{{count}} día",
+    "rachaDias_other": "{{count}} días",
+    "estudiaHoy": "Estudia hoy para no perder la racha",
     "loQueMasFallas": "Lo que más fallas",
     "ver": "Ver"
   },

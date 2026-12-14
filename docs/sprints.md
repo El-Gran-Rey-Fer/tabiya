@@ -20,7 +20,7 @@ Orden: primero lo que Fer usa cada día (árbol en el móvil); después Estadís
 1. PR 1: botón flotante que salta entre árbol y tablero y centra el árbol en la jugada actual (M, Sonnet). Hecho cuando: en el móvil, profundo en una línea, un toque lleva al tablero y otro vuelve a la jugada en el árbol. Con su prueba en Playwright.
 2. PR 2: plegar solas las ramas donde no estás, con opción de abrirlas a mano (M, Sonnet). Después de la PR 1, porque toca el mismo árbol. Hecho cuando: el árbol enseña abierta solo la línea actual y se puede desplegar cualquier rama.
 3. PR 3: nombre a las ramas (M, Sonnet, migración). Hecho cuando: se puede poner y cambiar el nombre de una rama en el árbol y se ve allí. Con su prueba.
-4. PR 4: guardar la racha de estudio (días seguidos) en el servidor y enseñarla en la pestaña Estudio (M, Sonnet, migración). Hecho cuando: la racha sale igual en dos dispositivos. Con su prueba.
+4. (HECHO 14 dic, #119) PR 4: guardar la racha de estudio (días seguidos) en el servidor y enseñarla en la pestaña Estudio (M, Sonnet, migración). Hecho cuando: la racha sale igual en dos dispositivos. Con su prueba.
 5. Sesión de diseño de Estadísticas v2 con Fer, sin código (su feedback del 12 dic, el del betatester, vista global y racha). Hecho cuando: el diseño está apuntado en la hoja de ruta.
 
 **Tareas de Fer:** decidir dónde va el botón y qué ramas se pliegan; nombrar sus ramas principales; cerrar el diseño de Estadísticas; probar en producción las notas del plan, Estadísticas (#113), "Entrenar esta rama" (#110) y "Ordenar por frecuencia"; oír el enroque en el móvil.
