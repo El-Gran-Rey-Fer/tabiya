@@ -1,6 +1,8 @@
-// Ajustes: el interruptor "Que mis partidas cuenten como repaso" está apagado por defecto, se enciende y se
-// recuerda. Los ajustes no se suben a la cuenta de prueba y no hay partidas por aplicar.
+// Ajustes: el interruptor "Que mis partidas cuenten como repaso" está encendido por defecto, se apaga y se vuelve a encender. Los ajustes no se suben a la cuenta de prueba y no hay partidas por aplicar.
 import { test, expect, type Page } from '@playwright/test';
+
+// Esta prueba parte de cero: sin ajustes guardados, para ver el valor por defecto.
+test.use({ storageState: { cookies: [], origins: [] } });
 
 async function stubRpc(page: Page) {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -14,25 +16,22 @@ async function stubRpc(page: Page) {
   return writes;
 }
 
-test('el interruptor de partidas como repaso empieza apagado, se enciende y se recuerda', async ({ page }) => {
+test('el interruptor de partidas como repaso empieza encendido, se apaga y se vuelve a encender', async ({ page }) => {
   const writes = await stubRpc(page);
   await page.goto('/');
   await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
   const box = page.getByLabel('Que mis partidas cuenten como repaso');
   await expect(box).toBeVisible();
+  await expect(box).toBeChecked();
+
+  await box.uncheck();
   await expect(box).not.toBeChecked();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tabiya-ajustes-estudio') ?? '{}').gamesCountAsReview)).toBe(false);
+  await expect.poll(() => writes.some((w) => w.includes('gamesCountAsReview'))).toBe(true);
 
   await box.check();
   await expect(box).toBeChecked();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tabiya-ajustes-estudio') ?? '{}').gamesCountAsReview)).toBe(true);
-  await expect.poll(() => writes.some((w) => w.includes('gamesCountAsReview'))).toBe(true);
-
-  await page.reload();
-  await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
-  await expect(page.getByLabel('Que mis partidas cuenten como repaso')).toBeChecked();
-
-  await page.getByLabel('Que mis partidas cuenten como repaso').uncheck();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tabiya-ajustes-estudio') ?? '{}').gamesCountAsReview)).toBe(false);
 });
 
 test('con partidas por aplicar y un fallo, Ajustes muestra cuántas faltan y que se reintentará', async ({ page }) => {
