@@ -626,6 +626,8 @@
   },
   "rama": {
     "rama": "Rama: {{name}}",
+    "contadorEstudio": "Estudio {{estudio}} de {{total}}",
+    "contadorPartidas": "partidas {{partidas}} de {{total}}",
     "cambiar": "Cambiar nombre de la rama",
     "poner": "Poner nombre a la rama",
     "titulo": "Nombrar la rama",

@@ -469,6 +469,20 @@ export async function loadCards(): Promise<Map<string, CardRow>> {
   return withQueued(cards);
 }
 
+/**
+ * Jugadas tuyas de este repertorio que han salido acertadas en tus partidas (claves cardKey).
+ * Sin conexión o con error, vacío.
+ */
+export async function loadGamesPlayed(repertoireId: string): Promise<Set<string>> {
+  try {
+    const { data, error } = await db().rpc('game_played_moves', { p_repertoire: repertoireId });
+    if (error || !Array.isArray(data)) return new Set();
+    return new Set((data as { epd: string; to_epd: string }[]).map((r) => cardKey(r.epd, r.to_epd)));
+  } catch {
+    return new Set();
+  }
+}
+
 async function fetchCards(): Promise<Map<string, CardRow>> {
   const out = new Map<string, CardRow>();
   for (let from = 0; ; from += 1000) {
