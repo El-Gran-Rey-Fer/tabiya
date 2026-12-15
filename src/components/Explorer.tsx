@@ -10,10 +10,10 @@ import { NoteEditor } from './NoteEditor';
 import { BranchName } from './BranchName';
 import { tapSquare, type Brush, type TapState } from '../lib/noteEdit';
 import { cardKey, type CardRow } from '../lib/srs';
-import { bookMovesAt, loadCards } from '../lib/store';
+import { bookMovesAt, bookPositionsAt, loadCards } from '../lib/store';
 import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan, marksOf } from '../lib/study';
-import { boardMove, branchChainFor, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
+import { boardMove, branchChainFor, epdAfter, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
 import { Icon } from './Icon';
 import { boardInView } from '../lib/saltoArbol';
@@ -541,12 +541,21 @@ function LichessMoves({ data, book, epd, color, repertoireId }: {
   useEffect(() => {
     let on = true;
     setElsewhere(new Map());
-    if (data && data.total >= 20) bookMovesAt(epd, color).then((list) => {
-      if (!on) return;
-      const m = new Map<string, string>();
-      for (const x of list) if (x.repertoireId !== repertoireId && !m.has(x.san)) m.set(x.san, x.name);
-      setElsewhere(m);
-    });
+    if (data && data.total >= 20) {
+      // Cada jugada del rival lleva a una posición: si esa posición está en otro repertorio, no es hueco.
+      const kids = new Map<string, string>();
+      for (const x of data.moves) { const e = epdAfter(epd, x.san); if (e) kids.set(e, x.san); }
+      Promise.all([bookMovesAt(epd, color), bookPositionsAt([...kids.keys()], color)]).then(([list, pos]) => {
+        if (!on) return;
+        const m = new Map<string, string>();
+        for (const x of list) if (x.repertoireId !== repertoireId && !m.has(x.san)) m.set(x.san, x.name);
+        for (const x of pos) {
+          const san = kids.get(x.epd);
+          if (san && x.repertoireId !== repertoireId && !m.has(san)) m.set(san, x.name);
+        }
+        setElsewhere(m);
+      });
+    }
     return () => { on = false; };
   }, [epd, color, repertoireId, !!data]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!data) return null;
