@@ -7,7 +7,7 @@ begin;
 set local statement_timeout = '120s';
 do $$
 declare
-  u uuid; n_games int; n_pos bigint; t0 timestamptz; r jsonb; b boolean; c int;
+  u uuid; n_games int; n_pos bigint; t0 timestamptz; r jsonb; b boolean; c int; rr record;
 begin
   select g.user_id, count(*) into u, n_games from public.games g group by g.user_id order by count(*) desc limit 1;
   select count(*) into n_pos from public.game_positions p join public.games g on g.id = p.game_id where g.user_id = u;
@@ -33,6 +33,22 @@ begin
   raise notice 'stats_progress tarda=%', clock_timestamp() - t0;
   t0 := clock_timestamp(); r := public.study_summary('{}'::jsonb);
   raise notice 'study_summary tarda=%', clock_timestamp() - t0;
+  t0 := clock_timestamp(); r := public.uncovered_summary('{}'::jsonb);
+  raise notice 'uncovered_summary(todos) tarda=%', clock_timestamp() - t0;
+  t0 := clock_timestamp(); r := public.games_facets()::jsonb;
+  raise notice 'games_facets tarda=%', clock_timestamp() - t0;
+  for rr in select id from public.repertoires where user_id = u order by id loop
+    t0 := clock_timestamp(); r := public.uncovered_summary(jsonb_build_object('repertoire', rr.id));
+    raise notice 'uncovered_summary(rep) tarda=%', clock_timestamp() - t0;
+    t0 := clock_timestamp(); r := public.study_summary(jsonb_build_object('repertoire', rr.id));
+    raise notice 'study_summary(rep) tarda=%', clock_timestamp() - t0;
+    t0 := clock_timestamp(); r := public.stats_summary(jsonb_build_object('repertoire', rr.id));
+    raise notice 'stats_summary(rep) tarda=%', clock_timestamp() - t0;
+  end loop;
+  begin
+    t0 := clock_timestamp(); r := public.study_streak('Europe/Madrid')::jsonb;
+    raise notice 'study_streak tarda=%', clock_timestamp() - t0;
+  exception when others then raise notice 'study_streak error=%', sqlerrm; end;
   t0 := clock_timestamp(); select count(*) into c from public.my_games();
   raise notice 'my_games filas=% tarda=%', c, clock_timestamp() - t0;
   begin
