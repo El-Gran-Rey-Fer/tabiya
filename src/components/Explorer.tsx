@@ -8,9 +8,10 @@ import { Modal } from './Modal';
 import { PositionStats } from './PositionStats';
 import { NoteEditor } from './NoteEditor';
 import { BranchName } from './BranchName';
+import { useStudySettings } from '../lib/useStudySettings';
 import { tapSquare, type Brush, type TapState } from '../lib/noteEdit';
 import { cardKey, type CardRow } from '../lib/srs';
-import { bookMovesAt, bookPositionsAt, loadCards } from '../lib/store';
+import { bookMovesAt, bookPositionsAt, loadCards, loadGameResults } from '../lib/store';
 import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, branchChainFor, epdAfter, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
@@ -69,6 +70,16 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
       setCardsError(t('explorador.errorRepasos', { error: e instanceof Error ? e.message : String(e) }));
     });
   }, [repertoireId, t]);
+  // Jugadas acertadas en partidas (solo si el ajuste está encendido).
+  const [studySettings] = useStudySettings();
+  const gamesOn = studySettings.gamesCountAsReview;
+  const [gamesPlayed, setGamesPlayed] = useState<Map<string, { ok: number; fail: number }> | null>(null);
+  useEffect(() => {
+    if (!repertoireId || !gamesOn) { setGamesPlayed(null); return; }
+    let live = true;
+    void loadGameResults().then((s) => { if (live) setGamesPlayed(s); });
+    return () => { live = false; };
+  }, [repertoireId, gamesOn]);
   // Datos de Lichess (qué juegan los rivales): un extra que llega poco a poco.
   const [lichess, setLichess] = useState<Map<string, ExplorerData>>(new Map());
   const [lichessState, setLichessState] = useState<{ done: number; total: number; stop?: FetchStop } | null>(null);
@@ -282,6 +293,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
     [tree, base.id],
   );
 
+
   const childId = (uci: string) => (base.id ? `${base.id} ${uci}` : uci);
   const resetBoard = () => setTick((t) => t + 1);
 
@@ -422,7 +434,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
           )}
           {/* Los datos son de tu jugada: de la posición desde la que la juegas. */}
           {cardsError && node.move?.ours && <p className="error">{cardsError}</p>}
-          {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} epd={node.move.from} to={node.move.to} card={cards.get(cardKey(node.move.from, node.move.to))} />}
+          {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} epd={node.move.from} to={node.move.to} card={cards.get(cardKey(node.move.from, node.move.to))} games={gamesPlayed?.get(cardKey(node.move.from, node.move.to))} gamesOn={gamesOn && gamesPlayed !== null} />}
           {repertoireId && base.epd.split(' ')[1] !== (rep.color === 'white' ? 'w' : 'b') && (
             <LichessMoves data={lichess.get(base.epd)} book={base.children.map((c) => c.move!.san)} epd={base.epd} color={rep.color} repertoireId={repertoireId} onOpenOther={onOpenOther} />
           )}
