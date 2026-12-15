@@ -3,15 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import { RepasoProgreso } from './RepasoProgreso';
 import {
-  gamesFacets, refreshGameExits, refreshUncovered, statsProgress, statsSummary, studyStreak, type StudyStreak, studySummary, uncoveredSummary, usePositionsProgress, useGamesReviewProgress,
-  type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type UncoveredRow,
+  gamesFacets, refreshGameExits, refreshUncovered, statsExitSplit, statsProgress, statsSummary, studyStreak, type StudyStreak, studySummary, uncoveredSummary, usePositionsProgress, useGamesReviewProgress,
+  type ExitSplitRow, type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type UncoveredRow,
 } from '../lib/gamesStore';
 import { speedLabel, type Speed } from '../lib/games';
 import { epdToFen, listRepertoires, loadRepertoire, type RepertoireSummary } from '../lib/store';
 import type { Repertoire } from '../lib/repertoire';
 import { buildTree, lineText, type Tree } from '../lib/tree';
 import { loadOpenings } from '../lib/openings';
-import { avgElo, bookMoves, openingOf, openingsTable, pctOf, PERIODS, periodLabel, periodLabelOf, score, type Period } from '../lib/stats';
+import { EXIT_CASES, exitLines, openingOf, openingsTable, PERIODS, periodLabel, periodLabelOf, score, type Period } from '../lib/stats';
 import { puntuacion, salidasImportantes } from '../lib/salidasImportantes';
 import { fmtSan } from '../lib/notation';
 import { MiniBoard, type MiniArrow } from './MiniBoard';
@@ -25,7 +25,6 @@ import { useOpenAt } from './PickRepertoire';
 
 const ALL: StatsFilters = { account: '', speed: '', source: '', season: '', repertoire: '' };
 const seasonLabel = (y: number) => `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
-const pct = (n: number, d: number, none: string) => (d ? `${Math.round((n / d) * 100)} %` : none);
 const TABS: Tab[] = ['partidas', 'estudio'];
 
 /**
@@ -48,9 +47,10 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ partidas: null, estudio: null });
   const [filters, setFilters] = useState<StatsFilters>(ALL);
   const rid = fixed ?? filters.repertoire ?? '';
-  const [period, setPeriod] = useState<Period>('season');
+  const [period, setPeriod] = useState<Period>('month');
   const [data, setData] = useState<StatsSummary | null>(null);
   const [prog, setProg] = useState<ProgressRow[] | null>(null);
+  const [split, setSplit] = useState<ExitSplitRow[] | null>(null);
   const [study, setStudy] = useState<StudySummary | null>(null);
   const [streak, setStreak] = useState<StudyStreak | null | undefined>(undefined);
   const [uncovered, setUncovered] = useState<UncoveredRow[] | null>(null);
@@ -61,6 +61,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const [failed, setFailed] = useState<Set<string>>(new Set());
   const requested = useRef(new Set<string>());
   const progKey = useRef('');
+  const splitKey = useRef('');
   const uncoveredKey = useRef<string | null>(null);
   const studyKey = useRef<string | null>(null);
   const partidasOpened = useRef(false);
@@ -143,6 +144,17 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
       .catch((e) => { if (live) setErr('evolucion', msg(e)); });
     return () => { live = false; };
   }, [onGames, account, speed, source, rid, period, fill.reloads, exitsTick]);
+  // Cómo salen las partidas del libro: respeta todos los filtros, también la temporada.
+  useEffect(() => {
+    if (!onGames) return;
+    let live = true;
+    const key = JSON.stringify([account, speed, source, season, rid]);
+    if (splitKey.current !== key) { setSplit(null); setErr('salidasSplit', null); }
+    statsExitSplit({ account, speed, source, season, repertoire: rid })
+      .then((d) => { if (live) { splitKey.current = key; setSplit(d); setErr('salidasSplit', null); } })
+      .catch((e) => { if (live) setErr('salidasSplit', msg(e)); });
+    return () => { live = false; };
+  }, [onGames, account, speed, source, season, rid, fill.reloads, exitsTick]);
   // Lo que no cubres es de Partidas; el estudio, de Estudio. Al volver a una pestaña con el mismo repertorio se queda lo que había.
   // Se enseña lo guardado. Si no está al día se recalcula, pero solo cuando el resumen y la evolución ya han
   // llegado y no se están refrescando las salidas, para no competir con ellos por el tiempo del servidor.
@@ -269,14 +281,11 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   };
 
   const total = data?.total;
-  const withBook = total?.with_book ?? 0;
   const plan = statsPlan({
     tab, games: total ? total.games : null, prog: !!prog, openings: !!openings, study: !!study,
     failed: { resumen: !!errs.resumen, evolucion: !!errs.evolucion, estudio: !!errs.estudio },
   });
   const st = Object.fromEntries(plan.map((p) => [p.id, p.state])) as Record<SectionId, SectionState>;
-  const totalPct = total ? score(total) : undefined;
-  const colorRow = (k: 'white' | 'black') => data?.byColor.find((x) => x.key === k);
   const weeksTotal = study?.weeks.reduce((n, w) => n + w.reviews, 0) ?? 0;
   const lastWeek = study?.weeks[study.weeks.length - 1];
 
@@ -333,64 +342,37 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
           {/* Las secciones, siempre en este orden y con su título desde el primer pintado (ver statsLayout.ts). */}
           {st.comoTeVa !== 'none' && <>
             <h3>{t('estadisticas.comoTeVa')}</h3>
-            {!data || !total ? <Skeleton kind="cards" /> : (
-              <div className="stats-resumen">
-                <div className="resumen-grande">
-                  <div className="resumen-num">
-                    <strong>{totalPct === undefined ? none : `${totalPct} %`}</strong>
-                    <span className="muted">{t('estadisticas.puntuacionGrande')} · {t('grafico.partidas', { count: total.games })}</span>
-                  </div>
-                  <StackBar label={t('estadisticas.ganasTablasPierdes')} parts={[{ cls: 'win', value: total.win }, { cls: 'draw', value: total.draw }, { cls: 'loss', value: total.loss }]} />
-                  <ul className="resumen-leyenda">
-                    <li><span className="dot win" />{t('estadisticas.ganas', { pct: pctOf(total.win, total.games) ?? none })}</li>
-                    <li><span className="dot draw" />{t('estadisticas.tablas', { pct: pctOf(total.draw, total.games) ?? none })}</li>
-                    <li><span className="dot loss" />{t('estadisticas.pierdes', { pct: pctOf(total.loss, total.games) ?? none })}</li>
-                  </ul>
-                </div>
-                <dl className="stats-cards stats-colores">
-                  {(['white', 'black'] as const).map((k) => {
-                    const x = colorRow(k);
-                    return (
-                      <div key={k}>
-                        <dt>{t(`estadisticas.${k === 'white' ? 'blancas' : 'negras'}`)}</dt>
-                        <dd>{x && score(x) !== undefined ? `${score(x)} %` : none}</dd>
-                        <span className="muted small">{t('grafico.partidas', { count: x?.games ?? 0 })}</span>
-                      </div>
-                    );
-                  })}
-                </dl>
-                <dl className="stats-libro">
-                  <div><dt>{t('stats.eloRival')}</dt><dd>{avgElo(total.elo_sum, total.elo_n) ?? none}</dd></div>
-                  {withBook > 0 && <>
-                    <div><dt>{t('stats.enLibro')}</dt><dd>{t('stats.enLibroValor', { value: numero(bookMoves(total.book_plies / withBook), { maximumFractionDigits: 1 }) })}</dd></div>
-                    <div><dt>{t('stats.teSaliste')}</dt><dd>{numero(total.mine)} ({pct(total.mine, withBook, none)})</dd></div>
-                    <div><dt>{t('stats.seSalio')}</dt><dd>{numero(total.gap)} ({pct(total.gap, withBook, none)})</dd></div>
-                    <div><dt>{t('stats.finPrep')}</dt><dd>{numero(total.end)} ({pct(total.end, withBook, none)})</dd></div>
-                    <div><dt>{t('stats.dentro')}</dt><dd>{numero(total.inside)} ({pct(total.inside, withBook, none)})</dd></div>
-                  </>}
-                </dl>
-              </div>
+            {!split ? <Skeleton kind="cards" /> : (
+              <ul className="salidas-split">
+                {exitLines(split).map((l) => (
+                  <li key={l.key} className={`salida-fila ${l.key}`}>
+                    <div className="salida-cab">
+                      <strong>{t(`stats.salida.${l.key}`)}</strong>
+                      <span className="salida-pct">{t('stats.pctPartidas', { pct: l.pct })}</span>
+                    </div>
+                    <StackBar label={t(`stats.salida.${l.key}`)} parts={[{ cls: 'win', value: l.win }, { cls: 'draw', value: l.draw }, { cls: 'loss', value: l.loss }]} />
+                    <span className="muted small">{l.points === undefined ? none : t('stats.pctPuntos', { pct: l.points })}</span>
+                  </li>
+                ))}
+              </ul>
             )}
           </>}
 
           {st.evolucion !== 'none' && <>
             <h3>{t('stats.mejoras')}</h3>
-            <div className="games-filters">
+            <div className="games-filters" role="group" aria-label={t('stats.evolucionPeriodo')}>
               {PERIODS.map((p) => (
-                <button key={p} className={p === period ? 'primary' : ''} onClick={() => setPeriod(p)}>{periodLabel(p)}</button>
+                <button key={p} className={p === period ? 'primary' : ''} aria-pressed={p === period} onClick={() => setPeriod(p)}>{periodLabel(p)}</button>
               ))}
-              <span className="muted">{t('stats.huecos')}</span>
             </div>
             {st.evolucion === 'skeleton' ? <Skeleton kind="evolucion" /> : !prog ? null : prog.length < 2 ? (
               <p className="muted sin-periodos">{speed ? t(`stats.faltanPeriodosRitmo.${period}`) : t(`stats.faltanPeriodos.${period}`)}</p>
             ) : (
               <div className="pcharts">
-                <ProgressChart title={t('stats.gTeSaliste')} hint={t('stats.gTeSalisteHint')} unit=" %" max={100}
-                  points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p.mine_pct ?? undefined, n: p.games }))} />
-                <ProgressChart title={t('stats.gEnLibro')} hint={t('stats.gEnLibroHint')}
-                  points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p.book_plies === null ? undefined : Math.round(bookMoves(p.book_plies) * 10) / 10, n: p.games }))} />
-                <ProgressChart title={t('stats.gPuntuacion')} hint={t('stats.gPuntuacionHint')} unit=" %" max={100}
-                  points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: score(p), n: p.games }))} />
+                {EXIT_CASES.map((k) => (
+                  <ProgressChart key={k} tone={k} title={t(`stats.salida.${k}`)}
+                    points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p[`${k}_pct`] ?? undefined, n: p.games }))} />
+                ))}
               </div>
             )}
           </>}

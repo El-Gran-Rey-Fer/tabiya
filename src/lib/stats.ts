@@ -59,13 +59,47 @@ export function openingsTable(
 
 // --- Evolución en el tiempo --------------------------------------------------
 
-export type Period = 'quarter' | 'season' | 'year';
-export const PERIODS: Period[] = ['quarter', 'season', 'year'];
+export type Period = 'month' | 'quarter';
+export const PERIODS: Period[] = ['month', 'quarter'];
 export const periodLabel = (p: Period) => t(`periodo.${p}`);
 
-/** Etiqueta de un periodo a partir de su clave, la que da el servidor: "2025-1" (trimestre), "2024" (temporada de julio a junio, 2024-25) o "2025" (año). */
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'] as const;
+/** Etiqueta de un periodo a partir de su clave, la que da el servidor: "2025-03" (mes) o "2025-1" (trimestre). */
 export function periodLabelOf(key: string, p: Period): string {
-  if (p === 'quarter') { const [year, q] = key.split('-'); return t('stats.trimestre', { year: Number(year), q: Number(q) }); }
-  if (p === 'season') { const start = Number(key); return `${start}-${String((start + 1) % 100).padStart(2, '0')}`; }
-  return key;
+  const [year, n] = key.split('-');
+  if (p === 'month') return t('stats.mesCorto', { mes: t(`stats.meses.${MESES[Number(n) - 1] ?? 'ene'}`), year: String(Number(year) % 100).padStart(2, '0') });
+  return t('stats.trimestre', { year: Number(year), q: Number(n) });
+}
+
+// --- Cómo salen tus partidas del libro --------------------------------------------------------
+
+export type ExitCase = 'end' | 'gap' | 'mine';
+/** Orden de las filas del bloque, el mismo de las minigráficas. */
+export const EXIT_CASES: ExitCase[] = ['end', 'gap', 'mine'];
+export interface ExitLine { key: ExitCase; games: number; win: number; draw: number; loss: number; pct: number; points: number | undefined }
+
+/** Puntos en %: ganada 1, tablas ½ (sobre las partidas con resultado). Es la misma cuenta que score(). */
+export const pointsPct = score;
+
+/**
+ * Reparte 100 entre las partes con el método del resto mayor: cada % es entero y suman exactamente 100
+ * (si hay partidas). Sin partidas, todo 0.
+ */
+export function percentsSumming100(counts: number[]): number[] {
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (total <= 0) return counts.map(() => 0);
+  const exact = counts.map((c) => (c / total) * 100);
+  const out = exact.map(Math.floor);
+  let rest = 100 - out.reduce((a, b) => a + b, 0);
+  const order = exact.map((e, i) => ({ i, frac: e - Math.floor(e) })).sort((a, b) => b.frac - a.frac || a.i - b.i);
+  for (const { i } of order) { if (rest <= 0) break; out[i]++; rest--; }
+  return out;
+}
+
+/** Las tres filas del bloque (siempre, en orden), con su % de partidas (suman 100) y sus puntos. Lo que no llega o no es de ningún caso (null) no cuenta. */
+export function exitLines(rows: { key: string; games: number; win: number; draw: number; loss: number }[]): ExitLine[] {
+  const by = (k: ExitCase) => rows.find((r) => r.key === k) ?? { key: k, games: 0, win: 0, draw: 0, loss: 0 };
+  const sel = EXIT_CASES.map(by);
+  const pcts = percentsSumming100(sel.map((r) => r.games));
+  return sel.map((r, i) => ({ key: r.key as ExitCase, games: r.games, win: r.win, draw: r.draw, loss: r.loss, pct: pcts[i], points: score(r) }));
 }
