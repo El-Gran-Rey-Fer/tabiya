@@ -665,3 +665,6 @@ p.small, span.small { font-size: 0.85rem; }
 @keyframes skeleton-pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .stats .ph { animation: none; } }
 .stats-racha .estudia-hoy { min-height: 1.4em; margin: 6px 0 0; }
+/* Con 12 semanas en el móvil las fechas no caben todas: las barras se encogen y solo se rotula una de cada dos */
+.week-bar { min-width: 0; }
+@media (max-width: 640px) { .week-bar:nth-child(even) span { visibility: hidden; } }
