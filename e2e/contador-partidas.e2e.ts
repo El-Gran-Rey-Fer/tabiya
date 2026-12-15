@@ -1,4 +1,4 @@
-// Ficha de la jugada: con el ajuste de partidas encendido sale "En partidas" (solo en jugadas tuyas).
+// Ficha de la jugada: con el ajuste de partidas encendido sale "Aciertos en partidas" (solo en jugadas tuyas).
 // Los datos se sustituyen en el navegador (page.route) y lo que se sube no llega a la cuenta de prueba.
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { Chess } from 'chessops/chess';
@@ -89,43 +89,43 @@ async function openRepertoire(page: Page) {
 
 const move = (page: Page, san: string) => page.locator('.tree button', { hasText: san }).first().click();
 
-test('con el ajuste de partidas apagado no sale "En partidas"', async ({ page }) => {
+test('con el ajuste de partidas apagado no sale "Aciertos en partidas"', async ({ page }) => {
   await mockData(page, false);
   await openRepertoire(page);
   await move(page, 'e4');
   await expect(page.locator('.pos-stats').first()).toBeVisible();
-  await expect(page.getByText('En partidas')).toHaveCount(0);
+  await expect(page.getByText('Aciertos en partidas')).toHaveCount(0);
 });
 
 test('con el ajuste encendido sale el porcentaje de partidas junto a los aciertos', async ({ page }) => {
   await mockData(page, true);
   await openRepertoire(page);
   await move(page, 'e4');
-  await expect(page.locator('.pos-breakdown')).toContainText('En partidas: 3 de 4 (75 %)');
-  await expect(page.locator('.pos-breakdown')).toContainText('En estudio: 1 de 1 (100 %)');
+  await expect(page.locator('.pos-stats div', { hasText: 'Aciertos en partidas' })).toContainText('75 % (3/4)');
+  await expect(page.locator('.pos-stats div', { hasText: 'Aciertos en estudio' })).toContainText('100 % (1/1)');
 });
 
-test('en una jugada del rival no sale "En partidas"', async ({ page }) => {
+test('en una jugada del rival no sale "Aciertos en partidas"', async ({ page }) => {
   await mockData(page, true);
   await openRepertoire(page);
   await move(page, 'e4');
   await move(page, 'e5');
-  await expect(page.getByText('En partidas')).toHaveCount(0);
+  await expect(page.getByText('Aciertos en partidas')).toHaveCount(0);
 });
 
-test('con el ajuste encendido y sin partidas en esa jugada, el desglose dice 0 de 0 en partidas', async ({ page }) => {
+test('con el ajuste encendido y sin partidas en esa jugada, las partidas salen 0/0', async ({ page }) => {
   await mockData(page, true);
   await openRepertoire(page);
   await move(page, 'e4');
   await move(page, 'e5');
   await move(page, 'Nf3');
-  await expect(page.locator('.pos-breakdown')).toContainText('En partidas: 0 de 0');
+  await expect(page.locator('.pos-stats div', { hasText: 'Aciertos en partidas' })).toContainText('0 % (0/0)');
 });
 
-test('si no se pueden leer las partidas, el desglose no sale', async ({ page }) => {
+test('si no se pueden leer las partidas, la fila de partidas no sale', async ({ page }) => {
   await mockData(page, true, true);
   await openRepertoire(page);
   await move(page, 'e4');
   await expect(page.locator('.pos-stats').first()).toBeVisible();
-  await expect(page.getByText('En partidas')).toHaveCount(0);
+  await expect(page.getByText('Aciertos en partidas')).toHaveCount(0);
 });
