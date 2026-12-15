@@ -7,5 +7,5 @@ export function positionStatsView(
   const gamesTotal = games ? games.ok + games.fail : 0;
   const studyOk = Math.max(0, (card?.successes ?? 0) - gamesOk);
   const studyTotal = studyOk + (card?.failures ?? 0);
-  return { studyOk, studyTotal, gamesOk, gamesTotal };
+  return { studyOk, studyTotal, gamesOk, gamesTotal, totalOk: studyOk + gamesOk, total: studyTotal + gamesTotal };
 }

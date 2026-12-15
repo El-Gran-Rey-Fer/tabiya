@@ -16,32 +16,33 @@ export function PositionStats({ card, san, epd, to, games, gamesOn }: { card: Ca
     <p className="muted pos-failed">{t('posicion.fallasCon', { list: failed.map((f) => (f.count > 1 ? `${fmtSan(f.san)} ×${f.count}` : fmtSan(f.san))).join(' · ') })}</p>
   );
   const v = positionStatsView(card, games);
-  // Con el ajuste encendido la fila sale siempre en tus jugadas; sin partidas, lo dice.
-  const gamesRow = (gamesOn || (games && v.gamesTotal > 0)) && (
-    <div><dt>{t('posicion.aciertosPartidas')}</dt><dd>{v.gamesTotal > 0
-      ? t('posicion.aciertosValor', { pct: Math.round((v.gamesOk / v.gamesTotal) * 100), ok: v.gamesOk, total: v.gamesTotal })
-      : t('posicion.sinPartidas')}</dd></div>
+  // Con el ajuste encendido y con partidas jugadas, una línea pequeña separa partidas y estudio.
+  const pctOf = (ok: number, total: number) => Math.round((ok / total) * 100);
+  const part = (label: string, ok: number, total: number) => t('posicion.desglosePartes', { label, ok, total, pct: pctOf(ok, total) });
+  const breakdown = gamesOn && v.gamesTotal > 0 && (
+    <p className="muted pos-breakdown">{part(t('posicion.enPartidas'), v.gamesOk, v.gamesTotal)}{v.studyTotal > 0 && <> · {part(t('posicion.enEstudio'), v.studyOk, v.studyTotal)}</>}</p>
   );
   if (!card || isNew(card))
     return (<>
       <p className="muted pos-stats">{card?.failures ? t('posicion.sinAcertar', { san: fmtSan(san), count: card.failures }) : t('posicion.sinEstudiar', { san: fmtSan(san) })}</p>
-      {gamesRow && <dl className="pos-stats">{gamesRow}</dl>}
+      {breakdown}
       {failedLine}
     </>);
-  const total = v.studyTotal;
-  const pct = total ? Math.round((v.studyOk / total) * 100) : 0;
+  const shown = gamesOn ? { ok: v.totalOk, total: v.total } : { ok: v.studyOk, total: v.studyTotal };
+  const total = shown.total;
+  const pct = total ? pctOf(shown.ok, total) : 0;
   const last = card.fsrs?.last_review ? new Date(card.fsrs.last_review) : undefined;
   const next = dueOf(card);
   return (<>
     <dl className="pos-stats">
       <div className="pos-stats-title"><dt>{t('posicion.tuJugada')}</dt><dd><strong>{fmtSan(san)}</strong></dd></div>
-      <div><dt>{t('posicion.aciertos')}</dt><dd>{total ? t('posicion.aciertosValor', { pct, ok: v.studyOk, total }) : t('posicion.vista')}</dd></div>
-      {gamesRow}
+      <div><dt>{t('posicion.aciertos')}</dt><dd>{total ? t('posicion.aciertosValor', { pct, ok: shown.ok, total }) : t('posicion.vista')}</dd></div>
       <div><dt>{t('posicion.ultimaVez')}</dt><dd>{last ? relative(last) : t('comun.sinDato')}</dd></div>
       <div><dt>{t('posicion.seguidos')}</dt><dd>{numero(card.streak)}</dd></div>
       <div><dt>{t('posicion.proximo')}</dt><dd>{relative(next)}</dd></div>
       <div><dt>{t('posicion.estado')}</dt><dd>{isLearned(card) ? t('posicion.aprendida') : t('posicion.aprendiendo')}</dd></div>
     </dl>
+    {breakdown}
     {failedLine}
   </>);
 }

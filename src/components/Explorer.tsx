@@ -75,7 +75,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   useEffect(() => {
     if (!repertoireId || !gamesOn) { setGamesPlayed(null); return; }
     let live = true;
-    void loadGameResults(repertoireId).then((s) => { if (live) setGamesPlayed(s); });
+    void loadGameResults().then((s) => { if (live) setGamesPlayed(s); });
     return () => { live = false; };
   }, [repertoireId, gamesOn]);
   // Datos de Lichess (qué juegan los rivales): un extra que llega poco a poco.

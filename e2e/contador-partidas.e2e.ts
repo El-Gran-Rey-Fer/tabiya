@@ -1,4 +1,4 @@
-// Ficha de la jugada: con el ajuste de partidas encendido sale "Aciertos en partidas" (solo en jugadas tuyas).
+// Ficha de la jugada: con el ajuste de partidas encendido sale "En partidas" (solo en jugadas tuyas).
 // Los datos se sustituyen en el navegador (page.route) y lo que se sube no llega a la cuenta de prueba.
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { Chess } from 'chessops/chess';
@@ -63,7 +63,7 @@ async function mockData(page: Page, gamesOn: boolean, gamesFail = false) {
   await page.route(/\/rest\/v1\/move_cards\?/, only(() => true, [
     { epd: first.from_epd, to_epd: first.to_epd, fsrs: null, due: '2026-12-01T00:00:00Z', successes: 4, failures: 0, streak: 1, seen_at: null },
   ]));
-  await page.route(/\/rest\/v1\/rpc\/game_move_results/, (route) => {
+  await page.route(/\/rest\/v1\/rpc\/game_move_totals/, (route) => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
     if (gamesFail) return route.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: JSON.stringify({ message: 'Could not find the function' }) });
@@ -89,42 +89,43 @@ async function openRepertoire(page: Page) {
 
 const move = (page: Page, san: string) => page.locator('.tree button', { hasText: san }).first().click();
 
-test('con el ajuste de partidas apagado no sale "Aciertos en partidas"', async ({ page }) => {
+test('con el ajuste de partidas apagado no sale "En partidas"', async ({ page }) => {
   await mockData(page, false);
   await openRepertoire(page);
   await move(page, 'e4');
   await expect(page.locator('.pos-stats').first()).toBeVisible();
-  await expect(page.getByText('Aciertos en partidas')).toHaveCount(0);
+  await expect(page.getByText('En partidas')).toHaveCount(0);
 });
 
 test('con el ajuste encendido sale el porcentaje de partidas junto a los aciertos', async ({ page }) => {
   await mockData(page, true);
   await openRepertoire(page);
   await move(page, 'e4');
-  await expect(page.locator('.pos-stats div', { hasText: 'Aciertos en partidas' })).toContainText('75 % (3/4)');
+  await expect(page.locator('.pos-breakdown')).toContainText('En partidas: 3 de 4 (75 %)');
+  await expect(page.locator('.pos-breakdown')).toContainText('En estudio: 1 de 1 (100 %)');
 });
 
-test('en una jugada del rival no sale "Aciertos en partidas"', async ({ page }) => {
+test('en una jugada del rival no sale "En partidas"', async ({ page }) => {
   await mockData(page, true);
   await openRepertoire(page);
   await move(page, 'e4');
   await move(page, 'e5');
-  await expect(page.getByText('Aciertos en partidas')).toHaveCount(0);
+  await expect(page.getByText('En partidas')).toHaveCount(0);
 });
 
-test('con el ajuste encendido y sin partidas en esa jugada, la fila dice "Sin partidas"', async ({ page }) => {
+test('con el ajuste encendido y sin partidas en esa jugada, no sale el desglose', async ({ page }) => {
   await mockData(page, true);
   await openRepertoire(page);
   await move(page, 'e4');
   await move(page, 'e5');
   await move(page, 'Nf3');
-  await expect(page.locator('.pos-stats div', { hasText: 'Aciertos en partidas' })).toContainText('Sin partidas');
+  await expect(page.locator('.pos-breakdown')).toHaveCount(0);
 });
 
-test('si no se pueden leer las partidas, la fila no sale (no se afirma "Sin partidas")', async ({ page }) => {
+test('si no se pueden leer las partidas, el desglose no sale', async ({ page }) => {
   await mockData(page, true, true);
   await openRepertoire(page);
   await move(page, 'e4');
   await expect(page.locator('.pos-stats').first()).toBeVisible();
-  await expect(page.getByText('Aciertos en partidas')).toHaveCount(0);
+  await expect(page.getByText('En partidas')).toHaveCount(0);
 });
