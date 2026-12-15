@@ -1,6 +1,9 @@
 // Ajustes: el interruptor "Que mis partidas cuenten como repaso" está encendido por defecto, se apaga y se vuelve a encender. Los ajustes no se suben a la cuenta de prueba y no hay partidas por aplicar.
 import { test, expect, type Page } from '@playwright/test';
 
+// Esta prueba parte de cero: sin ajustes guardados, para ver el valor por defecto.
+test.use({ storageState: { cookies: [], origins: [] } });
+
 async function stubRpc(page: Page) {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   const writes: string[] = [];
