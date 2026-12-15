@@ -1,4 +1,4 @@
-// Contador de rama: "Estudio X de Y" y, con el ajuste de partidas encendido, "partidas X de Y".
+// Ficha de la jugada: con el ajuste de partidas encendido sale "Aciertos en partidas" (solo en jugadas tuyas).
 // Los datos se sustituyen en el navegador (page.route) y lo que se sube no llega a la cuenta de prueba.
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { Chess } from 'chessops/chess';
@@ -62,12 +62,12 @@ async function mockData(page: Page, gamesOn: boolean) {
   // Sin tarjetas: la primera jugada es nueva (sale con su flecha). Y los repasos no se suben.
   const first = rows[0];
   await page.route(/\/rest\/v1\/move_cards\?/, only(() => true, [
-    { epd: first.from_epd, to_epd: first.to_epd, fsrs: null, due: '2026-12-01T00:00:00Z', successes: 1, failures: 0, streak: 1, seen_at: null },
+    { epd: first.from_epd, to_epd: first.to_epd, fsrs: null, due: '2026-12-01T00:00:00Z', successes: 4, failures: 0, streak: 1, seen_at: null },
   ]));
-  await page.route(/\/rest\/v1\/rpc\/game_played_moves/, (route) => {
+  await page.route(/\/rest\/v1\/rpc\/game_move_results/, (route) => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
-    return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify([{ epd: first.from_epd, to_epd: first.to_epd, games: 2 }]) });
+    return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify([{ epd: first.from_epd, to_epd: first.to_epd, ok: 3, fail: 1 }]) });
   });
   // El ajuste viaja con la cuenta: se sustituye lo que diga el servidor.
   await page.route(/\/rest\/v1\/user_settings\?/, only(() => true, { data: { 'tabiya-ajustes-estudio': JSON.stringify({ gamesCountAsReview: gamesOn }) } }));
@@ -87,14 +87,26 @@ async function openRepertoire(page: Page) {
   await expect(page.locator('.tree')).toBeVisible();
 }
 
-test('con el ajuste de partidas apagado solo sale "Estudio"', async ({ page }) => {
+const move = (page: Page, san: string) => page.locator('.tree button', { hasText: san }).first().click();
+
+test('con el ajuste de partidas apagado no sale "Aciertos en partidas"', async ({ page }) => {
   await mockData(page, false);
   await openRepertoire(page);
-  await expect(page.locator('.branch-counter')).toHaveText('Estudio 1 de 2');
+  await move(page, 'e4');
+  await expect(page.locator('.pos-stats').first()).toBeVisible();
+  await expect(page.getByText('Aciertos en partidas')).toHaveCount(0);
 });
 
-test('con el ajuste de partidas encendido salen estudio y partidas', async ({ page }) => {
+test('con el ajuste encendido sale el porcentaje de partidas junto a los aciertos', async ({ page }) => {
   await mockData(page, true);
   await openRepertoire(page);
-  await expect(page.locator('.branch-counter')).toHaveText('Estudio 1 de 2, partidas 1 de 2');
+  await move(page, 'e4');
+  await expect(page.locator('.pos-stats div', { hasText: 'Aciertos en partidas' })).toContainText('75 % (3/4)');
+});
+
+test('en una jugada del rival no sale "Aciertos en partidas"', async ({ page }) => {
+  await mockData(page, true);
+  await openRepertoire(page);
+  await move(page, 'e5');
+  await expect(page.getByText('Aciertos en partidas')).toHaveCount(0);
 });

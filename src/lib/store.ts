@@ -470,16 +470,17 @@ export async function loadCards(): Promise<Map<string, CardRow>> {
 }
 
 /**
- * Jugadas tuyas de este repertorio que han salido acertadas en tus partidas (claves cardKey).
+ * Resultados de tus partidas por jugada de este repertorio (clave cardKey): aciertos y fallos.
  * Sin conexión o con error, vacío.
  */
-export async function loadGamesPlayed(repertoireId: string): Promise<Set<string>> {
+export async function loadGameResults(repertoireId: string): Promise<Map<string, { ok: number; fail: number }>> {
   try {
-    const { data, error } = await db().rpc('game_played_moves', { p_repertoire: repertoireId });
-    if (error || !Array.isArray(data)) return new Set();
-    return new Set((data as { epd: string; to_epd: string }[]).map((r) => cardKey(r.epd, r.to_epd)));
+    const { data, error } = await db().rpc('game_move_results', { p_repertoire: repertoireId });
+    if (error || !Array.isArray(data)) return new Map();
+    return new Map((data as { epd: string; to_epd: string; ok: number; fail: number }[])
+      .map((r) => [cardKey(r.epd, r.to_epd), { ok: Number(r.ok), fail: Number(r.fail) }]));
   } catch {
-    return new Set();
+    return new Map();
   }
 }
 

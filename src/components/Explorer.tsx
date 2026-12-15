@@ -8,12 +8,10 @@ import { Modal } from './Modal';
 import { PositionStats } from './PositionStats';
 import { NoteEditor } from './NoteEditor';
 import { BranchName } from './BranchName';
-import { BranchCounter } from './BranchCounter';
-import { branchCounts } from '../lib/branchCounts';
 import { useStudySettings } from '../lib/useStudySettings';
 import { tapSquare, type Brush, type TapState } from '../lib/noteEdit';
 import { cardKey, type CardRow } from '../lib/srs';
-import { bookMovesAt, loadCards, loadGamesPlayed } from '../lib/store';
+import { bookMovesAt, loadCards, loadGameResults } from '../lib/store';
 import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, branchChainFor, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
@@ -73,11 +71,11 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   // Jugadas acertadas en partidas (solo si el ajuste está encendido).
   const [studySettings] = useStudySettings();
   const gamesOn = studySettings.gamesCountAsReview;
-  const [gamesPlayed, setGamesPlayed] = useState<Set<string>>(new Set());
+  const [gamesPlayed, setGamesPlayed] = useState<Map<string, { ok: number; fail: number }>>(new Map());
   useEffect(() => {
-    if (!repertoireId || !gamesOn) { setGamesPlayed(new Set()); return; }
+    if (!repertoireId || !gamesOn) { setGamesPlayed(new Map()); return; }
     let live = true;
-    void loadGamesPlayed(repertoireId).then((s) => { if (live) setGamesPlayed(s); });
+    void loadGameResults(repertoireId).then((s) => { if (live) setGamesPlayed(s); });
     return () => { live = false; };
   }, [repertoireId, gamesOn]);
   // Datos de Lichess (qué juegan los rivales): un extra que llega poco a poco.
@@ -293,10 +291,6 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
     [tree, base.id],
   );
 
-  const counts = useMemo(
-    () => branchCounts(tree, base.id, cards ?? new Map(), gamesPlayed),
-    [tree, base.id, cards, gamesPlayed],
-  );
 
   const childId = (uci: string) => (base.id ? `${base.id} ${uci}` : uci);
   const resetBoard = () => setTick((t) => t + 1);
@@ -438,15 +432,12 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
           )}
           {/* Los datos son de tu jugada: de la posición desde la que la juegas. */}
           {cardsError && node.move?.ours && <p className="error">{cardsError}</p>}
-          {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} epd={node.move.from} to={node.move.to} card={cards.get(cardKey(node.move.from, node.move.to))} />}
+          {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} epd={node.move.from} to={node.move.to} card={cards.get(cardKey(node.move.from, node.move.to))} games={gamesPlayed.get(cardKey(node.move.from, node.move.to))} />}
           {repertoireId && base.epd.split(' ')[1] !== (rep.color === 'white' ? 'w' : 'b') && (
             <LichessMoves data={lichess.get(base.epd)} book={base.children.map((c) => c.move!.san)} epd={base.epd} color={rep.color} repertoireId={repertoireId} />
           )}
           {onSaveBranchName && noteAllowed && (
             <BranchName own={rep.names?.get(nameEpd)} chain={branchChain} startLabel={startId ? moveLabel(tree, startId) : undefined} />
-          )}
-          {repertoireId && cards && pending.length === 0 && counts.total > 0 && (
-            <BranchCounter counts={counts} showGames={gamesOn} />
           )}
           {onSaveNote && noteAllowed && (
             <NoteEditor note={noteHere} editing={noteEditing} text={noteText} onText={setNoteText} brush={brush} onBrush={setBrush}
