@@ -448,38 +448,43 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
 
       {!onGames && (
         <div role="tabpanel" id="stats-panel-estudio" aria-labelledby="stats-tab-estudio">
-          {streak === undefined ? <Skeleton kind="cards" /> : streak && <div className="stats-racha">
+          {/* Mientras llega el dato se pinta el mismo bloque con valores vacíos (clase ph): así ocupa
+              exactamente lo que ocupará y lo de debajo no se mueve. La línea "estudia hoy" tiene su alto reservado. */}
+          {(streak === undefined || streak) && <div className={`stats-racha${streak === undefined ? ' ph' : ''}`} aria-busy={streak === undefined || undefined}>
             <dl className="stats-cards">
-              <div><dt>{t('estadisticas.rachaActual')}</dt><dd>{t('estadisticas.rachaDias', { count: streak.current })}</dd></div>
-              <div><dt>{t('estadisticas.mejorRacha')}</dt><dd>{t('estadisticas.rachaDias', { count: streak.best })}</dd></div>
+              <div><dt>{t('estadisticas.rachaActual')}</dt><dd>{t('estadisticas.rachaDias', { count: streak?.current ?? 0 })}</dd></div>
+              <div><dt>{t('estadisticas.mejorRacha')}</dt><dd>{t('estadisticas.rachaDias', { count: streak?.best ?? 0 })}</dd></div>
             </dl>
-            {streak.current > 0 && !streak.today && <p className="muted small">{t('estadisticas.estudiaHoy')}</p>}
+            <p className="muted small estudia-hoy">{streak && streak.current > 0 && !streak.today ? t('estadisticas.estudiaHoy') : ''}</p>
           </div>}
           {st.progreso !== 'none' && <>
             <h3>{t('estadisticas.tuProgreso')}</h3>
-            {!study ? <Skeleton kind="progreso" /> : (
-              <div className="stats-progreso">
-                <StackBar label={t('estadisticas.tuProgreso')} parts={[{ cls: 'learned', value: study.learned }, { cls: 'learning', value: study.learning }]} />
-                <ul className="resumen-leyenda">
-                  <li><span className="dot learned" />{t('estadisticas.aprendidas')}: <strong>{numero(study.learned)}</strong></li>
-                  <li><span className="dot learning" />{t('estadisticas.aprendiendo')}: <strong>{numero(study.learning)}</strong></li>
-                  <li>{t('estadisticas.sinVer')}: <strong>{numero(study.unseen)}</strong></li>
-                  <li>{t('estadisticas.totalPosiciones')}: <strong>{numero(study.total)}</strong></li>
-                </ul>
-              </div>
-            )}
+            {(() => {
+              const s = study ?? EMPTY_STUDY;
+              return (
+                <div className={`stats-progreso${study ? '' : ' ph'}`} aria-busy={!study || undefined}>
+                  <StackBar label={t('estadisticas.tuProgreso')} parts={[{ cls: 'learned', value: s.learned }, { cls: 'learning', value: s.learning }]} />
+                  <ul className="resumen-leyenda">
+                    <li><span className="dot learned" />{t('estadisticas.aprendidas')}: <strong>{numero(s.learned)}</strong></li>
+                    <li><span className="dot learning" />{t('estadisticas.aprendiendo')}: <strong>{numero(s.learning)}</strong></li>
+                    <li>{t('estadisticas.sinVer')}: <strong>{numero(s.unseen)}</strong></li>
+                    <li>{t('estadisticas.totalPosiciones')}: <strong>{numero(s.total)}</strong></li>
+                  </ul>
+                </div>
+              );
+            })()}
           </>}
 
           {st.repasos !== 'none' && <>
             <h3>{t('estadisticas.repasosTitulo')}</h3>
-            {!study ? <Skeleton kind="study" /> : <>
+            <div className={study ? undefined : 'ph'} aria-busy={!study || undefined}>
               <dl className="stats-cards">
                 <div><dt>{t('estadisticas.estaSemana')}</dt><dd>{numero(lastWeek?.reviews ?? 0)}</dd></div>
                 <div><dt>{t('estadisticas.repasos12')}</dt><dd>{numero(weeksTotal)}</dd></div>
               </dl>
-              {study.weeks.length > 0 && (
+              {(!study || study.weeks.length > 0) && (
                 <div className="week-bars" role="img" aria-label={t('estadisticas.repasosSemana')}>
-                  {study.weeks.map((w) => (
+                  {(study ?? EMPTY_STUDY).weeks.map((w) => (
                     <div key={w.week} className="week-bar" title={t('estadisticas.semana', { week: w.week, n: w.reviews, ok: w.good })}>
                       <div style={{ height: `${(100 * w.reviews) / maxWeek}%` }}><div style={{ height: `${w.reviews ? (100 * w.good) / w.reviews : 0}%` }} /></div>
                       <span>{w.week.slice(5).split('-').reverse().join('/')}</span>
@@ -487,7 +492,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
                   ))}
                 </div>
               )}
-            </>}
+            </div>
           </>}
 
           {st.dificiles !== 'none' && <>
@@ -513,6 +518,12 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
     </section>
   );
 }
+
+/** Datos vacíos con la misma forma que los reales: dan al bloque en carga su alto exacto (12 semanas, como el servidor). */
+const EMPTY_STUDY: StudySummary = {
+  weeks: Array.from({ length: 12 }, (_, i) => ({ week: `2000-01-${String(i + 10).padStart(2, '0')}`, reviews: 0, good: 0 })),
+  learned: 0, learning: 0, total: 0, unseen: 0, hardest: [],
+};
 
 function SpotTable({ title, hint, spots, total, what, onOpenSpot, canTrain, arrows }: {
   title: string; hint: string;

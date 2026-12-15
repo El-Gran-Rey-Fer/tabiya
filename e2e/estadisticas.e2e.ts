@@ -101,11 +101,19 @@ test('Estadísticas: el contenido no se mueve al cargar y cada pestaña carga lo
 
   // 3. Estudio (se vuelve a contar desde cero): sus títulos salen desde el primer pintado, en orden, y su dato llega después sin esqueletos girando.
   await page.evaluate(() => { (window as unknown as { __cls: number }).__cls = 0; });
+  // Cada petición de Estudio llega en un momento distinto (la racha antes que el resumen): el orden de
+  // llegada no debe mover nada. Antes, el bloque de la racha reservaba el alto de otro y los títulos saltaban.
+  await page.route('**/rpc/study_streak', async (route) => { await new Promise((r) => setTimeout(r, 1000)); await route.continue(); });
+  await page.route('**/rpc/study_summary', async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.continue(); });
   await sec.getByRole('tab', { name: 'Estudio' }).click();
   await expect(sec.getByRole('tab', { name: 'Estudio' })).toHaveAttribute('aria-selected', 'true');
   for (const text of Object.values(ESTUDIO)) await expect(h3(text)).toBeVisible();
+  const estudio1 = { repasos: await y(ESTUDIO.repasos), fallas: await y(ESTUDIO.fallas) };
   await expect(sec.locator('.stats-progreso, p.error').first()).toBeVisible({ timeout: 30_000 });
   await expect(sec.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+  // Los títulos están donde estaban en el primer pintado (unos píxeles de margen por el texto de las tarjetas).
+  expect(Math.abs((await y(ESTUDIO.repasos)) - estudio1.repasos)).toBeLessThan(6);
+  expect(Math.abs((await y(ESTUDIO.fallas)) - estudio1.fallas)).toBeLessThan(6);
   expect(await y(ESTUDIO.progreso)).toBeLessThan(await y(ESTUDIO.repasos));
   expect(await y(ESTUDIO.repasos)).toBeLessThan(await y(ESTUDIO.fallas));
   expect(rpcs).toContain('study_summary');
