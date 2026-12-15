@@ -115,6 +115,20 @@ function revive(card: Card): Card {
   return { ...card, due: new Date(card.due), last_review: card.last_review ? new Date(card.last_review) : undefined };
 }
 
+/**
+ * Una jugada acertada en una partida cuando la tarjeta nunca se ha estudiado: queda ya aprendida
+ * (estado Review y plazo de LEARNED_DAYS), con la fecha de la partida. Conserva lo que hubiera (vista con la flecha).
+ */
+export function learnedFromGame(prev: CardRow | undefined, epd: string, to: string, at: Date): CardRow {
+  const due = new Date(at.getTime() + LEARNED_DAYS * 86400e3);
+  const base = createEmptyCard(at);
+  const fsrs: Card = {
+    ...base, due, stability: 6, difficulty: 5, elapsed_days: 0, scheduled_days: LEARNED_DAYS,
+    reps: 1, lapses: 0, state: State.Review, last_review: at,
+  };
+  return { epd, to, fsrs, due: due.toISOString(), successes: 1, failures: prev?.failures ?? 0, streak: 1, seen: prev?.seen ?? null };
+}
+
 /** Resultado de responder una posición: la tarjeta nueva y lo que se guarda en el historial. */
 export function grade(prev: CardRow | undefined, epd: string, correct: boolean, now: Date, to = prev?.to ?? ''): CardRow {
   const card = prev?.fsrs ? revive(prev.fsrs) : createEmptyCard(now);

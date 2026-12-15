@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { gamePositions } from './games';
 import { importPgn } from './repertoire';
-import { cardKey, grade, type CardRow } from './srs';
+import { cardKey, grade, isLearned, LEARNED_DAYS, type CardRow } from './srs';
 
 const saved: { repId: string; card: CardRow; at?: Date; correct: boolean; source: string }[] = [];
 vi.mock('./store', async (orig) => ({
@@ -50,9 +50,43 @@ describe('aplicar una partida como repaso', () => {
     expect(await applyGameReview(game(FULL + ' ', day(3)), [book], cards, day(20))).toBe(0);
   });
 
-  it('las tarjetas nunca estudiadas no se repasan', async () => {
-    expect(await applyGameReview(game(FULL, day(10)), [book], new Map(), day(20))).toBe(0);
-    expect(saved).toHaveLength(0);
+  it('un acierto sin tarjeta estudiada la deja aprendida, con la fecha de la partida', async () => {
+    const cards = new Map<string, CardRow>();
+    expect(await applyGameReview(game(FULL, day(10)), [book], cards, day(20))).toBe(5);
+    expect(saved).toHaveLength(5);
+    for (const s of saved) {
+      expect(s.correct).toBe(true);
+      expect(isLearned(s.card)).toBe(true);
+      expect(new Date(s.card.fsrs!.last_review!).getTime()).toBe(day(10).getTime());
+      expect(new Date(s.card.due!).getTime()).toBe(day(10).getTime() + LEARNED_DAYS * 86400e3);
+      expect(s.card.successes).toBe(1);
+    }
+    expect(cards.size).toBe(5);
+  });
+
+  it('una tarjeta solo vista con la flecha también queda aprendida', async () => {
+    const from = book.rep.root;
+    const m = book.rep.moves.get(from)![0];
+    const cards = new Map<string, CardRow>([[cardKey(from, m.to), { epd: from, to: m.to, fsrs: null, due: null, successes: 0, failures: 0, streak: 0, seen: day(2).toISOString() }]]);
+    await applyGameReview(game(FULL, day(10)), [book], cards, day(20));
+    expect(isLearned(cards.get(cardKey(from, m.to)))).toBe(true);
+  });
+
+  it('un acierto sin estudiar no pisa un repaso más reciente', async () => {
+    const cards = studied(); // repasadas el día 1
+    const first = [...cards.values()][0];
+    cards.set(cardKey(first.epd, first.to), grade(undefined, first.epd, true, day(15), first.to));
+    saved.length = 0;
+    await applyGameReview(game(FULL, day(10)), [book], cards, day(20));
+    expect(saved.some((s) => s.card.epd === first.epd && s.card.to === first.to)).toBe(false);
+  });
+
+  it('transponer a otro repertorio propio no es fallo', async () => {
+    const other = { id: 'b', name: 'B', rep: importPgn('1. d4 d5 2. c4 *', 'white').repertoire! };
+    const cards = studied();
+    // 1. d4 d5 2. c4 está en B, no en A: nunca es fallo de A.
+    await applyGameReview(game('1. d4 d5 2. c4 *', day(10)), [book, other], cards, day(20));
+    expect(saved.every((s) => s.correct)).toBe(true);
   });
 
   it('un fallo solo adelanta el plazo: sin Again ni fallos de estudio', async () => {
