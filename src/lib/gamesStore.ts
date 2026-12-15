@@ -6,9 +6,11 @@ import { useSyncExternalStore } from 'react';
 import { supabase } from './supabase';
 import { eloPair, fingerprint, gamePositions, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
 import type { Color, Repertoire } from './repertoire';
-import { cardKey, grade, type CardRow } from './srs';
+import { cardKey, grade, isNew, type CardRow } from './srs';
 import { cached, cachedFast, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
 import { isNetworkError } from './local';
+import { gameReview } from './gameReview';
+import { readGamesCountAsReview } from './useStudySettings';
 import { EXIT_BATCH_START, isStatementTimeout, reduceExitBatch } from './exitBatch';
 
 function db() {
@@ -237,6 +239,7 @@ export async function importGames(parsed: ParsedGame[], identities: string[], op
       if (x.kind === 'mine' && g?.at) exits.push({ gameId: x.game_id, color: g.color, epd: x.epd, played: x.played, at: g.at });
     }
   }
+  void startGamesReview();
   if (!exits.length) return result;
 
   // Que tus salidas vuelvan al repaso: una vez por posición, con la partida más reciente, y solo si es
@@ -262,7 +265,78 @@ export async function importGames(parsed: ParsedGame[], identities: string[], op
     counted.add(`${f.gameId} ${f.epd}`);
   }
   result.toReview = counted.size;
+  void startGamesReview();
   return result;
+}
+
+// --- Partidas como repaso -------------------------------------------------------
+// Con el ajuste games_count_as_review encendido, cada partida aún sin aplicar (de la más antigua a la más
+// nueva) repasa tus jugadas del libro con la fecha de la partida. Solo se tocan tarjetas ya estudiadas.
+
+const REVIEW_BATCH = 50;
+
+interface GameToReview { game_id: string; user_color: Color; speed: string | null; played: string | null; epds: string[]; sans: string[] }
+
+/** Aplica una partida a las tarjetas (`cards` se actualiza). Devuelve cuántas tarjetas tocó. */
+export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards: Map<string, CardRow>, now: Date): Promise<number> {
+  if (!g.played) return 0;
+  const at = new Date(g.played);
+  const { hits, failures } = gameReview({ gameId: g.game_id, color: g.user_color, at, speed: g.speed, positions: g, reps });
+  let touched = 0;
+  // Una partida más antigua que el último repaso de la tarjeta no cambia nada.
+  const fresh = (prev: CardRow | undefined) => !!prev && !isNew(prev) && !!prev.fsrs && !(prev.fsrs.last_review && new Date(prev.fsrs.last_review) >= at);
+  for (const h of hits) {
+    const k = cardKey(h.epd, h.to);
+    const prev = cards.get(k);
+    if (!fresh(prev)) continue;
+    const card = grade(prev, h.epd, true, at, h.to);
+    cards.set(k, card);
+    await saveReview(h.repId, card, { correct: true, source: 'game', responseMs: 0, at, id: await stableUuid(`${g.game_id}:ok:${h.repId}:${h.to}`) });
+    touched++;
+  }
+  for (const f of failures) {
+    const k = cardKey(f.epd, f.to);
+    const prev = cards.get(k);
+    if (!fresh(prev) || !prev?.fsrs) continue;
+    // Solo vuelve antes: sin castigar la dificultad ni sumar un fallo de estudio.
+    const due = new Date(Math.min(new Date(prev.fsrs.due).getTime(), now.getTime()));
+    const card: CardRow = { ...prev, due: due.toISOString(), fsrs: { ...prev.fsrs, due } };
+    cards.set(k, card);
+    await saveReview(f.repId, card, {
+      correct: false, source: 'game', responseMs: 0, at, played: f.played ?? undefined,
+      id: await stableUuid(`${g.game_id}:fail:${f.repId}:${f.to}`),
+    });
+    touched++;
+  }
+  return touched;
+}
+
+let reviewing: Promise<void> | null = null;
+/** Procesa por tandas las partidas sin aplicar. Con el ajuste apagado no hace nada. Una sola a la vez. */
+export function startGamesReview(): Promise<void> {
+  if (!supabase || navigator.onLine === false || !readGamesCountAsReview()) return Promise.resolve();
+  reviewing ??= (async () => {
+    try {
+      const reps = await loadAllRepertoires(await listRepertoires());
+      const cards: Map<string, CardRow> = new Map(await loadCards());
+      for (;;) {
+        if (!readGamesCountAsReview()) return;
+        const { data, error } = await db().rpc('games_to_review', { p_limit: REVIEW_BATCH });
+        if (error) throw error;
+        const batch = (data ?? []) as GameToReview[];
+        if (!batch.length) return;
+        for (const g of batch) await applyGameReview(g, reps, cards, new Date());
+        const { error: e2 } = await db().from('game_review_applied')
+          .upsert(batch.map((g) => ({ game_id: g.game_id })), { onConflict: 'game_id,user_id', ignoreDuplicates: true });
+        if (e2) throw e2;
+      }
+    } catch (e) {
+      console.warn('No se pudieron aplicar las partidas como repaso:', e instanceof Error ? e.message : e);
+    } finally {
+      reviewing = null;
+    }
+  })();
+  return reviewing;
 }
 
 // --- Relleno de posiciones ----------------------------------------------------
