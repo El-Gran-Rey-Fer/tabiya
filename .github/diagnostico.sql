@@ -37,7 +37,7 @@ begin
   raise notice 'uncovered_summary(todos) tarda=%', clock_timestamp() - t0;
   t0 := clock_timestamp(); r := public.games_facets()::jsonb;
   raise notice 'games_facets tarda=%', clock_timestamp() - t0;
-  for rr in select id from public.repertoires where user_id = u order by id loop
+  for rr in select id from public.repertoires where owner_id = u order by id loop
     t0 := clock_timestamp(); r := public.uncovered_summary(jsonb_build_object('repertoire', rr.id));
     raise notice 'uncovered_summary(rep) tarda=%', clock_timestamp() - t0;
     t0 := clock_timestamp(); r := public.study_summary(jsonb_build_object('repertoire', rr.id));
