@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './Icon';
-import { moveClass, moveNumber, scrollDelta, segment, type Tree, type TreeNode } from '../lib/tree';
+import { isOnPath, moveClass, moveNumber, scrollDelta, segment, type Tree, type TreeNode } from '../lib/tree';
 import type { Marks } from '../lib/study';
 import { fmtSan } from '../lib/notation';
 
@@ -35,7 +35,9 @@ const LONG_PRESS_MS = 500;
  */
 export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, marks, hasNote, nameOf }: Props) {
   const { t } = useTranslation();
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // Las bifurcaciones fuera del camino de la jugada actual salen plegadas; a mano se abren (opened) o se cierran (closed).
+  const [opened, setOpened] = useState<Set<string>>(new Set());
+  const [closed, setClosed] = useState<Set<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ node: TreeNode; x: number; y: number } | null>(null);
   const press = useRef<{ timer: number; fired: boolean } | null>(null);
@@ -54,13 +56,14 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
   }, [menu]);
 
-  const toggle = (id: string) =>
-    setCollapsed((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
+  const isFolded = (startId: string, id: string) => closed.has(id) || (!opened.has(id) && !isOnPath(startId, current));
+  const toggle = (startId: string, id: string) => {
+    const folded = isFolded(startId, id);
+    const without = (s: Set<string>) => { const n = new Set(s); n.delete(id); return n; };
+    const withId = (s: Set<string>) => new Set(s).add(id);
+    if (folded) { setClosed(without); setOpened(withId); }
+    else { setOpened(without); setClosed(withId); }
+  };
 
   // Si la jugada actual está dentro de una variante plegada (por ejemplo, al seguir una
   // transposición), se despliega para que se vea.
@@ -68,7 +71,7 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
     if (!current) return;
     const parts = current.split(' ');
     const ancestors = parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join(' '));
-    setCollapsed((s) => (ancestors.some((a) => s.has(a)) ? new Set([...s].filter((id) => !ancestors.includes(id))) : s));
+    setClosed((s) => (ancestors.some((a) => s.has(a)) ? new Set([...s].filter((id) => !ancestors.includes(id))) : s));
   }, [current]);
 
   // Mantiene visible la jugada actual dentro del árbol. No usar scrollIntoView: también mueve la
@@ -84,7 +87,7 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
       scrolledTo.current = current;
       el.scrollTop += scrollDelta(el.getBoundingClientRect(), cur.getBoundingClientRect());
     }
-  }, [current, collapsed]);
+  }, [current, opened, closed]);
 
   if (tree.root.children.length === 0) return <p className="muted">{t('arbol.vacio')}</p>;
 
@@ -92,7 +95,7 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
     const nodes = segment(start);
     const last = nodes.at(-1)!;
     const branches = last.transposedTo ? [] : last.children;
-    const isCollapsed = collapsed.has(last.id);
+    const isCollapsed = branches.length > 1 && isFolded(start.id, last.id);
     const renderMove = (n: TreeNode, i: number) => {
               const { number, white } = moveNumber(n.ply, tree.blackStarts);
               const label = white ? `${number}.` : i === 0 ? `${number}...` : '';
@@ -143,7 +146,7 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
       <div className="tree-block" key={start.id}>
         <div className="tree-line">
           {branches.length > 1 ? (
-            <button className="tree-toggle" aria-label={isCollapsed ? t('arbol.desplegar') : t('arbol.plegar')} onClick={() => toggle(last.id)}>
+            <button className="tree-toggle" aria-label={isCollapsed ? t('arbol.desplegar') : t('arbol.plegar')} onClick={() => toggle(start.id, last.id)}>
               {isCollapsed ? '+' : '−'}
             </button>
           ) : (
@@ -155,7 +158,12 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
               // Lo importante, resaltado de seguido (también si la línea salta de renglón).
               ? <span className="tree-run" key={run.items[0].n.id}>{run.items.map(({ n, i }) => renderMove(n, i))}</span>
               : run.items.map(({ n, i }) => renderMove(n, i)))}
-            {isCollapsed && branches.length > 1 && <span className="muted">{t('arbol.variantes', { count: branches.length })}</span>}
+            {isCollapsed && (() => {
+              const names = branches.map((b) => nameOf?.(b)).filter((x): x is string => !!x);
+              if (names.length === 0) return <span className="muted">{t('arbol.variantes', { count: branches.length })}</span>;
+              const extra = names.length > 3 ? t('arbol.masVariantes', { count: names.length - 3 }) : '';
+              return <span className="muted"> ({names.slice(0, 3).join(', ')}{extra})</span>;
+            })()}
           </span>
         </div>
         {branches.length > 1 && !isCollapsed && <div className="tree-children">{branches.map(renderBlock)}</div>}

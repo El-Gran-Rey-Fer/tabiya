@@ -135,3 +135,8 @@ export function scrollDelta(box: { top: number; bottom: number }, item: { top: n
   if (item.bottom > box.bottom) return item.bottom - box.bottom;
   return 0;
 }
+
+/** ¿Está la jugada actual en el camino (o es) el bloque que empieza en `blockStartId`? Los ids son jugadas unidas por espacio. */
+export function isOnPath(blockStartId: string, current: string): boolean {
+  return current === blockStartId || current.startsWith(blockStartId + ' ');
+}
