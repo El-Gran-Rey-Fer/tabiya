@@ -18,6 +18,12 @@ async function stubRpc(page: Page) {
 
 test('el interruptor de partidas como repaso empieza encendido, se apaga y se vuelve a encender', async ({ page }) => {
   const writes = await stubRpc(page);
+  // Al entrar se leen los ajustes de la cuenta: aquí no hay ninguno guardado, así que no pisan la casilla.
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  await page.route(/\/rest\/v1\/user_settings/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
+    return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: '{"data":{}}' });
+  });
   await page.goto('/');
   await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
   const box = page.getByLabel('Que mis partidas cuenten como repaso');
