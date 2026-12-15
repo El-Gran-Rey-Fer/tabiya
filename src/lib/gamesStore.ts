@@ -695,16 +695,34 @@ export async function studyStreak(): Promise<StudyStreak> {
 export interface UncoveredRow { epd: string; san: string; uci: string; freq: number; color: Color; repertoire_id: string | null }
 /** Recorte defensivo a las TOP de mayor frecuencia (el servidor ya las manda así). */
 export const normalizeUncovered = (v: UncoveredRow[] | null | undefined): UncoveredRow[] => top(v ?? []);
+export interface UncoveredCached {
+  /** null: aún no hay nada guardado (distinto de [], calculado y sin huecos) */
+  rows: UncoveredRow[] | null;
+  /** true: falta un color, el libro cambió o lo guardado es viejo: hay que pedir refreshUncovered() */
+  stale: boolean;
+}
+const normalizeUncoveredCached = (v: Partial<UncoveredCached> | null | undefined): UncoveredCached =>
+  ({ rows: v?.rows == null ? null : normalizeUncovered(v.rows), stale: v?.stale ?? true });
 /**
- * Lo que más te puede salir y tu libro no tiene (según Lichess), calculado en el servidor para todos tus
- * repertorios o para uno (filtro `repertoire`). Las 10 de mayor frecuencia, con los dos colores mezclados.
+ * Lo que más te puede salir y tu libro no tiene (según Lichess), para todos tus repertorios o para uno
+ * (filtro `repertoire`). Lee lo guardado en el servidor: las 10 de mayor frecuencia, con los dos colores
+ * mezclados. Si `stale`, la pantalla pide refreshUncovered() y vuelve a leer.
  */
-export async function uncoveredSummary(filters: StatsFilters = {}): Promise<UncoveredRow[]> {
+export async function uncoveredSummary(filters: StatsFilters = {}): Promise<UncoveredCached> {
   const clean = cleanFilters({ repertoire: filters.repertoire });
   return cached(`stats:nocubres:${JSON.stringify(clean)}`, async () => {
     if (navigator.onLine === false) throw new Error('Failed to fetch');
-    const { data, error } = await db().rpc('uncovered_summary', { p_filters: clean });
+    const { data, error } = await db().rpc('uncovered_cached', { p_filters: clean });
     if (error) throw error;
-    return normalizeUncovered(data as UncoveredRow[] | null);
-  }, (v) => v, (v) => normalizeUncovered(v));
+    return normalizeUncoveredCached(data as Partial<UncoveredCached> | null);
+  }, (v) => v, (v) => normalizeUncoveredCached(v));
+}
+/** Recalcula y guarda lo que no cubres, un color por llamada (cada cálculo es corto). Sin reintentos. */
+export async function refreshUncovered(filters: StatsFilters = {}): Promise<void> {
+  const clean = cleanFilters({ repertoire: filters.repertoire });
+  if (navigator.onLine === false) throw new Error('Failed to fetch');
+  for (const color of ['white', 'black'] as const) {
+    const { error } = await db().rpc('refresh_uncovered', { p_filters: { ...clean, color } });
+    if (error) throw error;
+  }
 }
