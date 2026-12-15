@@ -9,6 +9,7 @@ import type { Color, Repertoire } from './repertoire';
 import { cardKey, grade, type CardRow } from './srs';
 import { cached, cachedFast, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
 import { isNetworkError } from './local';
+import type { StatsCard } from './stats';
 import { EXIT_BATCH_START, isStatementTimeout, reduceExitBatch } from './exitBatch';
 
 function db() {
@@ -580,7 +581,7 @@ export function resetExitBatchSize(): void { exitBatchSize = EXIT_BATCH_START; }
 /** Un punto de la evolución: por trimestre, temporada o año. book_plies: media de medias jugadas en el libro. */
 export interface ProgressRow { key: string; games: number; mine_pct: number | null; book_plies: number | null; win: number; draw: number; loss: number }
 /** La evolución en el tiempo. No lleva el filtro de temporada: se compara precisamente a lo largo del tiempo. */
-export async function statsProgress(filters: StatsFilters, period: 'quarter' | 'season' | 'year'): Promise<ProgressRow[]> {
+export async function statsProgress(filters: StatsFilters, period: 'month' | 'quarter' | 'season' | 'year'): Promise<ProgressRow[]> {
   const clean = cleanFilters(filters);
   return cached(`stats:progreso:${period}:${JSON.stringify(clean)}`, async () => {
     if (navigator.onLine === false) throw new Error('Failed to fetch');
@@ -588,6 +589,18 @@ export async function statsProgress(filters: StatsFilters, period: 'quarter' | '
     if (error) throw error;
     return (data ?? []) as ProgressRow[];
   }, (v) => v, (v) => v ?? []);
+}
+
+const EMPTY_CARD: StatsCard = { games: 0, win: 0, draw: 0, loss: 0, with_book: 0, mine: 0, end: 0, own_ok: 0, elo_games: 0, elo_pts: 0, elo_exp: 0 };
+/** Los números de una tarjeta (o de la cabecera) sobre las partidas que da el mismo filtro que stats_games (incluido repertorio). */
+export async function statsCard(filters: StatsFilters): Promise<StatsCard> {
+  const clean = cleanFilters(filters);
+  return cached(`stats:tarjeta:${JSON.stringify(clean)}`, async () => {
+    if (navigator.onLine === false) throw new Error('Failed to fetch');
+    const { data, error } = await db().rpc('stats_cards', { p_filters: clean });
+    if (error) throw error;
+    return { ...EMPTY_CARD, ...((data ?? {}) as Partial<StatsCard>) };
+  }, (v) => v, (v) => v ?? EMPTY_CARD);
 }
 
 export interface HardMove { epd: string; to_epd: string; failures: number; attempts: number; san: string; repertoire_id: string; color: Color }

@@ -9,12 +9,12 @@ export { EXIT_BATCH_MIN, EXIT_BATCH_START, isStatementTimeout, reduceExitBatch }
 
 export type Tab = 'partidas' | 'estudio';
 export type SectionId =
-  | 'comoTeVa' | 'evolucion' | 'importantes' | 'todas' | 'porApertura'
+  | 'comoTeVa' | 'evolucion' | 'tarjetas' | 'importantes' | 'todas' | 'porApertura'
   | 'progreso' | 'repasos' | 'dificiles';
 
 /** Orden fijo de cada pestaña. */
 export const TAB_SECTIONS: Record<Tab, SectionId[]> = {
-  partidas: ['comoTeVa', 'evolucion', 'importantes', 'todas', 'porApertura'],
+  partidas: ['comoTeVa', 'evolucion', 'tarjetas', 'importantes', 'todas', 'porApertura'],
   estudio: ['progreso', 'repasos', 'dificiles'],
 };
 
@@ -27,6 +27,10 @@ export interface PlanInput {
   games: number | null;
   /** Evolución, aperturas con nombre (y los árboles que hacen falta) y estudio: ya están listos */
   prog: boolean; openings: boolean; study: boolean;
+  /** Ya se conoce la lista de repertorios (las tarjetas ocupan su sitio desde ahí, con sus cifras vacías hasta que lleguen) */
+  reps?: boolean;
+  /** Sin tarjetas: dentro de un repertorio, o sin ningún repertorio */
+  noCards?: boolean;
   /** Peticiones que han fallado (el error se enseña arriba: sin esqueletos girando) */
   failed: { resumen?: boolean; evolucion?: boolean; estudio?: boolean };
 }
@@ -42,6 +46,7 @@ export function statsPlan(i: PlanInput): { id: SectionId; state: SectionState }[
     comoTeVa: gated(loaded),
     // La evolución es otra petición; con su error se queda el título y los botones, sin esqueleto.
     evolucion: gated(i.prog || !!i.failed.evolucion),
+    tarjetas: i.noCards ? 'none' : gated(!!i.reps),
     // Las importantes necesitan los nombres de las aperturas; "todas las salidas" es un bloque plegado: sus tablas llevan su propio esqueleto.
     importantes: gated(i.openings),
     todas: gated(loaded),
@@ -60,6 +65,8 @@ const THEAD_PX = 30;
 const boardTable = THEAD_PX + TOP * BOARD_ROW_PX;
 /** Una tarjeta de "Lo importante" o de "Lo que más fallas", con su separación */
 export const CARD_PX = 96;
+/** Una tarjeta de repertorio (las de cada color van en una fila con deslizamiento lateral) */
+export const CARD_ROW_PX = 122;
 
 export interface SkeletonHeight { wide: number; narrow: number }
 const same = (n: number): SkeletonHeight => ({ wide: n, narrow: n });
@@ -69,10 +76,12 @@ const same = (n: number): SkeletonHeight => ({ wide: n, narrow: n });
  * tarjetas y los gráficos se apilan. Son aproximaciones: lo importante es no empezar de cero.
  */
 export const SKELETON_PX = {
-  /** Puntuación grande, barra, blancas y negras, y el resumen del libro */
-  cards: { wide: 300, narrow: 340 },
-  /** Tres gráficos */
-  evolucion: { wide: 240, narrow: 700 },
+  /** Tres cifras y una frase */
+  cards: { wide: 130, narrow: 140 },
+  /** Un gráfico (con su selector de periodo) */
+  evolucion: same(230),
+  /** Dos secciones (Blancas y Negras) con su fila de tarjetas */
+  tarjetas: { wide: 2 * (28 + CARD_ROW_PX), narrow: 2 * (28 + CARD_ROW_PX) },
   /** Hasta 5 tarjetas (o ninguna): se reserva un término medio, unas dos, para que el error al llegar sea pequeño en cualquier caso */
   importantes: { wide: CARD_PX + 8, narrow: 2 * CARD_PX + 8 },
   /** Lista de 10 filas con tablero (todas las salidas, lo que no cubres) */

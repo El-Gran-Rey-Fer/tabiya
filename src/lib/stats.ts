@@ -5,6 +5,7 @@ import { t } from '../i18n';
 
 import { openingName } from './openings';
 import { pathTo, type Tree } from './tree';
+import { branchChainFor, type Repertoire } from './repertoire';
 import { TOP, type StatsOpeningRow } from './gamesStore';
 
 /** Puntuación en %: victoria 1, tablas ½ (sobre las partidas con resultado). */
@@ -18,11 +19,22 @@ export const pctOf = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100
 export const bookMoves = (plies: number) => plies / 2;
 export const avgElo = (sum: number, n: number) => (n ? Math.round(sum / n) : undefined);
 
+/** Nombre de rama del usuario (cadena "Italiana > Fegatello") de una posición del árbol, si alguna rama del camino lo tiene. */
+export function branchNameOf(rep: Repertoire, tree: Tree, epd: string): string | undefined {
+  const id = tree.canonical.get(epd);
+  if (id === undefined) return undefined;
+  const chain = branchChainFor(rep, [tree.root.epd, ...pathTo(tree, id).map((n) => n.epd)]);
+  return chain.length ? chain.join(' > ') : undefined;
+}
+
 /**
- * Nombre de la apertura de una partida: el último nombre conocido por el camino del
- * repertorio hasta donde se salió (sin leer el PGN, que no se descarga).
+ * Nombre de la apertura de una partida: el de la rama del usuario (si pasa su repertorio y la rama lo tiene)
+ * y, de respaldo, el último nombre de Lichess conocido por el camino del repertorio hasta donde se salió
+ * (sin leer el PGN, que no se descarga).
  */
-export function openingOf(tree: Tree, epd: string): string {
+export function openingOf(tree: Tree, epd: string, rep?: Repertoire): string {
+  const own = rep ? branchNameOf(rep, tree, epd) : undefined;
+  if (own) return own;
   const id = tree.canonical.get(epd);
   if (id === undefined) return t('stats.sinNombre');
   const epds = [tree.root.epd, ...pathTo(tree, id).map((n) => n.epd)];
@@ -35,11 +47,12 @@ export interface OpeningResult { name: string; games: number; win: number; draw:
 export function openingsTable(
   rows: StatsOpeningRow[], treeOf: (repertoireId: string) => Tree | undefined,
   other?: { games: number; win: number; draw: number; loss: number; elo_sum: number; elo_n: number },
+  repOf?: (repertoireId: string) => Repertoire | undefined,
 ): OpeningResult[] {
   const by = new Map<string, OpeningResult>();
   for (const r of rows) {
     const tree = treeOf(r.repertoire_id);
-    const name = tree ? openingOf(tree, r.epd) : t('stats.sinNombre');
+    const name = tree ? openingOf(tree, r.epd, repOf?.(r.repertoire_id)) : t('stats.sinNombre');
     const o = by.get(name) ?? { name, games: 0, win: 0, draw: 0, loss: 0, eloSum: 0, eloN: 0 };
     o.games += r.games; o.win += r.win; o.draw += r.draw; o.loss += r.loss; o.eloSum += r.elo_sum; o.eloN += r.elo_n;
     by.set(name, o);
@@ -59,13 +72,36 @@ export function openingsTable(
 
 // --- Evolución en el tiempo --------------------------------------------------
 
-export type Period = 'quarter' | 'season' | 'year';
-export const PERIODS: Period[] = ['quarter', 'season', 'year'];
+type Mes = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+export type Period = 'month' | 'quarter';
+export const PERIODS: Period[] = ['month', 'quarter'];
 export const periodLabel = (p: Period) => t(`periodo.${p}`);
 
-/** Etiqueta de un periodo a partir de su clave, la que da el servidor: "2025-1" (trimestre), "2024" (temporada de julio a junio, 2024-25) o "2025" (año). */
+/** Etiqueta de un periodo a partir de su clave, la que da el servidor: "2025-03" (mes) o "2025-1" (trimestre). Las claves de temporada y año (apps antiguas) se enseñan tal cual. */
 export function periodLabelOf(key: string, p: Period): string {
-  if (p === 'quarter') { const [year, q] = key.split('-'); return t('stats.trimestre', { year: Number(year), q: Number(q) }); }
-  if (p === 'season') { const start = Number(key); return `${start}-${String((start + 1) % 100).padStart(2, '0')}`; }
-  return key;
+  const [year, n] = key.split('-');
+  if (p === 'month') return t('stats.mesCorto', { month: t(`stats.mes.${Number(n) as Mes}`), yy: String(Number(year) % 100).padStart(2, '0') });
+  return t('stats.trimestre', { year: Number(year), q: Number(n) });
 }
+
+// --- Tarjetas y cabecera ------------------------------------------------------
+
+/** Lo que devuelve stats_cards: números de una tarjeta (o de la cabecera). */
+export interface StatsCard {
+  games: number; win: number; draw: number; loss: number;
+  with_book: number; mine: number; end: number;
+  /** Jugadas tuyas que estaban en el libro y acertaste */
+  own_ok: number;
+  /** Partidas con resultado y los dos Elo, con sus puntos reales y esperados */
+  elo_games: number; elo_pts: number; elo_exp: number;
+}
+
+/** Puntos esperados de una partida según el Elo: 1 / (1 + 10^((Elo rival - tu Elo) / 400)). */
+export const expectedScore = (userElo: number, opponentElo: number) => 1 / (1 + 10 ** ((opponentElo - userElo) / 400));
+/** Precisión en libro: % de tus jugadas del libro que acertaste (las que te saltaste cuentan como fallo). */
+export const bookAccuracy = (c: Pick<StatsCard, 'own_ok' | 'mine'>) => pctOf(c.own_ok, c.own_ok + c.mine);
+/** Puntos reales menos esperados (sobre las partidas con los dos Elo), a un decimal; undefined sin partidas con Elo. */
+export const overPerformance = (c: Pick<StatsCard, 'elo_games' | 'elo_pts' | 'elo_exp'>) =>
+  c.elo_games > 0 ? Math.round((c.elo_pts - c.elo_exp) * 10) / 10 : undefined;
+/** % de partidas con libro que llegan al final de tu preparación. */
+export const reachEnd = (c: Pick<StatsCard, 'end' | 'with_book'>) => pctOf(c.end, c.with_book);

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import {
-  gamesFacets, refreshGameExits, statsProgress, statsSummary, studyStreak, type StudyStreak, studySummary, uncoveredSummary, usePositionsProgress,
+  gamesFacets, refreshGameExits, statsCard, statsProgress, statsSummary, studyStreak, type StudyStreak, studySummary, uncoveredSummary, usePositionsProgress,
   type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type UncoveredRow,
 } from '../lib/gamesStore';
 import { speedLabel, type Speed } from '../lib/games';
@@ -10,7 +10,7 @@ import { epdToFen, listRepertoires, loadRepertoire, type RepertoireSummary } fro
 import type { Repertoire } from '../lib/repertoire';
 import { buildTree, lineText, type Tree } from '../lib/tree';
 import { loadOpenings } from '../lib/openings';
-import { avgElo, bookMoves, openingOf, openingsTable, pctOf, PERIODS, periodLabel, periodLabelOf, score, type Period } from '../lib/stats';
+import { bookAccuracy, openingOf, openingsTable, overPerformance, PERIODS, periodLabel, periodLabelOf, reachEnd, score, type Period, type StatsCard } from '../lib/stats';
 import { puntuacion, salidasImportantes } from '../lib/salidasImportantes';
 import { fmtSan } from '../lib/notation';
 import { MiniBoard, type MiniArrow } from './MiniBoard';
@@ -24,7 +24,8 @@ import { useOpenAt } from './PickRepertoire';
 
 const ALL: StatsFilters = { account: '', speed: '', source: '', season: '', repertoire: '' };
 const seasonLabel = (y: number) => `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
-const pct = (n: number, d: number, none: string) => (d ? `${Math.round((n / d) * 100)} %` : none);
+/** Cuántas tarjetas de repertorio se piden a la vez: las cuentas con casi 10 000 partidas no aguantan todas de golpe. */
+const CARD_BATCH = 2;
 const TABS: Tab[] = ['partidas', 'estudio'];
 
 /**
@@ -47,14 +48,20 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ partidas: null, estudio: null });
   const [filters, setFilters] = useState<StatsFilters>(ALL);
   const rid = fixed ?? filters.repertoire ?? '';
-  const [period, setPeriod] = useState<Period>('season');
+  const [period, setPeriod] = useState<Period>('month');
   const [data, setData] = useState<StatsSummary | null>(null);
   const [prog, setProg] = useState<ProgressRow[] | null>(null);
   const [study, setStudy] = useState<StudySummary | null>(null);
   const [streak, setStreak] = useState<StudyStreak | null | undefined>(undefined);
+  // Cabecera (precisión en libro) y tarjetas por repertorio; null en una tarjeta = falló esa petición.
+  const [head, setHead] = useState<StatsCard | null>(null);
+  const [repCards, setRepCards] = useState<Record<string, StatsCard | null>>({});
+  const headKey = useRef('');
+  const repCardsKey = useRef('');
   const [uncovered, setUncovered] = useState<UncoveredRow[] | null>(null);
   const [facets, setFacets] = useState<{ accounts: string[]; speeds: Speed[] }>({ accounts: [], speeds: [] });
   const [reps, setReps] = useState<RepertoireSummary[]>([]);
+  const [repsReady, setRepsReady] = useState(false);
   const [namesReady, setNamesReady] = useState(false);
   const [loaded, setLoaded] = useState<Map<string, { rep: Repertoire; tree: Tree }>>(new Map());
   const [failed, setFailed] = useState<Set<string>>(new Set());
@@ -74,7 +81,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   // desplazamiento que traías de la anterior; con los huecos reservados ya es alta desde el principio y se quedaba abajo.
   useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, []);
 
-  useEffect(() => { listRepertoires().then(setReps).catch((e) => setErr('reps', msg(e))); }, []);
+  useEffect(() => { listRepertoires().then((l) => { setReps(l); setRepsReady(true); }).catch((e) => { setErr('reps', msg(e)); setRepsReady(true); }); }, []);
   // Lo de Partidas (cuentas, ritmos y nombres de las aperturas) se pide la primera vez que se abre esa pestaña.
   useEffect(() => {
     if (!onGames || partidasOpened.current) return;
@@ -141,6 +148,32 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
       .catch((e) => { if (live) setErr('evolucion', msg(e)); });
     return () => { live = false; };
   }, [onGames, account, speed, source, rid, period, fill.reloads, exitsTick]);
+  // Precisión en libro de la cabecera: sobre lo mismo que el resumen (con el repertorio elegido, si lo hay).
+  useEffect(() => {
+    if (!onGames) return;
+    let live = true;
+    const key = JSON.stringify([account, speed, source, season, rid]);
+    if (headKey.current !== key) { headKey.current = key; setHead(null); }
+    statsCard({ account, speed, source, season, repertoire: rid })
+      .then((d) => { if (live) setHead(d); }).catch(() => { if (live) setHead(null); });
+    return () => { live = false; };
+  }, [onGames, account, speed, source, season, rid, fill.reloads, exitsTick]);
+  // Una tarjeta por repertorio (con los filtros, sin el de repertorio), pedidas en tandas pequeñas y sin vaciar al refrescar.
+  useEffect(() => {
+    if (!onGames || fixed || reps.length === 0) return;
+    let live = true;
+    const key = JSON.stringify([account, speed, source, season]);
+    if (repCardsKey.current !== key) { repCardsKey.current = key; setRepCards({}); }
+    void (async () => {
+      for (let i = 0; i < reps.length; i += CARD_BATCH) {
+        const got = await Promise.all(reps.slice(i, i + CARD_BATCH).map((r) =>
+          statsCard({ account, speed, source, season, repertoire: r.id }).then((c) => [r.id, c] as const).catch(() => [r.id, null] as const)));
+        if (!live) return;
+        setRepCards((m) => ({ ...m, ...Object.fromEntries(got) }));
+      }
+    })();
+    return () => { live = false; };
+  }, [onGames, fixed, reps, account, speed, source, season, fill.reloads, exitsTick]);
   // Lo que no cubres es de Partidas; el estudio, de Estudio. Al volver a una pestaña con el mismo repertorio se queda lo que había.
   useEffect(() => {
     if (!onGames) return;
@@ -191,7 +224,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   // Con un árbol que no carga, esas aperturas salen "sin nombre" en lugar de dejar la tabla esperando.
   const treesReady = namesReady && needed.every((id) => entryOf(id) || failed.has(id));
   const openings = useMemo(
-    () => (data && treesReady ? openingsTable(data.openings, (id) => entryOf(id)?.tree, data.openings_other) : null),
+    () => (data && treesReady ? openingsTable(data.openings, (id) => entryOf(id)?.tree, data.openings_other, (id) => entryOf(id)?.rep) : null),
     [data, treesReady, loaded, fixedEntry], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // La línea hasta una posición, para saber de qué posición se habla (si el árbol está cargado).
@@ -203,7 +236,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   // El nombre de la apertura de una salida, como en la tabla por apertura (según el árbol de su repertorio).
   const nameOf = (x: StatsSpot) => {
     const tree = entryOf(x.repertoire_id)?.tree;
-    const name = tree ? openingOf(tree, x.epd) : t('stats.sinNombre');
+    const name = tree ? openingOf(tree, x.epd, entryOf(x.repertoire_id)?.rep) : t('stats.sinNombre');
     return name === t('stats.sinNombre') ? t('importantes.sinNombre') : name;
   };
 
@@ -249,14 +282,13 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   };
 
   const total = data?.total;
-  const withBook = total?.with_book ?? 0;
   const plan = statsPlan({
     tab, games: total ? total.games : null, prog: !!prog, openings: !!openings, study: !!study,
+    reps: repsReady, noCards: !!fixed || (repsReady && reps.length === 0),
     failed: { resumen: !!errs.resumen, evolucion: !!errs.evolucion, estudio: !!errs.estudio },
   });
   const st = Object.fromEntries(plan.map((p) => [p.id, p.state])) as Record<SectionId, SectionState>;
   const totalPct = total ? score(total) : undefined;
-  const colorRow = (k: 'white' | 'black') => data?.byColor.find((x) => x.key === k);
   const weeksTotal = study?.weeks.reduce((n, w) => n + w.reviews, 0) ?? 0;
   const lastWeek = study?.weeks[study.weeks.length - 1];
 
@@ -314,40 +346,12 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
             <h3>{t('estadisticas.comoTeVa')}</h3>
             {!data || !total ? <Skeleton kind="cards" /> : (
               <div className="stats-resumen">
-                <div className="resumen-grande">
-                  <div className="resumen-num">
-                    <strong>{totalPct === undefined ? none : `${totalPct} %`}</strong>
-                    <span className="muted">{t('estadisticas.puntuacionGrande')} · {t('grafico.partidas', { count: total.games })}</span>
-                  </div>
-                  <StackBar label={t('estadisticas.ganasTablasPierdes')} parts={[{ cls: 'win', value: total.win }, { cls: 'draw', value: total.draw }, { cls: 'loss', value: total.loss }]} />
-                  <ul className="resumen-leyenda">
-                    <li><span className="dot win" />{t('estadisticas.ganas', { pct: pctOf(total.win, total.games) ?? none })}</li>
-                    <li><span className="dot draw" />{t('estadisticas.tablas', { pct: pctOf(total.draw, total.games) ?? none })}</li>
-                    <li><span className="dot loss" />{t('estadisticas.pierdes', { pct: pctOf(total.loss, total.games) ?? none })}</li>
-                  </ul>
-                </div>
-                <dl className="stats-cards stats-colores">
-                  {(['white', 'black'] as const).map((k) => {
-                    const x = colorRow(k);
-                    return (
-                      <div key={k}>
-                        <dt>{t(`estadisticas.${k === 'white' ? 'blancas' : 'negras'}`)}</dt>
-                        <dd>{x && score(x) !== undefined ? `${score(x)} %` : none}</dd>
-                        <span className="muted small">{t('grafico.partidas', { count: x?.games ?? 0 })}</span>
-                      </div>
-                    );
-                  })}
+                <dl className="stats-cards stats-cifras">
+                  <div><dt>{t('estadisticas.cifraPartidas')}</dt><dd>{numero(total.games)}</dd></div>
+                  <div><dt>{t('estadisticas.cifraPrecision')}</dt><dd>{head && bookAccuracy(head) !== undefined ? `${bookAccuracy(head)} %` : none}</dd></div>
+                  <div><dt>{t('estadisticas.cifraPuntos')}</dt><dd>{totalPct === undefined ? none : `${totalPct} %`}</dd></div>
                 </dl>
-                <dl className="stats-libro">
-                  <div><dt>{t('stats.eloRival')}</dt><dd>{avgElo(total.elo_sum, total.elo_n) ?? none}</dd></div>
-                  {withBook > 0 && <>
-                    <div><dt>{t('stats.enLibro')}</dt><dd>{t('stats.enLibroValor', { value: numero(bookMoves(total.book_plies / withBook), { maximumFractionDigits: 1 }) })}</dd></div>
-                    <div><dt>{t('stats.teSaliste')}</dt><dd>{numero(total.mine)} ({pct(total.mine, withBook, none)})</dd></div>
-                    <div><dt>{t('stats.seSalio')}</dt><dd>{numero(total.gap)} ({pct(total.gap, withBook, none)})</dd></div>
-                    <div><dt>{t('stats.finPrep')}</dt><dd>{numero(total.end)} ({pct(total.end, withBook, none)})</dd></div>
-                    <div><dt>{t('stats.dentro')}</dt><dd>{numero(total.inside)} ({pct(total.inside, withBook, none)})</dd></div>
-                  </>}
-                </dl>
+                <p className="muted small llegas-final">{reachEnd(total) === undefined ? '' : t('estadisticas.llegasAlFinal', { pct: reachEnd(total) })}</p>
               </div>
             )}
           </>}
@@ -364,14 +368,43 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
               <p className="muted sin-periodos">{speed ? t(`stats.faltanPeriodosRitmo.${period}`) : t(`stats.faltanPeriodos.${period}`)}</p>
             ) : (
               <div className="pcharts">
-                <ProgressChart title={t('stats.gTeSaliste')} hint={t('stats.gTeSalisteHint')} unit=" %" max={100}
-                  points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p.mine_pct ?? undefined, n: p.games }))} />
-                <ProgressChart title={t('stats.gEnLibro')} hint={t('stats.gEnLibroHint')}
-                  points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: p.book_plies === null ? undefined : Math.round(bookMoves(p.book_plies) * 10) / 10, n: p.games }))} />
                 <ProgressChart title={t('stats.gPuntuacion')} hint={t('stats.gPuntuacionHint')} unit=" %" max={100}
                   points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: score(p), n: p.games }))} />
               </div>
             )}
+          </>}
+
+          {st.tarjetas !== 'none' && <>
+            <h3>{t('estadisticas.porRepertorio')}</h3>
+            {st.tarjetas === 'skeleton' ? <Skeleton kind="tarjetas" /> : (['white', 'black'] as const).map((color) => {
+              const list = reps.filter((r) => r.color === color).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+              if (list.length === 0) return null;
+              return (
+                <div key={color} className="rep-seccion">
+                  <h4>{t(`estadisticas.${color === 'white' ? 'blancas' : 'negras'}`)}</h4>
+                  <div className="rep-cards">
+                    {list.map((r) => {
+                      const c = repCards[r.id];
+                      const pts = c ? score(c) : undefined;
+                      const acc = c ? bookAccuracy(c) : undefined;
+                      const rinde = c ? overPerformance(c) : undefined;
+                      return (
+                        <button key={r.id} className={`rep-card${rid === r.id ? ' on' : ''}${c === undefined ? ' ph' : ''}`} aria-pressed={rid === r.id}
+                          aria-busy={c === undefined || undefined}
+                          onClick={() => setFilters((f) => ({ ...f, repertoire: f.repertoire === r.id ? '' : r.id }))}>
+                          <span className="rep-card-name">{r.name}</span>
+                          <span className="rep-card-figs">
+                            <span><strong>{pts === undefined ? none : `${pts} %`}</strong><span className="muted small">{t('estadisticas.tarjetaVictorias')}</span></span>
+                            <span><strong>{acc === undefined ? none : `${acc} %`}</strong><span className="muted small">{t('estadisticas.tarjetaPrecision')}</span></span>
+                          </span>
+                          <span className="muted small rep-card-rinde">{rinde === undefined ? '' : t('estadisticas.tarjetaRindes', { x: numero(rinde, { signDisplay: 'exceptZero', minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </>}
 
           {st.importantes !== 'none' && <>

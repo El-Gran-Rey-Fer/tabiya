@@ -7,7 +7,7 @@ const state = (i: Partial<PlanInput>) => Object.fromEntries(plan(i).map((p) => [
 
 describe('estadísticas: secciones fijas mientras carga', () => {
   it('cada pestaña tiene siempre las mismas secciones y en el mismo orden, cargue lo que cargue', () => {
-    expect(TAB_SECTIONS.partidas).toEqual(['comoTeVa', 'evolucion', 'importantes', 'todas', 'porApertura']);
+    expect(TAB_SECTIONS.partidas).toEqual(['comoTeVa', 'evolucion', 'tarjetas', 'importantes', 'todas', 'porApertura']);
     expect(TAB_SECTIONS.estudio).toEqual(['progreso', 'repasos', 'dificiles']);
     for (const tab of ['partidas', 'estudio'] as const) {
       for (const i of [base, { games: 5 }, { study: true }, { games: 0, study: true }, { failed: { resumen: true } }]) {
@@ -21,8 +21,14 @@ describe('estadísticas: secciones fijas mientras carga', () => {
   });
 
   it('Partidas: cada sección pasa a contenido cuando llega lo suyo', () => {
-    expect(state({ games: 40 })).toMatchObject({ comoTeVa: 'content', todas: 'content', evolucion: 'skeleton', importantes: 'skeleton', porApertura: 'skeleton' });
-    expect(state({ games: 40, prog: true, openings: true })).toEqual(Object.fromEntries(TAB_SECTIONS.partidas.map((id) => [id, 'content'])));
+    expect(state({ games: 40 })).toMatchObject({ comoTeVa: 'content', todas: 'content', evolucion: 'skeleton', tarjetas: 'skeleton', importantes: 'skeleton', porApertura: 'skeleton' });
+    expect(state({ games: 40, prog: true, openings: true, reps: true })).toEqual(Object.fromEntries(TAB_SECTIONS.partidas.map((id) => [id, 'content'])));
+  });
+
+  it('Partidas: las tarjetas ocupan su sitio en cuanto se conocen los repertorios, y no hay dentro de un repertorio ni sin repertorios', () => {
+    expect(state({ games: 40, reps: true }).tarjetas).toBe('content');
+    expect(state({ games: 40 }).tarjetas).toBe('skeleton');
+    expect(state({ games: 40, reps: true, noCards: true }).tarjetas).toBe('none');
   });
 
   it('Partidas: sin partidas no se enseña nada (el aviso lo pone la pantalla)', () => {

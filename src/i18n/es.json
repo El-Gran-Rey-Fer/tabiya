@@ -30,6 +30,16 @@
     "actualizandoSalidasProgreso": "Actualizando las salidas del libro... {{done}} de {{total}}",
     "sinPartidas": "No hay partidas con estos filtros. Añade tus partidas en Partidas.",
     "comoTeVa": "Cómo te va",
+    "cifraPartidas": "Partidas",
+    "cifraPrecision": "Precisión en libro",
+    "cifraPuntos": "% de puntos",
+    "llegasAlFinal": "Llegas al final de tu preparación en el {{pct}} % de las partidas.",
+    "porRepertorio": "Por repertorio",
+    "tarjetaVictorias": "victorias",
+    "tarjetaPrecision": "Precisión",
+    "tarjetaRindes": "Rindes {{x}} puntos sobre lo esperado",
+    "tarjetaPartidas_one": "{{count}} partida",
+    "tarjetaPartidas_other": "{{count}} partidas",
     "aprendidas": "Aprendidas",
     "aprendiendo": "Aprendiendo",
     "sinVer": "Sin ver",
@@ -428,9 +438,8 @@
     "ultraBullet": "Ultrabala"
   },
   "periodo": {
-    "quarter": "Por trimestre",
-    "season": "Por temporada",
-    "year": "Por año"
+    "month": "Mes",
+    "quarter": "Trimestre"
   },
   "partidas": {
     "leyendo": "Leyendo el PGN…",
@@ -496,14 +505,17 @@
     "dentro": "Dentro del libro",
     "mejoras": "¿Mejoras?",
     "faltanPeriodos": {
-      "quarter": "Para ver la evolución hacen falta partidas de al menos dos trimestres.",
-      "season": "Para ver la evolución hacen falta partidas de al menos dos temporadas.",
-      "year": "Para ver la evolución hacen falta partidas de al menos dos años."
+      "month": "Para ver la evolución hacen falta partidas de al menos dos meses.",
+      "quarter": "Para ver la evolución hacen falta partidas de al menos dos trimestres."
     },
     "faltanPeriodosRitmo": {
-      "quarter": "Para ver la evolución hacen falta partidas de al menos dos trimestres con este ritmo.",
-      "season": "Para ver la evolución hacen falta partidas de al menos dos temporadas con este ritmo.",
-      "year": "Para ver la evolución hacen falta partidas de al menos dos años con este ritmo."
+      "month": "Para ver la evolución hacen falta partidas de al menos dos meses con este ritmo.",
+      "quarter": "Para ver la evolución hacen falta partidas de al menos dos trimestres con este ritmo."
+    },
+    "mesCorto": "{{month}} {{yy}}",
+    "mes": {
+      "1": "ene", "2": "feb", "3": "mar", "4": "abr", "5": "may", "6": "jun",
+      "7": "jul", "8": "ago", "9": "sep", "10": "oct", "11": "nov", "12": "dic"
     },
     "huecos": "Los puntos huecos son periodos con menos de 3 partidas.",
     "gTeSaliste": "Te saliste tú",
