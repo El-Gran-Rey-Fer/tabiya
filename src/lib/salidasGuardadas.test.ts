@@ -6,13 +6,13 @@ vi.mock('./supabase', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a) }
 
 import { normalizeExitsBatch, normalizeStats, refreshGameExits, statsSummary, type StatsSummary } from './gamesStore';
 
-beforeEach(() => { rpc.mockReset(); });
+beforeEach(() => { rpc.mockReset(); resetExitBatchSize(); });
 
 describe('salidas del libro guardadas', () => {
   it('refreshGameExits llama a la RPC y devuelve la tanda (calculadas, quedan, reinicio)', async () => {
     rpc.mockResolvedValue({ data: { computed: 7, remaining: 3, restart: false }, error: null });
     expect(await refreshGameExits()).toEqual({ computed: 7, remaining: 3, restart: false });
-    expect(rpc).toHaveBeenCalledWith('refresh_game_exits');
+    expect(rpc).toHaveBeenCalledWith('refresh_game_exits', { p_limit: 300 });
   });
 
   it('refreshGameExits lanza el error del servidor (para que la pantalla lo cuente)', async () => {
@@ -45,5 +45,47 @@ describe('salidas del libro guardadas', () => {
     expect(sql).not.toMatch(/left join public\.game_exits\(\)/);
     expect(sql).toContain('refresh_game_exits(p_limit integer default 1500)');
     expect(sql).not.toContain('—');
+  });
+});
+
+import { EXIT_BATCH_MIN, EXIT_BATCH_START, isStatementTimeout, reduceExitBatch } from './exitBatch';
+import { MAX_EXIT_ROUNDS } from './statsLayout';
+import { resetExitBatchSize } from './gamesStore';
+
+describe('tandas de salidas: reducción por timeout', () => {
+  beforeEach(() => { resetExitBatchSize(); });
+
+  it('reduceExitBatch baja a la mitad sin pasar del mínimo, y null si ya está al mínimo', () => {
+    expect(reduceExitBatch(300)).toBe(150);
+    expect(reduceExitBatch(40)).toBe(25);
+    expect(reduceExitBatch(EXIT_BATCH_MIN)).toBeNull();
+  });
+
+  it('isStatementTimeout reconoce el mensaje y el código 57014', () => {
+    expect(isStatementTimeout({ message: 'canceling statement due to statement timeout' })).toBe(true);
+    expect(isStatementTimeout({ code: '57014', message: 'x' })).toBe(true);
+    expect(isStatementTimeout(new Error('otra cosa'))).toBe(false);
+  });
+
+  it('MAX_EXIT_ROUNDS cubre muchas partidas con tandas iniciales', () => {
+    expect(MAX_EXIT_ROUNDS).toBe(200);
+    expect(MAX_EXIT_ROUNDS * EXIT_BATCH_START).toBeGreaterThanOrEqual(60000);
+  });
+
+  it('refreshGameExits pide la tanda inicial, reintenta con la mitad tras un timeout y recuerda el tamaño', async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'canceling statement due to statement timeout', code: '57014' } });
+    rpc.mockResolvedValueOnce({ data: { computed: 150, remaining: 10, restart: false }, error: null });
+    rpc.mockResolvedValueOnce({ data: { computed: 10, remaining: 0, restart: false }, error: null });
+    expect(await refreshGameExits()).toEqual({ computed: 150, remaining: 10, restart: false });
+    expect(rpc).toHaveBeenNthCalledWith(1, 'refresh_game_exits', { p_limit: 300 });
+    expect(rpc).toHaveBeenNthCalledWith(2, 'refresh_game_exits', { p_limit: 150 });
+    await refreshGameExits();
+    expect(rpc).toHaveBeenNthCalledWith(3, 'refresh_game_exits', { p_limit: 150 });
+  });
+
+  it('refreshGameExits lanza si el timeout llega con la tanda al mínimo', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'statement timeout' } });
+    await expect(refreshGameExits()).rejects.toMatchObject({ message: 'statement timeout' });
+    expect(rpc).toHaveBeenLastCalledWith('refresh_game_exits', { p_limit: EXIT_BATCH_MIN });
   });
 });

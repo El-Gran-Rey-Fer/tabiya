@@ -5,6 +5,7 @@
 // lógica; el pintado está en Stats.tsx.
 
 import { TOP } from './gamesStore';
+export { EXIT_BATCH_MIN, EXIT_BATCH_START, isStatementTimeout, reduceExitBatch } from './exitBatch';
 
 export type Tab = 'partidas' | 'estudio';
 export type SectionId =
@@ -97,7 +98,8 @@ export function shouldRefreshExits(stale: boolean | undefined, attemptedFor: num
 }
 
 /** Vueltas máximas del refresco por tandas: tope de seguridad para no entrar en bucle. */
-export const MAX_EXIT_ROUNDS = 50;
+export const MAX_EXIT_ROUNDS = 200;
+
 
 /**
  * ¿Hay que pedir otra tanda de salidas del libro? Sí si el servidor dice que quedan partidas, o que el libro
