@@ -1,4 +1,4 @@
-// Ajustes: el interruptor "Que mis partidas cuenten como repaso" está apagado por defecto, se enciende y se
+// Ajustes: el interruptor "Que mis partidas cuenten como repaso" está encendido por defecto, se apaga y se
 // recuerda. Los ajustes no se suben a la cuenta de prueba y no hay partidas por aplicar.
 import { test, expect, type Page } from '@playwright/test';
 
@@ -14,23 +14,23 @@ async function stubRpc(page: Page) {
   return writes;
 }
 
-test('el interruptor de partidas como repaso empieza apagado, se enciende y se recuerda', async ({ page }) => {
+test('el interruptor de partidas como repaso empieza encendido, se apaga y se recuerda', async ({ page }) => {
   const writes = await stubRpc(page);
   await page.goto('/');
   await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
   const box = page.getByLabel('Que mis partidas cuenten como repaso');
   await expect(box).toBeVisible();
-  await expect(box).not.toBeChecked();
-
-  await box.check();
   await expect(box).toBeChecked();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tabiya-ajustes-estudio') ?? '{}').gamesCountAsReview)).toBe(true);
+
+  await box.uncheck();
+  await expect(box).not.toBeChecked();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tabiya-ajustes-estudio') ?? '{}').gamesCountAsReview)).toBe(false);
   await expect.poll(() => writes.some((w) => w.includes('gamesCountAsReview'))).toBe(true);
 
   await page.reload();
   await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
-  await expect(page.getByLabel('Que mis partidas cuenten como repaso')).toBeChecked();
+  await expect(page.getByLabel('Que mis partidas cuenten como repaso')).not.toBeChecked();
 
-  await page.getByLabel('Que mis partidas cuenten como repaso').uncheck();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tabiya-ajustes-estudio') ?? '{}').gamesCountAsReview)).toBe(false);
+  await page.getByLabel('Que mis partidas cuenten como repaso').check();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tabiya-ajustes-estudio') ?? '{}').gamesCountAsReview)).toBe(true);
 });
