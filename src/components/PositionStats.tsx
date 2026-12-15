@@ -7,6 +7,11 @@ import { numero } from '../i18n';
 import { fmtSan } from '../lib/notation';
 import { positionStatsView } from '../lib/positionStatsView';
 
+/** "pendiente" si el próximo repaso ya pasó; si no, la fecha relativa. */
+export function nextReviewText(next: Date, now: Date, pendiente: string): string {
+  return next.getTime() <= now.getTime() ? pendiente : relative(next);
+}
+
 /** Datos de repaso de una jugada tuya (común a todos tus repertorios que la tienen) y con qué fallas. */
 export function PositionStats({ card, san, epd, to, games, gamesOn }: { card: CardRow | undefined; san: string; epd: string; to: string; games?: { ok: number; fail: number }; gamesOn?: boolean }) {
   const { t } = useTranslation();
@@ -39,7 +44,7 @@ export function PositionStats({ card, san, epd, to, games, gamesOn }: { card: Ca
       <div><dt>{t('posicion.aciertos')}</dt><dd>{total ? t('posicion.aciertosValor', { pct, ok: shown.ok, total }) : t('posicion.vista')}</dd></div>
       <div><dt>{t('posicion.ultimaVez')}</dt><dd>{last ? relative(last) : t('comun.sinDato')}</dd></div>
       <div><dt>{t('posicion.seguidos')}</dt><dd>{numero(card.streak)}</dd></div>
-      <div><dt>{t('posicion.proximo')}</dt><dd>{relative(next)}</dd></div>
+      <div><dt>{t('posicion.proximo')}</dt><dd>{nextReviewText(next, new Date(), t('posicion.pendiente'))}</dd></div>
       <div><dt>{t('posicion.estado')}</dt><dd>{isLearned(card) ? t('posicion.aprendida') : t('posicion.aprendiendo')}</dd></div>
     </dl>
     {breakdown}

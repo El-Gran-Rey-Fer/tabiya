@@ -655,6 +655,21 @@ export async function repertoiresAt(epd: string, color: Color): Promise<{ id: st
   }
 }
 
+/** Repertorios del mismo color que tienen estas posiciones como destino de alguna jugada (llegan por transposición). */
+export async function bookPositionsAt(epds: string[], color: Color): Promise<{ epd: string; repertoireId: string; name: string }[]> {
+  if (!epds.length) return [];
+  try {
+    const { data, error } = await db().from('repertoire_moves')
+      .select('to_epd, repertoire_id, repertoires!inner(name, color)')
+      .in('to_epd', epds).eq('repertoires.color', color).limit(500);
+    if (error) throw error;
+    return ((data ?? []) as unknown as { to_epd: string; repertoire_id: string; repertoires: { name: string } }[])
+      .map((r) => ({ epd: r.to_epd, repertoireId: r.repertoire_id, name: r.repertoires.name }));
+  } catch {
+    return [];
+  }
+}
+
 export async function bookMovesAt(epd: string, color: Color): Promise<{ san: string; repertoireId: string; name: string }[]> {
   try {
     const { data, error } = await db().from('repertoire_moves')

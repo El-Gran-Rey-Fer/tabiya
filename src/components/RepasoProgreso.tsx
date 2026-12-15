@@ -1,0 +1,24 @@
+import { useTranslation } from 'react-i18next';
+import type { ReviewProgress } from '../lib/gamesStore';
+
+/** Porcentaje de partidas ya aplicadas al repaso (0 a 100). Sin total no hay porcentaje. */
+export function porcentajeRepaso(total: number | null, pending: number | null): number | null {
+  if (!total || pending === null) return null;
+  return Math.min(100, Math.max(0, Math.round(((total - pending) / total) * 100)));
+}
+
+/** Progreso del reprocesado de partidas como repaso: porcentaje con barra fina, o "Al día" al terminar. */
+export function RepasoProgreso({ review }: { review: ReviewProgress }) {
+  const { t } = useTranslation();
+  const pct = porcentajeRepaso(review.total, review.pending);
+  if (pct === null) return null;
+  if (review.pending === 0) return <p className="muted repaso-progreso" role="status">{t('ajustes.repasoAlDia')}</p>;
+  return (
+    <div className="repaso-progreso">
+      <p className="muted" role="status">{t('ajustes.repasoProgreso', { n: pct })}</p>
+      <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="repaso-barra">
+        <div style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
