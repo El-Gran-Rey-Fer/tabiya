@@ -7,12 +7,12 @@ export interface Pt { label: string; value: number | undefined; n: number }
  * Gráfico de línea pequeño, una sola serie: un valor por periodo.
  * Un gráfico por medida (nunca dos escalas en el mismo): ver Estadísticas.
  */
-export function ProgressChart({ title, hint, points, unit = '', max }: {
-  title: string; hint: string; points: Pt[]; unit?: string; max?: number;
+export function ProgressChart({ title, hint, points, unit = '', max, leyenda }: {
+  title: string; hint?: string; points: Pt[]; unit?: string; max?: number; leyenda?: string;
 }) {
   const { t } = useTranslation();
   const [hover, setHover] = useState<number | null>(null);
-  const W = 320, H = 150, L = 34, R = 12, T = 14, B = 26;
+  const W = 320, H = 170, L = 34, R = 12, T = 14, B = 26;
   const vals = points.map((p) => p.value).filter((v): v is number => v !== undefined);
   const top = max ?? Math.max(1, Math.ceil(Math.max(...vals, 0) * 1.15));
   const x = (i: number) => L + (points.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (points.length - 1));
@@ -26,13 +26,13 @@ export function ProgressChart({ title, hint, points, unit = '', max }: {
 
   return (
     <figure className="pchart">
-      <figcaption><strong>{title}</strong> <span className="muted">{hint}</span></figcaption>
+      <figcaption><strong>{title}</strong>{hint && <> <span className="muted">{hint}</span></>}</figcaption>
       <div className="pchart-wrap">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}: ${points.map((p) => `${p.label} ${p.value ?? t('comun.sinDato')}${unit}`).join(', ')}`}
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${title}: ${points.map((p) => `${p.label} ${p.value ?? t('comun.sinDato')}${unit}`).join(', ')}`}
           onMouseLeave={() => setHover(null)}>
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="pchart-grid" />
+              <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className={t === top / 2 ? 'pchart-grid pchart-grid-mitad' : 'pchart-grid'} />
               <text x={L - 6} y={y(t)} dy="0.32em" textAnchor="end" className="pchart-axis">{t}</text>
             </g>
           ))}
@@ -59,6 +59,7 @@ export function ProgressChart({ title, hint, points, unit = '', max }: {
           </div>
         )}
       </div>
+      {leyenda && <p className="pchart-leyenda">{leyenda}</p>}
     </figure>
   );
 }

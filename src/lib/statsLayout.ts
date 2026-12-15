@@ -65,8 +65,8 @@ const THEAD_PX = 30;
 const boardTable = THEAD_PX + TOP * BOARD_ROW_PX;
 /** Una tarjeta de "Lo importante" o de "Lo que más fallas", con su separación */
 export const CARD_PX = 96;
-/** Una tarjeta de repertorio, con su hueco de la minigráfica de 28 px (las de cada color van en una fila con deslizamiento lateral) */
-export const CARD_ROW_PX = 150;
+/** Una tarjeta de repertorio con su borde (202 px: ver .rep-card en index.css). Las de cada color van en una fila con deslizamiento lateral */
+export const CARD_ROW_PX = 202;
 
 export interface SkeletonHeight { wide: number; narrow: number }
 const same = (n: number): SkeletonHeight => ({ wide: n, narrow: n });
@@ -76,12 +76,12 @@ const same = (n: number): SkeletonHeight => ({ wide: n, narrow: n });
  * tarjetas y los gráficos se apilan. Son aproximaciones: lo importante es no empezar de cero.
  */
 export const SKELETON_PX = {
-  /** Tres cifras y una frase */
-  cards: { wide: 130, narrow: 140 },
-  /** Un gráfico (con su selector de periodo) */
-  evolucion: same(230),
+  /** Tres cifras en tarjetas (la etiqueta reserva dos líneas) */
+  cards: same(88),
+  /** Un gráfico a ancho completo (hasta 560 px; en móvil, el SVG es más bajo) con su selector y su leyenda */
+  evolucion: { wide: 430, narrow: 300 },
   /** Dos secciones (Blancas y Negras) con su fila de tarjetas */
-  tarjetas: { wide: 2 * (28 + CARD_ROW_PX), narrow: 2 * (28 + CARD_ROW_PX) },
+  tarjetas: { wide: 2 * (36 + CARD_ROW_PX), narrow: 2 * (36 + CARD_ROW_PX) },
   /** Hasta 5 tarjetas (o ninguna): se reserva un término medio, unas dos, para que el error al llegar sea pequeño en cualquier caso */
   importantes: { wide: CARD_PX + 8, narrow: 2 * CARD_PX + 8 },
   /** Lista de 10 filas con tablero (todas las salidas, lo que no cubres) */

@@ -10,7 +10,7 @@ import { epdToFen, listRepertoires, loadRepertoire, type RepertoireSummary } fro
 import type { Repertoire } from '../lib/repertoire';
 import { buildTree, lineText, type Tree } from '../lib/tree';
 import { loadOpenings } from '../lib/openings';
-import { bookAccuracy, miniLinea, openingOf, openingsTable, overPerformance, PERIODS, periodLabel, periodLabelOf, reachEnd, score, type Period, type StatsCard } from '../lib/stats';
+import { bookAccuracy, miniLinea, openingOf, openingsTable, overPerformance, PERIODS, periodLabel, periodLabelOf, score, type Period, type StatsCard } from '../lib/stats';
 import { puntuacion, salidasImportantes } from '../lib/salidasImportantes';
 import { fmtSan } from '../lib/notation';
 import { MiniBoard, type MiniArrow } from './MiniBoard';
@@ -352,30 +352,26 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
           {st.comoTeVa !== 'none' && <>
             <h3>{t('estadisticas.comoTeVa')}</h3>
             {!data || !total ? <Skeleton kind="cards" /> : (
-              <div className="stats-resumen">
-                <dl className="stats-cards stats-cifras">
-                  <div><dt>{t('estadisticas.cifraPartidas')}</dt><dd>{numero(total.games)}</dd></div>
-                  <div><dt>{t('estadisticas.cifraPrecision')}</dt><dd>{head && bookAccuracy(head) !== undefined ? `${bookAccuracy(head)} %` : none}</dd></div>
-                  <div><dt>{t('estadisticas.cifraPuntos')}</dt><dd>{totalPct === undefined ? none : `${totalPct} %`}</dd></div>
-                </dl>
-                <p className="muted small llegas-final">{reachEnd(total) === undefined ? '' : t('estadisticas.llegasAlFinal', { pct: reachEnd(total) })}</p>
-              </div>
+              <dl className="stats-cifras">
+                <div><dt>{t('estadisticas.cifraPartidas')}</dt><dd>{numero(total.games)}</dd></div>
+                <div><dt>{t('estadisticas.cifraPuntos')}</dt><dd>{totalPct === undefined ? none : `${totalPct} %`}</dd></div>
+                <div><dt>{t('estadisticas.cifraPrecision')}</dt><dd>{head && bookAccuracy(head) !== undefined ? `${bookAccuracy(head)} %` : none}</dd></div>
+              </dl>
             )}
           </>}
 
           {st.evolucion !== 'none' && <>
             <h3>{t('stats.mejoras')}</h3>
-            <div className="games-filters">
+            <div className="periodo-seg">
               {PERIODS.map((p) => (
-                <button key={p} className={p === period ? 'primary' : ''} onClick={() => setPeriod(p)}>{periodLabel(p)}</button>
+                <button key={p} type="button" aria-pressed={p === period} className={p === period ? 'on' : ''} onClick={() => setPeriod(p)}>{periodLabel(p)}</button>
               ))}
-              <span className="muted">{t('stats.huecos')}</span>
             </div>
             {st.evolucion === 'skeleton' ? <Skeleton kind="evolucion" /> : !prog ? null : prog.length < 2 ? (
               <p className="muted sin-periodos">{speed ? t(`stats.faltanPeriodosRitmo.${period}`) : t(`stats.faltanPeriodos.${period}`)}</p>
             ) : (
               <div className="pcharts">
-                <ProgressChart title={t('stats.gPuntuacion')} hint={t('stats.gPuntuacionHint')} unit=" %" max={100}
+                <ProgressChart title={t(period === 'month' ? 'estadisticas.graficaMes' : 'estadisticas.graficaTrimestre')} leyenda={t('stats.huecos')} unit=" %" max={100}
                   points={prog.map((p) => ({ label: periodLabelOf(p.key, period), value: score(p), n: p.games }))} />
               </div>
             )}
@@ -401,15 +397,19 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
                           aria-busy={c === undefined || undefined}
                           onClick={() => setFilters((f) => ({ ...f, repertoire: f.repertoire === r.id ? '' : r.id }))}>
                           <span className="rep-card-name">{r.name}</span>
-                          <span className="rep-card-figs">
-                            <span><strong>{pts === undefined ? none : `${pts} %`}</strong><span className="muted small">{t('estadisticas.tarjetaVictorias')}</span></span>
-                            <span><strong>{acc === undefined ? none : `${acc} %`}</strong><span className="muted small">{t('estadisticas.tarjetaPrecision')}</span></span>
-                          </span>
+                          <span className="rep-card-partidas">{!c ? '' : t('estadisticas.tarjetaPartidas', { count: c.games })}</span>
+                          <span className="rep-card-pct"><strong>{pts === undefined ? none : `${pts} %`}</strong><span>{t('estadisticas.tarjetaVictorias')}</span></span>
+                          <span className="rep-card-precision">{t('estadisticas.tarjetaPrecision', { pct: acc === undefined ? none : acc })}</span>
                           {/* El hueco de 28 px está desde el primer pintado; la línea solo si hay dos meses o más. */}
                           <span className="rep-card-mini">
                             {linea && <svg viewBox="0 0 100 28" width="100%" height="28" aria-hidden="true"><polyline fill="none" stroke="#00819c" strokeWidth={2} points={linea} /></svg>}
                           </span>
-                          <span className="muted small rep-card-rinde">{rinde === undefined ? '' : t('estadisticas.tarjetaRindes', { x: numero(rinde, { signDisplay: 'exceptZero', minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</span>
+                          {/* Pastilla verde o roja según rindas por encima o por debajo; sin Elo, el hueco se queda. */}
+                          <span className="rep-card-rinde">
+                            {rinde !== undefined && <span className={`rinde-pill ${rinde > 0 ? 'pos' : rinde < 0 ? 'neg' : 'cero'}`}>
+                              {t('estadisticas.tarjetaRindes', { x: numero(rinde, { signDisplay: 'exceptZero', minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
+                            </span>}
+                          </span>
                         </button>
                       );
                     })}

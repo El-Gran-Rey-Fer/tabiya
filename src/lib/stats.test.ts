@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadOpenings } from './openings';
-import { bookAccuracy, bookMoves, branchNameOf, expectedScore, miniLinea, openingOf, openingsTable, overPerformance, pctOf, PERIODS, periodLabelOf, reachEnd, score } from './stats';
+import { bookAccuracy, bookMoves, branchNameOf, expectedScore, miniLinea, openingOf, openingsTable, overPerformance, pctOf, PERIODS, periodLabelOf, score } from './stats';
 import { importPgn } from './repertoire';
 import { buildTree } from './tree';
 
@@ -61,10 +61,6 @@ describe('tarjetas: puntos, esperados por Elo y precisión', () => {
     expect(bookAccuracy(card)).toBe(90);
     expect(bookAccuracy({ own_ok: 0, mine: 0 })).toBeUndefined();
     expect(bookAccuracy({ own_ok: 5, mine: 5 })).toBe(50);
-  });
-  it('llegas al final: partidas que acaban la preparación sobre las que llevan libro', () => {
-    expect(reachEnd(card)).toBe(40);
-    expect(reachEnd({ end: 0, with_book: 0 })).toBeUndefined();
   });
   it('el % de puntos de una tarjeta: victoria 1, tablas medio', () => {
     expect(score(card)).toBe(60);

@@ -103,8 +103,6 @@ export const bookAccuracy = (c: Pick<StatsCard, 'own_ok' | 'mine'>) => pctOf(c.o
 /** Puntos reales menos esperados (sobre las partidas con los dos Elo), a un decimal; undefined sin partidas con Elo. */
 export const overPerformance = (c: Pick<StatsCard, 'elo_games' | 'elo_pts' | 'elo_exp'>) =>
   c.elo_games > 0 ? Math.round((c.elo_pts - c.elo_exp) * 10) / 10 : undefined;
-/** % de partidas con libro que llegan al final de tu preparación. */
-export const reachEnd = (c: Pick<StatsCard, 'end' | 'with_book'>) => pctOf(c.end, c.with_book);
 /**
  * Puntos del polyline de la minigráfica de una tarjeta: % de puntos por mes (escala vertical 0 a 100 %, en un
  * viewBox de 100 x 28) sobre los últimos 6 meses con partidas, con la x repartida de 0 a 100. Null si no hay

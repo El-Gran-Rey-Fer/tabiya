@@ -49,9 +49,11 @@ describe('estadísticas: secciones fijas mientras carga', () => {
 
   it('cada esqueleto reserva un alto: 10 filas con tablero de unos 76 px', () => {
     expect(SKELETON_PX.boardTable.wide).toBe(30 + 10 * 76);
-    for (const h of Object.values(SKELETON_PX)) {
-      expect(h.wide).toBeGreaterThan(100 - 1);
-      expect(h.narrow).toBeGreaterThanOrEqual(h.wide);
+    for (const [kind, h] of Object.entries(SKELETON_PX)) {
+      // Suelo de cordura: el bloque más bajo (las tres cifras, 88 px) ya reserva su sitio.
+      expect(h.wide).toBeGreaterThan(80 - 1);
+      // En el móvil se apilan las tarjetas y las filas; el gráfico, en cambio, se encoge con el ancho.
+      if (kind !== 'evolucion') expect(h.narrow).toBeGreaterThanOrEqual(h.wide);
     }
   });
 });

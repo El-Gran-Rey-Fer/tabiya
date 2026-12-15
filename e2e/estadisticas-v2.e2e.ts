@@ -66,16 +66,25 @@ test('Estadísticas v2: cabecera, gráfica por mes o trimestre y tarjetas que fi
   await expect(cifra('Partidas')).toHaveText('20');
   await expect(cifra('Precisión en libro')).toHaveText('90 %');
   await expect(cifra('% de puntos')).toHaveText('60 %');
-  await expect(sec.locator('.llegas-final')).toHaveText('Llegas al final de tu preparación en el 40 % de las partidas.');
+  // Tres cifras en rejilla de 3 columnas.
+  const cols = await sec.locator('.stats-cifras').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  expect(cols).toBe(3);
 
   // Gráfica de % de puntos: por mes al empezar; el selector solo tiene Mes y Trimestre.
-  const selector = sec.locator('.games-filters button');
+  const selector = sec.locator('.periodo-seg button');
   await expect(selector).toHaveText(['Mes', 'Trimestre']);
   await expect(sec.locator('.pchart')).toHaveCount(1);
+  await expect(sec.locator('.pchart figcaption')).toHaveText('% de puntos por mes');
+  await expect(sec.locator('.pchart svg')).toHaveAttribute('viewBox', '0 0 320 170');
+  await expect(sec.locator('.pchart svg')).toHaveAttribute('width', '100%');
+  await expect(sec.locator('.pchart-leyenda')).toHaveText('Los puntos huecos son periodos con menos de 3 partidas.');
+  await expect(selector.nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(sec.locator('.pchart-axis', { hasText: 'ene 26' })).toBeVisible();
   expect(seen.periods).toContain('month');
   await selector.nth(1).click();
   await expect(sec.locator('.pchart-axis', { hasText: '2026 T1' })).toBeVisible();
+  await expect(sec.locator('.pchart figcaption')).toHaveText('% de puntos por trimestre');
+  await expect(selector.nth(1)).toHaveAttribute('aria-pressed', 'true');
   expect(seen.periods).toContain('quarter');
   await expect(sec.locator('.pchart-axis', { hasText: 'ene 26' })).toHaveCount(0);
 
@@ -85,8 +94,11 @@ test('Estadísticas v2: cabecera, gráfica por mes o trimestre y tarjetas que fi
   await expect(italiana).toContainText('60 %');
   await expect(italiana).toContainText('victorias');
   await expect(italiana).toContainText('90 %');
-  await expect(italiana).toContainText('Precisión');
-  await expect(italiana).toContainText('Rindes +0,6 puntos sobre lo esperado');
+  await expect(italiana).toContainText('Precisión 90 %');
+  await expect(italiana).toContainText('10 partidas'); 
+  await expect(italiana.locator('.rinde-pill.pos')).toHaveText('+0,6 sobre lo esperado');
+  // Tarjeta de 150 px de ancho exactos, en cualquier pantalla.
+  expect(await italiana.evaluate((el) => el.getBoundingClientRect().width)).toBeCloseTo(150, 0);
   // Minigráfica: con dos meses, una línea dentro de un svg; el hueco de 28 px está siempre, con o sin línea.
   await expect(italiana.locator('.rep-card-mini svg polyline')).toHaveCount(1);
   await expect(italiana.locator('.rep-card-mini')).toHaveJSProperty('offsetHeight', 28);
@@ -95,7 +107,7 @@ test('Estadísticas v2: cabecera, gráfica por mes o trimestre y tarjetas que fi
   const siciliana = sec.locator('.rep-card', { hasText: 'Siciliana' });
   await expect(siciliana.locator('.rep-card-mini svg')).toHaveCount(0);
   await expect(siciliana.locator('.rep-card-mini')).toHaveJSProperty('offsetHeight', 28);
-  await expect(sec.locator('.rep-card', { hasText: 'Siciliana' })).toContainText('Rindes -2,0 puntos sobre lo esperado');
+  await expect(siciliana.locator('.rinde-pill.neg')).toHaveText('-2,0 sobre lo esperado');
   // Deslizamiento lateral, sin ningún texto que lo diga
   const css = await sec.locator('.rep-cards').first().evaluate((el) => { const s = getComputedStyle(el); return { snap: s.scrollSnapType, overflowX: s.overflowX }; });
   expect(css.snap).toContain('x');

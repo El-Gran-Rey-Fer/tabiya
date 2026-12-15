@@ -107,7 +107,7 @@ async function expectStatsWork(page: Page, root: string, errors: string[], conso
   const shown = (await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ');
   expect(ok, `Estadísticas no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
   if (await sec.locator('.sin-partidas').count() === 0) {
-    const botones = sec.locator('.games-filters button', { hasText: /trimestre|temporada|año/i });
+    const botones = sec.locator('.periodo-seg button', { hasText: /trimestre|temporada|año/i });
     await expect(botones.first()).toBeVisible();
     await botones.last().click();
     const evo = await sec.locator('.pcharts, .sin-periodos, p.error').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
