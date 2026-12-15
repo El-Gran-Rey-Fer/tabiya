@@ -6,9 +6,9 @@ import { useSyncExternalStore } from 'react';
 import { supabase } from './supabase';
 import { eloPair, fingerprint, gamePositions, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
 import type { Color, Repertoire } from './repertoire';
-import { cardKey, grade, isNew, type CardRow } from './srs';
-import { cached, cachedFast, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
-import { isNetworkError } from './local';
+import { cardKey, grade, isNew, learnedFromGame, type CardRow } from './srs';
+import { cached, cachedFast, flushReviews, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
+import { isNetworkError, queued } from './local';
 import type { StatsCard } from './stats';
 import { gameReview } from './gameReview';
 import { readGamesCountAsReview } from './useStudySettings';
@@ -272,9 +272,11 @@ export async function importGames(parsed: ParsedGame[], identities: string[], op
 
 // --- Partidas como repaso -------------------------------------------------------
 // Con el ajuste games_count_as_review encendido, cada partida aún sin aplicar (de la más antigua a la más
-// nueva) repasa tus jugadas del libro con la fecha de la partida. Solo se tocan tarjetas ya estudiadas.
+// nueva) repasa tus jugadas del libro con la fecha de la partida. Un acierto cuenta como aprendido aunque la tarjeta no se haya estudiado; los fallos solo tocan tarjetas ya estudiadas.
 
 const REVIEW_BATCH = 50;
+/** Versión de las reglas con que se aplicó cada partida (2: los aciertos sin estudiar cuentan y solo se marca al subir el repaso) */
+const REVIEW_RULES = 2;
 
 interface GameToReview { game_id: string; user_color: Color; speed: string | null; played: string | null; epds: string[]; sans: string[] }
 
@@ -285,12 +287,15 @@ export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards:
   const { hits, failures } = gameReview({ gameId: g.game_id, color: g.user_color, at, speed: g.speed, positions: g, reps });
   let touched = 0;
   // Una partida más antigua que el último repaso de la tarjeta no cambia nada.
-  const fresh = (prev: CardRow | undefined) => !!prev && !isNew(prev) && !!prev.fsrs && !(prev.fsrs.last_review && new Date(prev.fsrs.last_review) >= at);
+  const newer = (prev: CardRow | undefined) => !!prev?.fsrs?.last_review && new Date(prev.fsrs.last_review) >= at;
+  const fresh = (prev: CardRow | undefined) => !!prev && !isNew(prev) && !!prev.fsrs && !newer(prev);
   for (const h of hits) {
     const k = cardKey(h.epd, h.to);
     const prev = cards.get(k);
-    if (!fresh(prev)) continue;
-    const card = grade(prev, h.epd, true, at, h.to);
+    if (newer(prev)) continue;
+    const studied = !!prev && !isNew(prev) && !!prev.fsrs;
+    // Sin estudiar (o solo vista con la flecha): lo que juegas ya lo sabes, queda aprendida.
+    const card = studied ? grade(prev, h.epd, true, at, h.to) : learnedFromGame(prev, h.epd, h.to, at);
     cards.set(k, card);
     await saveReview(h.repId, card, { correct: true, source: 'game', responseMs: 0, at, id: await stableUuid(`${g.game_id}:ok:${h.repId}:${h.to}`) });
     touched++;
@@ -327,9 +332,14 @@ export function startGamesReview(): Promise<void> {
         const batch = (data ?? []) as GameToReview[];
         if (!batch.length) return;
         for (const g of batch) await applyGameReview(g, reps, cards, new Date());
+        // Solo se dan por aplicadas cuando sus repasos ya han subido: si siguen en cola (sin red), se para
+        // y se reintenta en la próxima ejecución.
+        for (let i = 0; i < 3 && (await queued()).length; i++) await flushReviews();
+        if ((await queued()).length) return;
         const { error: e2 } = await db().from('game_review_applied')
-          .upsert(batch.map((g) => ({ game_id: g.game_id })), { onConflict: 'game_id,user_id', ignoreDuplicates: true });
+          .upsert(batch.map((g) => ({ game_id: g.game_id, rules: REVIEW_RULES })), { onConflict: 'game_id,user_id' });
         if (e2) throw e2;
+        await yieldNow();
       }
     } catch (e) {
       console.warn('No se pudieron aplicar las partidas como repaso:', e instanceof Error ? e.message : e);
