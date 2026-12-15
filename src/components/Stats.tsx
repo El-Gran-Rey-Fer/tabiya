@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import {
-  gamesFacets, refreshGameExits, statsCard, statsProgress, statsSummary, studyStreak, type StudyStreak, studySummary, uncoveredSummary, usePositionsProgress,
+  gamesFacets, refreshGameExits, refreshUncovered, statsCard, statsProgress, statsSummary, studyStreak, type StudyStreak, studySummary, uncoveredSummary, usePositionsProgress,
   type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type UncoveredRow,
 } from '../lib/gamesStore';
 import { speedLabel, type Speed } from '../lib/games';
@@ -182,14 +182,32 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
     return () => { live = false; };
   }, [onGames, fixed, reps, account, speed, source, season, fill.reloads, exitsTick]);
   // Lo que no cubres es de Partidas; el estudio, de Estudio. Al volver a una pestaña con el mismo repertorio se queda lo que había.
+  // Se enseña lo guardado. Si no está al día se recalcula, pero solo cuando el resumen y la evolución ya han
+  // llegado y no se están refrescando las salidas, para no competir con ellos por el tiempo del servidor.
+  const [uncoveredStale, setUncoveredStale] = useState(false);
+  const [uncoveredTick, setUncoveredTick] = useState(0);
+  const uncoveredTried = useRef<string | null>(null);
+  const ridNow = useRef<string>('');
+  useEffect(() => { ridNow.current = rid; }, [rid]);
   useEffect(() => {
     if (!onGames) return;
     let live = true;
-    if (uncoveredKey.current !== rid) { setUncovered(null); setErr('nocubres', null); }
-    uncoveredSummary({ repertoire: rid }).then((d) => { if (live) { uncoveredKey.current = rid; setUncovered(d); setErr('nocubres', null); } })
-      .catch((e) => { if (live) setErr('nocubres', msg(e)); });
+    if (uncoveredKey.current !== rid) { setUncovered(null); setUncoveredStale(false); uncoveredTried.current = null; setErr('nocubres', null); }
+    uncoveredSummary({ repertoire: rid }).then((d) => {
+      if (!live) return;
+      uncoveredKey.current = rid; setUncovered(d.rows === null && uncoveredTried.current === rid ? [] : d.rows); setUncoveredStale(d.stale || d.rows === null); setErr('nocubres', null);
+    }).catch((e) => { if (live) setErr('nocubres', msg(e)); });
     return () => { live = false; };
-  }, [onGames, rid]);
+  }, [onGames, rid, uncoveredTick]);
+  useEffect(() => {
+    if (!onGames || !uncoveredStale || !(data || errs.resumen) || !(prog || errs.evolucion) || refreshingExits) return;
+    const key = rid ?? '';
+    if (uncoveredTried.current === key) return; // un solo recálculo por repertorio: sin bucles
+    uncoveredTried.current = key;
+    refreshUncovered({ repertoire: rid })
+      .then(() => { if (ridNow.current === key) { setUncoveredStale(false); setUncoveredTick((n) => n + 1); } })
+      .catch((e) => { if (ridNow.current === key) { setUncoveredStale(false); setErr('nocubres', msg(e)); } });
+  }, [onGames, uncoveredStale, data, prog, errs.resumen, errs.evolucion, refreshingExits, rid]);
   useEffect(() => {
     if (onGames) return;
     let live = true;
