@@ -16,9 +16,11 @@ export interface StudySettings {
   order: 'book' | 'frequent';
   /** Tras acertar, parar y enseñar la nota del plan (si la posición tiene nota con texto); además activa las notas y sus formas */
   stopOnNote: boolean;
+  /** Tus partidas reales cuentan como repaso de las jugadas de tu libro (apagado por defecto) */
+  gamesCountAsReview: boolean;
 }
 
-const DEFAULTS: StudySettings = { limit: 'end', maxDepth: 12, minSharePct: 1, pauseAtEnd: true, order: 'frequent', stopOnNote: true };
+const DEFAULTS: StudySettings = { limit: 'end', maxDepth: 12, minSharePct: 1, pauseAtEnd: true, order: 'frequent', stopOnNote: true, gamesCountAsReview: false };
 /** Opciones de frecuencia mínima, en %. */
 export const MIN_SHARE_OPTIONS = [0.5, 1, 2, 5, 10];
 
@@ -35,6 +37,9 @@ function read(): StudySettings {
     return DEFAULTS;
   }
 }
+
+/** Lectura suelta del ajuste, para fuera de los componentes. */
+export const readGamesCountAsReview = () => read().gamesCountAsReview === true;
 
 /** Ajustes del estudio, guardados en la cuenta (y en el dispositivo, para usarlos sin conexión). */
 export function useStudySettings() {

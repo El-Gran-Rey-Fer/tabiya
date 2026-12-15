@@ -27,7 +27,8 @@ import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promot
 import { withAdded, withBranchName, withMark, withNote, withoutMoves, withPriorities } from './lib/edit';
 import { useSession } from './lib/useSession';
 import { useAutoUpdate } from './lib/useAutoUpdate';
-import { startPositionsBackfill } from './lib/gamesStore';
+import { startGamesReview, startPositionsBackfill } from './lib/gamesStore';
+import { useStudySettings } from './lib/useStudySettings';
 
 interface Open {
   id: string;
@@ -57,7 +58,7 @@ export default function App() {
   const online = useOnline();
   useAutoUpdate({ studying: !!practice || open?.mode === 'study' || studyingInside });
   const uid = session?.user.id;
-  useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid); }, [uid, online]);
+  useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid).then(() => startGamesReview()); }, [uid, online]);
 
   // Lo abierto, siempre al día (para aplicar cambios y descargas por detrás sin cerrar sobre datos viejos).
   const openRef = useRef<Open | null>(null);
@@ -255,6 +256,22 @@ function NotationPicker() {
   );
 }
 
+/** Las partidas reales cuentan como repaso de las jugadas de tu libro. Apagado por defecto. */
+function GamesReviewToggle() {
+  const { t } = useTranslation();
+  const [study, update] = useStudySettings();
+  return (
+    <section>
+      <label>
+        <input type="checkbox" checked={study.gamesCountAsReview}
+          onChange={(e) => { update({ gamesCountAsReview: e.target.checked }); if (e.target.checked) void startGamesReview(); }} />
+        {' '}{t('ajustes.partidasRepaso')}
+      </label>
+      <p className="muted" style={{ margin: 0 }}>{t('ajustes.partidasRepasoNota')}</p>
+    </section>
+  );
+}
+
 function Settings({ session, onFeedback }: { session: Session; onFeedback: () => void }) {
   const { t } = useTranslation();
   return (
@@ -266,6 +283,7 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
       </section>
       <SoundPicker />
       <NotationPicker />
+      <GamesReviewToggle />
       <section>
         <h3>{t('partidas.titulo')}</h3>
         <Cuentas />
