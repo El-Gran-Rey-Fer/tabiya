@@ -38,7 +38,7 @@ async function reply(route: Route, body: unknown) {
   await route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(single && Array.isArray(body) ? body[0] : body) });
 }
 
-async function mockData(page: Page, gamesOn: boolean) {
+async function mockData(page: Page, gamesOn: boolean, gamesFail = false) {
   const { epds, rows } = line();
   const [start] = epds;
   const only = (match: (u: URL) => boolean, body: unknown) => async (route: Route) => {
@@ -66,6 +66,7 @@ async function mockData(page: Page, gamesOn: boolean) {
   await page.route(/\/rest\/v1\/rpc\/game_move_results/, (route) => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
+    if (gamesFail) return route.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: JSON.stringify({ message: 'Could not find the function' }) });
     return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify([{ epd: first.from_epd, to_epd: first.to_epd, ok: 3, fail: 1 }]) });
   });
   // El ajuste viaja con la cuenta: se sustituye lo que diga el servidor.
@@ -118,4 +119,12 @@ test('con el ajuste encendido y sin partidas en esa jugada, la fila dice "Sin pa
   await move(page, 'e5');
   await move(page, 'Nf3');
   await expect(page.locator('.pos-stats div', { hasText: 'Aciertos en partidas' })).toContainText('Sin partidas');
+});
+
+test('si no se pueden leer las partidas, la fila no sale (no se afirma "Sin partidas")', async ({ page }) => {
+  await mockData(page, true, true);
+  await openRepertoire(page);
+  await move(page, 'e4');
+  await expect(page.locator('.pos-stats').first()).toBeVisible();
+  await expect(page.getByText('Aciertos en partidas')).toHaveCount(0);
 });
