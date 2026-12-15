@@ -101,8 +101,10 @@ jobs:
       # En producción no: ahí un hueco en el historial sería una alarma real.
       - name: Aplicar migraciones pendientes
         run: |
+          # Producción también con --include-all: aplica las migraciones que llegan con una versión
+          # anterior a la última aplicada (PR 137). Son aditivas y repetibles.
           if [ "$PROD" = "true" ]; then
-            supabase db push --remote --yes
+            supabase db push --remote --yes --include-all
           else
             supabase db push --remote --yes --include-all
           fi
