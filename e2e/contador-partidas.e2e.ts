@@ -31,12 +31,11 @@ function line() {
   return { epds, rows };
 }
 
-/** Responde con `body` en lugar de lo que diga el servidor (conservando sus cabeceras, p. ej. las de CORS). */
+/** Responde con `body` sin ir al servidor (así la prueba no depende de lo lento que esté). */
 async function reply(route: Route, body: unknown) {
-  const real = await route.fetch();
-  const headers = { ...real.headers() };
-  for (const h of ['content-length', 'content-encoding', 'content-range']) delete headers[h];
-  await route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(body) });
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  const single = (route.request().headers()['accept'] ?? '').includes('vnd.pgrst.object');
+  await route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(single && Array.isArray(body) ? body[0] : body) });
 }
 
 async function mockData(page: Page, gamesOn: boolean) {
