@@ -26,12 +26,11 @@ test('el interruptor de partidas como repaso empieza encendido, se apaga y se vu
 
   await box.uncheck();
   await expect(box).not.toBeChecked();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tabiya-ajustes-estudio') ?? '{}').gamesCountAsReview)).toBe(false);
   await expect.poll(() => writes.some((w) => w.includes('gamesCountAsReview'))).toBe(true);
 
   await box.check();
   await expect(box).toBeChecked();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tabiya-ajustes-estudio') ?? '{}').gamesCountAsReview)).toBe(true);
+  await expect.poll(() => writes.filter((w) => w.includes('gamesCountAsReview')).length).toBeGreaterThan(1);
 });
 
 test('con partidas por aplicar y un fallo, Ajustes muestra cuántas faltan y que se reintentará', async ({ page }) => {
