@@ -80,6 +80,12 @@ async function mockData(page: Page, gamesOn: boolean) {
     }));
 }
 
+async function openRepertoire(page: Page) {
+  await page.goto('/');
+  await page.locator('button:visible', { hasText: 'Repertorios' }).first().click();
+  await page.locator('.rep-item').first().click();
+  await expect(page.locator('.tree')).toBeVisible();
+}
 
 test('con el ajuste de partidas apagado solo sale "Estudio"', async ({ page }) => {
   await mockData(page, false);
