@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import sql from '../../supabase/migrations/20261233000000_estadisticas_v3_salidas.sql?raw';
+import sql from '../../supabase/migrations/20261235000000_estadisticas_v3_salidas.sql?raw';
 
 // El cálculo vive en la migración: se comprueban las reglas que tienen que cumplir las dos funciones.
 
