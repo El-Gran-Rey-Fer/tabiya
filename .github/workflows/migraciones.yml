@@ -18,6 +18,10 @@ on:
         type: choice
         options: [staging, produccion]
         default: staging
+      include_all:
+        description: 'Producción: aplicar también migraciones con versión anterior a la última (fuera de orden)'
+        type: boolean
+        default: false
 
 # Nunca dos migraciones a la vez.
 concurrency:
@@ -100,11 +104,16 @@ jobs:
       # tener una posterior sin tener una anterior de main; sin esto la CLI se niega a aplicarla.
       # En producción no: ahí un hueco en el historial sería una alarma real.
       - name: Aplicar migraciones pendientes
+        env:
+          INCLUDE_ALL: ${{ inputs.include_all }}
         run: |
-          if [ "$PROD" = "true" ]; then
-            supabase db push --remote --yes
-          else
+          # Staging: siempre con --include-all (ramas que van por detrás).
+          # Producción: solo si alguien lanza a mano con la casilla include_all marcada.
+          # Los merges a main siguen estrictos: un hueco en el historial de producción frena el paso.
+          if [ "$PROD" != "true" ] || [ "$INCLUDE_ALL" = "true" ]; then
             supabase db push --remote --yes --include-all
+          else
+            supabase db push --remote --yes
           fi
 
       # La descarga de Lichess vive en la base de datos (pg_cron): comprobar que
