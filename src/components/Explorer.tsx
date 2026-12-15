@@ -10,10 +10,10 @@ import { NoteEditor } from './NoteEditor';
 import { BranchName } from './BranchName';
 import { tapSquare, type Brush, type TapState } from '../lib/noteEdit';
 import { cardKey, type CardRow } from '../lib/srs';
-import { bookMovesAt, loadCards } from '../lib/store';
+import { bookMovesAt, coveredElsewhere, loadCards } from '../lib/store';
 import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan, marksOf } from '../lib/study';
-import { boardMove, branchChainFor, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
+import { boardMove, branchChainFor, epdAfter, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
 import type { Color } from '../lib/repertoire';
 import { Icon } from './Icon';
 import { boardInView } from '../lib/saltoArbol';
@@ -546,6 +546,18 @@ function LichessMoves({ data, book, epd, color, repertoireId }: {
       const m = new Map<string, string>();
       for (const x of list) if (x.repertoireId !== repertoireId && !m.has(x.san)) m.set(x.san, x.name);
       setElsewhere(m);
+      // Transposiciones: la jugada lleva a una posición que ya cubres en otro repertorio.
+      const pending = [...data.moves].sort((a, b) => b.n - a.n).slice(0, 6)
+        .map((mv) => mv.san).filter((san) => !book.includes(san) && !m.has(san));
+      const after = new Map<string, string>();
+      for (const san of pending) { const e = epdAfter(epd, san); if (e) after.set(san, e); }
+      if (after.size === 0) return;
+      coveredElsewhere([...after.values()], color, repertoireId).then((cov) => {
+        if (!on || cov.size === 0) return;
+        const m2 = new Map(m);
+        for (const [san, e] of after) { const name = cov.get(e); if (name) m2.set(san, name); }
+        setElsewhere(m2);
+      });
     });
     return () => { on = false; };
   }, [epd, color, repertoireId, !!data]); // eslint-disable-line react-hooks/exhaustive-deps

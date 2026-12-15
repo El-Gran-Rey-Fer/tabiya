@@ -652,3 +652,31 @@ export async function bookMovesAt(epd: string, color: Color): Promise<{ san: str
     return [];
   }
 }
+
+/**
+ * De estas posiciones (EPD), cuáles aparecen (como origen o destino de alguna jugada) en otro repertorio
+ * del mismo color. Devuelve epd -> nombre del repertorio. Sin conexión o si falla, vacío.
+ */
+export async function coveredElsewhere(epds: string[], color: Color, exceptRepertoireId: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (epds.length === 0) return out;
+  try {
+    type Row = { from_epd: string; to_epd: string; repertoire_id: string; repertoires: { name: string } };
+    const base = () => db().from('repertoire_moves')
+      .select('from_epd, to_epd, repertoire_id, repertoires!inner(name, color)')
+      .eq('repertoires.color', color).neq('repertoire_id', exceptRepertoireId);
+    const [a, b] = await Promise.all([
+      base().in('from_epd', epds).limit(500),
+      base().in('to_epd', epds).limit(500),
+    ]);
+    if (a.error) throw a.error;
+    if (b.error) throw b.error;
+    const wanted = new Set(epds);
+    for (const r of [...(a.data ?? []), ...(b.data ?? [])] as unknown as Row[]) {
+      for (const e of [r.from_epd, r.to_epd]) if (wanted.has(e) && !out.has(e)) out.set(e, r.repertoires.name);
+    }
+    return out;
+  } catch {
+    return new Map();
+  }
+}
