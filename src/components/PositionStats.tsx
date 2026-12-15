@@ -8,7 +8,7 @@ import { fmtSan } from '../lib/notation';
 import { positionStatsView } from '../lib/positionStatsView';
 
 /** Datos de repaso de una jugada tuya (común a todos tus repertorios que la tienen) y con qué fallas. */
-export function PositionStats({ card, san, epd, to, games }: { card: CardRow | undefined; san: string; epd: string; to: string; games?: { ok: number; fail: number } }) {
+export function PositionStats({ card, san, epd, to, games, gamesOn }: { card: CardRow | undefined; san: string; epd: string; to: string; games?: { ok: number; fail: number }; gamesOn?: boolean }) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState<{ san: string; count: number }[]>([]);
   useEffect(() => { let on = true; setFailed([]); failedWith(epd, to).then((f) => on && setFailed(f)); return () => { on = false; }; }, [epd, to]);
@@ -16,8 +16,11 @@ export function PositionStats({ card, san, epd, to, games }: { card: CardRow | u
     <p className="muted pos-failed">{t('posicion.fallasCon', { list: failed.map((f) => (f.count > 1 ? `${fmtSan(f.san)} ×${f.count}` : fmtSan(f.san))).join(' · ') })}</p>
   );
   const v = positionStatsView(card, games);
-  const gamesRow = games && v.gamesTotal > 0 && (
-    <div><dt>{t('posicion.aciertosPartidas')}</dt><dd>{t('posicion.aciertosValor', { pct: Math.round((v.gamesOk / v.gamesTotal) * 100), ok: v.gamesOk, total: v.gamesTotal })}</dd></div>
+  // Con el ajuste encendido la fila sale siempre en tus jugadas; sin partidas, lo dice.
+  const gamesRow = (gamesOn || (games && v.gamesTotal > 0)) && (
+    <div><dt>{t('posicion.aciertosPartidas')}</dt><dd>{v.gamesTotal > 0
+      ? t('posicion.aciertosValor', { pct: Math.round((v.gamesOk / v.gamesTotal) * 100), ok: v.gamesOk, total: v.gamesTotal })
+      : t('posicion.sinPartidas')}</dd></div>
   );
   if (!card || isNew(card))
     return (<>

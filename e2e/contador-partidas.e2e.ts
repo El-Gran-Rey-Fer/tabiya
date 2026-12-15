@@ -110,3 +110,12 @@ test('en una jugada del rival no sale "Aciertos en partidas"', async ({ page }) 
   await move(page, 'e5');
   await expect(page.getByText('Aciertos en partidas')).toHaveCount(0);
 });
+
+test('con el ajuste encendido y sin partidas en esa jugada, la fila dice "Sin partidas"', async ({ page }) => {
+  await mockData(page, true);
+  await openRepertoire(page);
+  await move(page, 'e4');
+  await move(page, 'e5');
+  await move(page, 'Nf3');
+  await expect(page.locator('.pos-stats div', { hasText: 'Aciertos en partidas' })).toContainText('Sin partidas');
+});

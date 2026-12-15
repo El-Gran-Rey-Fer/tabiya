@@ -432,7 +432,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
           )}
           {/* Los datos son de tu jugada: de la posición desde la que la juegas. */}
           {cardsError && node.move?.ours && <p className="error">{cardsError}</p>}
-          {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} epd={node.move.from} to={node.move.to} card={cards.get(cardKey(node.move.from, node.move.to))} games={gamesPlayed.get(cardKey(node.move.from, node.move.to))} />}
+          {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} epd={node.move.from} to={node.move.to} card={cards.get(cardKey(node.move.from, node.move.to))} games={gamesPlayed.get(cardKey(node.move.from, node.move.to))} gamesOn={gamesOn} />}
           {repertoireId && base.epd.split(' ')[1] !== (rep.color === 'white' ? 'w' : 'b') && (
             <LichessMoves data={lichess.get(base.epd)} book={base.children.map((c) => c.move!.san)} epd={base.epd} color={rep.color} repertoireId={repertoireId} />
           )}

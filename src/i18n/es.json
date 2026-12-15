@@ -339,6 +339,7 @@
     "tuJugada": "Tu jugada",
     "aciertos": "Aciertos",
     "aciertosPartidas": "Aciertos en partidas",
+    "sinPartidas": "Sin partidas",
     "aciertosValor": "{{pct}} % ({{ok}}/{{total}})",
     "vista": "vista, sin probar",
     "ultimaVez": "Última vez",
