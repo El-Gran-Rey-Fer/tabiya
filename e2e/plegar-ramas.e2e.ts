@@ -77,6 +77,11 @@ async function openRepertoire(page: Page) {
   await expect(page.locator('.tree')).toBeVisible();
 }
 
+// Espera a las peticiones que las rutas del test aún tengan en curso, para que ninguna llegue después de cerrar la prueba.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'wait' });
+});
+
 const move = (page: Page, san: string) => page.locator('.tree button', { hasText: san }).first().click();
 const toggles = (page: Page) => page.locator('.tree-toggle');
 
