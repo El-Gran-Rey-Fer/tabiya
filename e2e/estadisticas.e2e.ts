@@ -6,8 +6,8 @@ import { test, expect, type Page } from '@playwright/test';
 const nav = (page: Page, name: string) => page.locator('button:visible', { hasText: name }).first();
 
 const TITLES = {
-  comoTeVa: 'Cómo te va',
-  mejoras: '¿Mejoras?',
+  comoTeVa: 'Cómo salen tus partidas del libro',
+  mejoras: 'Tu evolución',
   importante: 'Lo importante',
   todas: 'Todas las salidas',
   porApertura: 'Por apertura',
@@ -77,7 +77,7 @@ test('Estadísticas: el contenido no se mueve al cargar y cada pestaña carga lo
   expect(rpcs).not.toContain('study_streak');
 
   // 2. Llega lo lento. Con partidas, el orden de las secciones es el mismo.
-  await expect(sec.locator('.sin-partidas, .stats-resumen').first()).toBeVisible({ timeout: 30_000 });
+  await expect(sec.locator('.sin-partidas, .salidas-split').first()).toBeVisible({ timeout: 30_000 });
   await expect(sec.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
   const conPartidas = (await sec.locator('.sin-partidas').count()) === 0;
   if (conPartidas) {

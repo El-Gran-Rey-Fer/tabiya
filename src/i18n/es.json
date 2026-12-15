@@ -29,7 +29,7 @@
     "actualizandoSalidas": "Actualizando las salidas del libro...",
     "actualizandoSalidasProgreso": "Actualizando las salidas del libro... {{done}} de {{total}}",
     "sinPartidas": "No hay partidas con estos filtros. Añade tus partidas en Partidas.",
-    "comoTeVa": "Cómo te va",
+    "comoTeVa": "Cómo salen tus partidas del libro",
     "aprendidas": "Aprendidas",
     "aprendiendo": "Aprendiendo",
     "sinVer": "Sin ver",
@@ -436,9 +436,8 @@
     "ultraBullet": "Ultrabala"
   },
   "periodo": {
-    "quarter": "Por trimestre",
-    "season": "Por temporada",
-    "year": "Por año"
+    "month": "Mes",
+    "quarter": "Trimestre"
   },
   "partidas": {
     "leyendo": "Leyendo el PGN…",
@@ -502,24 +501,15 @@
     "seSalio": "Se salió el rival",
     "finPrep": "Fin de preparación",
     "dentro": "Dentro del libro",
-    "mejoras": "¿Mejoras?",
+    "mejoras": "Tu evolución",
     "faltanPeriodos": {
-      "quarter": "Para ver la evolución hacen falta partidas de al menos dos trimestres.",
-      "season": "Para ver la evolución hacen falta partidas de al menos dos temporadas.",
-      "year": "Para ver la evolución hacen falta partidas de al menos dos años."
+      "month": "Para ver la evolución hacen falta partidas de al menos dos meses.",
+      "quarter": "Para ver la evolución hacen falta partidas de al menos dos trimestres."
     },
     "faltanPeriodosRitmo": {
-      "quarter": "Para ver la evolución hacen falta partidas de al menos dos trimestres con este ritmo.",
-      "season": "Para ver la evolución hacen falta partidas de al menos dos temporadas con este ritmo.",
-      "year": "Para ver la evolución hacen falta partidas de al menos dos años con este ritmo."
+      "month": "Para ver la evolución hacen falta partidas de al menos dos meses con este ritmo.",
+      "quarter": "Para ver la evolución hacen falta partidas de al menos dos trimestres con este ritmo."
     },
-    "huecos": "Los puntos huecos son periodos con menos de 3 partidas.",
-    "gTeSaliste": "Te saliste tú",
-    "gTeSalisteHint": "% de partidas; mejor si baja",
-    "gEnLibro": "Jugadas en el libro",
-    "gEnLibroHint": "media; mejor si sube",
-    "gPuntuacion": "Puntuación",
-    "gPuntuacionHint": "% de puntos",
     "dondeSales": "Dónde te sales tú",
     "dondeSalesHint": "Posiciones de tu libro donde jugaste otra cosa. Son las que más conviene repasar.",
     "jugaste": "Jugaste {{played}}; el libro dice {{book}}",
@@ -545,7 +535,31 @@
     "otras": "Otras aperturas",
     "mostradas": "Se enseñan las {{count}} más repetidas de {{total}}.",
     "puntuacionPct": "Puntuación {{pct}} %",
-    "fallosDeIntentos": "{{fallos}} fallos de {{intentos}} intentos"
+    "fallosDeIntentos": "{{fallos}} fallos de {{intentos}} intentos",
+    "salida": {
+      "end": "Llegas al final",
+      "gap": "Se sale el rival",
+      "mine": "Te sales tú"
+    },
+    "pctPartidas": "{{pct}} % de partidas",
+    "pctPuntos": "{{pct}} % de puntos",
+    "mesCorto": "{{mes}} {{year}}",
+    "meses": {
+      "ene": "ene",
+      "feb": "feb",
+      "mar": "mar",
+      "abr": "abr",
+      "may": "may",
+      "jun": "jun",
+      "jul": "jul",
+      "ago": "ago",
+      "sep": "sep",
+      "oct": "oct",
+      "nov": "nov",
+      "dic": "dic"
+    },
+    "evolucionPeriodo": "Periodo de la evolución",
+    "ultimoValor": "último valor"
   },
   "tiempo": {
     "haceMomento": "hace un momento",

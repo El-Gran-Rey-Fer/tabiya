@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadOpenings } from './openings';
-import { bookMoves, openingsTable, pctOf, periodLabelOf, score } from './stats';
+import { bookMoves, exitLines, openingsTable, pctOf, PERIODS, periodLabelOf, score } from './stats';
 import { importPgn } from './repertoire';
 import { buildTree } from './tree';
 
@@ -35,11 +35,38 @@ describe('aperturas que no caben en la lista del servidor', () => {
 });
 
 describe('periodos', () => {
-  it('la etiqueta sale de la clave que da el servidor: trimestre, temporada (julio a junio) y año', () => {
+  it('la etiqueta sale de la clave que da el servidor: mes o trimestre', () => {
     expect(periodLabelOf('2025-1', 'quarter')).toBe('2025 T1');
-    expect(periodLabelOf('2024', 'season')).toBe('2024-25');
-    expect(periodLabelOf('2099', 'season')).toBe('2099-00');
-    expect(periodLabelOf('2025', 'year')).toBe('2025');
+    expect(periodLabelOf('2025-03', 'month')).toBe('mar 25');
+    expect(periodLabelOf('2026-12', 'month')).toBe('dic 26');
+  });
+  it('solo hay Mes (por defecto, el primero) y Trimestre', () => {
+    expect(PERIODS).toEqual(['month', 'quarter']);
+  });
+});
+
+describe('cómo salen tus partidas del libro', () => {
+  const row = (key: string, games: number, win = 0, draw = 0, loss = 0) => ({ key, games, win, draw, loss });
+  it('puntos: ganada 1, tablas medio punto', () => {
+    const l = exitLines([row('end', 4, 2, 2, 0), row('gap', 2, 0, 0, 2), row('mine', 4, 1, 0, 3)]);
+    expect(l.map((x) => x.points)).toEqual([75, 0, 25]);
+  });
+  it('los % de partidas suman siempre 100', () => {
+    for (const g of [[1, 1, 1], [33, 33, 34], [1, 2, 4], [5, 0, 0], [7, 11, 13], [1, 1, 998]]) {
+      const l = exitLines([row('end', g[0]), row('gap', g[1]), row('mine', g[2])]);
+      expect(l.reduce((n, x) => n + x.pct, 0)).toBe(100);
+    }
+  });
+  it('siempre salen las tres filas en orden, aunque falten o no haya partidas', () => {
+    const l = exitLines([row('mine', 3, 3)]);
+    expect(l.map((x) => x.key)).toEqual(['end', 'gap', 'mine']);
+    expect(l.map((x) => x.pct)).toEqual([0, 0, 100]);
+    expect(exitLines([]).every((x) => x.pct === 0 && x.points === undefined)).toBe(true);
+  });
+  it('"inside" ya llega sumado a "end" desde el servidor y las partidas sin libro (null) no llegan', () => {
+    // El servidor da solo end, gap y mine: cualquier otra clave (null, inside suelto) se ignora aquí.
+    const l = exitLines([row('end', 2), row('inside', 5), row('null', 9), row('gap', 2), row('mine', 4)]);
+    expect(l.map((x) => x.games)).toEqual([2, 2, 4]);
   });
 });
 
