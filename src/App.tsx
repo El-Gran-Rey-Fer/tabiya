@@ -27,7 +27,8 @@ import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promot
 import { withAdded, withBranchName, withMark, withNote, withoutMoves, withPriorities } from './lib/edit';
 import { useSession } from './lib/useSession';
 import { useAutoUpdate } from './lib/useAutoUpdate';
-import { startGamesReview, startPositionsBackfill } from './lib/gamesStore';
+import { resumeGamesReview, startGamesReview, startPositionsBackfill, useGamesReviewProgress } from './lib/gamesStore';
+import { RepasoProgreso } from './components/RepasoProgreso';
 import { useStudySettings } from './lib/useStudySettings';
 
 interface Open {
@@ -58,7 +59,13 @@ export default function App() {
   const online = useOnline();
   useAutoUpdate({ studying: !!practice || open?.mode === 'study' || studyingInside });
   const uid = session?.user.id;
-  useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid).then(() => startGamesReview()); }, [uid, online]);
+  useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid).catch(() => undefined).then(() => startGamesReview()); }, [uid, online]);
+  // El reprocesado de partidas se reanuda al volver a la pestaña (la conexión ya lo hace el efecto de arriba).
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible' && navigator.onLine !== false) void resumeGamesReview('visible'); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
 
   // Lo abierto, siempre al día (para aplicar cambios y descargas por detrás sin cerrar sobre datos viejos).
   const openRef = useRef<Open | null>(null);
@@ -260,6 +267,7 @@ function NotationPicker() {
 function GamesReviewToggle() {
   const { t } = useTranslation();
   const [study, update] = useStudySettings();
+  const review = useGamesReviewProgress();
   return (
     <section>
       <label>
@@ -268,6 +276,8 @@ function GamesReviewToggle() {
         {' '}{t('ajustes.partidasRepaso')}
       </label>
       <p className="muted" style={{ margin: 0 }}>{t('ajustes.partidasRepasoNota')}</p>
+      {study.gamesCountAsReview && <RepasoProgreso review={review} />}
+      {study.gamesCountAsReview && !!review.pending && review.error && <p className="muted" style={{ margin: 0 }}>{t('ajustes.repasoError')}</p>}
     </section>
   );
 }

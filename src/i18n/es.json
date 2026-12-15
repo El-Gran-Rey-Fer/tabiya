@@ -83,6 +83,9 @@
     "notacion_es": "Española",
     "notacion_fig": "Figuras",
     "partidasRepaso": "Que mis partidas cuenten como repaso",
+    "repasoProgreso": "Partidas aplicadas a tu repaso: {{n}} %",
+    "repasoAlDia": "Al día ✓",
+    "repasoError": "No se pudo seguir. Se reintentará.",
     "partidasRepasoNota": "Las jugadas de tu libro que aciertas en tus partidas se dan por repasadas, con la fecha de la partida. Si te sales con una jugada que no está en tu libro, esa posición vuelve antes a la cola, sin castigarla. Solo cuentan las jugadas que ya has estudiado, y en bullet no hay fallos.",
     "notacionNota": "Cómo se escriben las jugadas en toda la app. Los PGN que exportas siguen en inglés, que es el estándar. Se guarda en este dispositivo."
   },
@@ -343,6 +346,7 @@
     "ultimaVez": "Última vez",
     "seguidos": "Aciertos seguidos",
     "proximo": "Próximo repaso",
+    "pendiente": "pendiente",
     "estado": "Estado",
     "aprendida": "Aprendida",
     "aprendiendo": "Aprendiendo",
