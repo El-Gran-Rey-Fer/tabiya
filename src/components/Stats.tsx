@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import {
-  gamesFacets, refreshGameExits, refreshUncovered, statsProgress, statsSummary, studyStreak, type StudyStreak, studySummary, uncoveredSummary, usePositionsProgress,
+  gamesFacets, refreshGameExits, refreshUncovered, statsProgress, statsSummary, studyStreak, type StudyStreak, studySummary, uncoveredSummary, usePositionsProgress, useGamesReviewProgress,
   type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type UncoveredRow,
 } from '../lib/gamesStore';
 import { speedLabel, type Speed } from '../lib/games';
@@ -87,6 +87,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const { account, speed, source, season } = filters;
   // Mientras se rellenan las posiciones de las partidas antiguas, los datos se recargan solos: sin vaciar la pantalla ni saltar.
   const fill = usePositionsProgress();
+  const review = useGamesReviewProgress();
   const dataKey = JSON.stringify([account, speed, source, season, rid]);
   const shownKey = useRef('');
   // Salidas guardadas del libro: se recalculan como mucho una vez por tanda (montaje o cambio de fill.reloads).
@@ -315,6 +316,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
       )}
       {onGames && fill.running && <p className="muted preparando">{t('partidas.preparando', { done: fill.done, total: fill.total })}</p>}
       {onGames && <p className="muted salidas-estado" role="status">{refreshingExits ? (exitsProgress && exitsProgress.total > exitsProgress.done ? t('estadisticas.actualizandoSalidasProgreso', exitsProgress) : t('estadisticas.actualizandoSalidas')) : ''}</p>}
+      {onGames && !!review.pending && <p className="muted">{t('ajustes.repasoFaltan', { n: numero(review.pending) })}</p>}
       {onGames && fill.error && <p className="error">{fill.error}</p>}
       {error && <p className="error">{error}</p>}
       {errs.salidas && !refreshingExits && (

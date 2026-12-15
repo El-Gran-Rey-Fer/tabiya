@@ -316,12 +316,36 @@ export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards:
   return touched;
 }
 
+export interface ReviewProgress {
+  /** Partidas por aplicar (null hasta saberlo) */
+  pending: number | null;
+  running: boolean;
+  /** Un fallo que no es de red. Sin error y sin correr, con pending > 0, está en pausa */
+  error: string | null;
+}
+let reviewState: ReviewProgress = { pending: null, running: false, error: null };
+const reviewListeners = new Set<() => void>();
+function setReview(p: Partial<ReviewProgress>) { reviewState = { ...reviewState, ...p }; reviewListeners.forEach((fn) => fn()); }
+export const getReviewProgress = () => reviewState;
+export function subscribeReview(fn: () => void) { reviewListeners.add(fn); return () => { reviewListeners.delete(fn); }; }
+/** Cómo va el reprocesado de partidas como repaso (para Ajustes y Estadísticas). */
+export function useGamesReviewProgress(): ReviewProgress {
+  return useSyncExternalStore(subscribeReview, getReviewProgress, getReviewProgress);
+}
+/** Solo para pruebas */
+export function resetReviewProgress() { reviewState = { pending: null, running: false, error: null }; }
+
 let reviewing: Promise<void> | null = null;
 /** Procesa por tandas las partidas sin aplicar. Con el ajuste apagado no hace nada. Una sola a la vez. */
 export function startGamesReview(): Promise<void> {
   if (!supabase || navigator.onLine === false || !readGamesCountAsReview()) return Promise.resolve();
   reviewing ??= (async () => {
+    setReview({ running: true, error: null });
     try {
+      try {
+        const { data, error } = await db().rpc('games_review_pending_count');
+        if (!error) setReview({ pending: Number(data ?? 0) });
+      } catch { /* el recuento es solo informativo */ }
       const reps = await loadAllRepertoires(await listRepertoires());
       const cards: Map<string, CardRow> = new Map(await loadCards());
       for (;;) {
@@ -329,24 +353,36 @@ export function startGamesReview(): Promise<void> {
         const { data, error } = await db().rpc('games_to_review', { p_limit: REVIEW_BATCH });
         if (error) throw error;
         const batch = (data ?? []) as GameToReview[];
-        if (!batch.length) return;
+        if (!batch.length) { setReview({ pending: 0 }); return; }
         for (const g of batch) await applyGameReview(g, reps, cards, new Date());
         // Solo se dan por aplicadas cuando sus repasos ya han subido: si siguen en cola (sin red), se para
-        // y se reintenta en la próxima ejecución.
+        // y se reintenta en la próxima ejecución (queda en pausa: sin error y con pending > 0).
         for (let i = 0; i < 3 && (await queued()).length; i++) await flushReviews();
         if ((await queued()).length) return;
         const { error: e2 } = await db().from('game_review_applied')
           .upsert(batch.map((g) => ({ game_id: g.game_id, rules: REVIEW_RULES })), { onConflict: 'game_id,user_id' });
         if (e2) throw e2;
+        const left = reviewState.pending;
+        setReview({ pending: left === null ? null : Math.max(0, left - batch.length) });
         await yieldNow();
       }
     } catch (e) {
       console.warn('No se pudieron aplicar las partidas como repaso:', e instanceof Error ? e.message : e);
+      if (!isNetworkError(e)) setReview({ error: errMsg(e) });
     } finally {
       reviewing = null;
+      setReview({ running: false });
     }
   })();
   return reviewing;
+}
+
+/** Reanuda el reprocesado si quedó a medias. Con un fallo que no es de red, solo un reintento por visibilidad. */
+export function resumeGamesReview(reason: 'online' | 'visible'): Promise<void> {
+  const { pending, running, error } = reviewState;
+  if (running || !pending) return Promise.resolve();
+  if (error && reason === 'online') return Promise.resolve();
+  return startGamesReview();
 }
 
 // --- Relleno de posiciones ----------------------------------------------------

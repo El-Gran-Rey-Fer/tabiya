@@ -4,7 +4,7 @@ import { gamePositions } from './games';
 
 const state = { pending: 1, applied: [] as unknown[], batches: 0 };
 const pos = gamePositions('1. e4 e5 *');
-const rpc = vi.fn(async () => ({
+const rpc = vi.fn(async (name?: string) => name === 'games_review_pending_count' ? { data: 1, error: null } : ({
   data: state.batches++ === 0 ? [{ game_id: 'g1', user_color: 'white', speed: 'blitz', played: '2026-11-10T12:00:00Z', epds: pos.epds, sans: pos.sans }] : [],
   error: null,
 }));
