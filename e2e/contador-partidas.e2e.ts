@@ -107,6 +107,7 @@ test('con el ajuste encendido sale el porcentaje de partidas junto a los acierto
 test('en una jugada del rival no sale "Aciertos en partidas"', async ({ page }) => {
   await mockData(page, true);
   await openRepertoire(page);
+  await move(page, 'e4');
   await move(page, 'e5');
   await expect(page.getByText('Aciertos en partidas')).toHaveCount(0);
 });
