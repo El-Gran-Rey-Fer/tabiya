@@ -703,16 +703,34 @@ let exitBatchSize = EXIT_BATCH_START;
 /** Solo para las pruebas: vuelve al tamaño de tanda inicial. */
 export function resetExitBatchSize(): void { exitBatchSize = EXIT_BATCH_START; }
 
-/** Un punto de la evolución: por trimestre, temporada o año. book_plies: media de medias jugadas en el libro. */
-export interface ProgressRow { key: string; games: number; mine_pct: number | null; book_plies: number | null; win: number; draw: number; loss: number }
+/** Un punto de la evolución, por mes o trimestre. Los % son de las partidas con libro, redondeados. book_plies: media de medias jugadas en el libro. */
+export interface ProgressRow {
+  key: string; games: number; end_pct: number | null; gap_pct: number | null; mine_pct: number | null;
+  book_plies: number | null; win: number; draw: number; loss: number;
+}
+export type ProgressPeriod = 'month' | 'quarter';
 /** La evolución en el tiempo. No lleva el filtro de temporada: se compara precisamente a lo largo del tiempo. */
-export async function statsProgress(filters: StatsFilters, period: 'quarter' | 'season' | 'year'): Promise<ProgressRow[]> {
+export async function statsProgress(filters: StatsFilters, period: ProgressPeriod): Promise<ProgressRow[]> {
   const clean = cleanFilters(filters);
   return cached(`stats:progreso:${period}:${JSON.stringify(clean)}`, async () => {
     if (navigator.onLine === false) throw new Error('Failed to fetch');
     const { data, error } = await db().rpc('stats_progress', { p_filters: clean, p_period: period });
     if (error) throw error;
     return (data ?? []) as ProgressRow[];
+  }, (v) => v, (v) => v ?? []);
+}
+
+/** Cómo sale cada partida del libro: 'end' = llegas al final (también "dentro"), 'gap' = se sale el rival, 'mine' = te sales tú. */
+export type ExitKey = 'end' | 'gap' | 'mine';
+export interface ExitSplitRow { key: ExitKey; games: number; win: number; draw: number; loss: number }
+/** Partidas y resultados por caso de salida del libro (las partidas sin libro no cuentan). */
+export async function statsExitSplit(filters: StatsFilters): Promise<ExitSplitRow[]> {
+  const clean = cleanFilters(filters);
+  return cached(`stats:salidas:${JSON.stringify(clean)}`, async () => {
+    if (navigator.onLine === false) throw new Error('Failed to fetch');
+    const { data, error } = await db().rpc('stats_exit_split', { p_filters: clean });
+    if (error) throw error;
+    return (data ?? []) as ExitSplitRow[];
   }, (v) => v, (v) => v ?? []);
 }
 

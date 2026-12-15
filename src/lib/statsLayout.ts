@@ -69,10 +69,10 @@ const same = (n: number): SkeletonHeight => ({ wide: n, narrow: n });
  * tarjetas y los gráficos se apilan. Son aproximaciones: lo importante es no empezar de cero.
  */
 export const SKELETON_PX = {
-  /** Puntuación grande, barra, blancas y negras, y el resumen del libro */
-  cards: { wide: 300, narrow: 340 },
-  /** Tres gráficos */
-  evolucion: { wide: 240, narrow: 700 },
+  /** Tres filas: nombre y %, barra y puntos */
+  cards: { wide: 220, narrow: 230 },
+  /** Tres minigráficas apiladas */
+  evolucion: { wide: 270, narrow: 270 },
   /** Hasta 5 tarjetas (o ninguna): se reserva un término medio, unas dos, para que el error al llegar sea pequeño en cualquier caso */
   importantes: { wide: CARD_PX + 8, narrow: 2 * CARD_PX + 8 },
   /** Lista de 10 filas con tablero (todas las salidas, lo que no cubres) */
