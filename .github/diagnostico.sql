@@ -1,65 +1,38 @@
 set default_transaction_read_only = on;
--- Tiempos de las consultas de Estadisticas, partidas. Solo lectura, sin datos personales (solo ids internos y tiempos).
-select 'timeout_roles: ' || coalesce(string_agg(rolname || '=' || coalesce((select string_agg(c, ',') from unnest(rolconfig) c where c like 'statement_timeout%'), 'sin'), ' '), '')
-  from pg_roles where rolname in ('authenticated', 'anon', 'authenticator', 'postgres');
-select 'indices_games: ' || string_agg(indexname, ' ; ') from pg_indexes where schemaname = 'public' and tablename in ('games','game_positions','game_exit_cache');
-begin;
-set local statement_timeout = '120s';
+set statement_timeout = '120s';
+-- Partidas como repaso (PR 125). Solo lectura, solo cifras agregadas del usuario con mas partidas.
 do $$
-declare
-  u uuid; n_games int; n_pos bigint; t0 timestamptz; r jsonb; b boolean; c int; rr record;
+declare u uuid; a int; b int; c int; d int; e int; f int; g int; h int; i int; j int; k int; l int;
 begin
-  select g.user_id, count(*) into u, n_games from public.games g group by g.user_id order by count(*) desc limit 1;
-  select count(*) into n_pos from public.game_positions p join public.games g on g.id = p.game_id where g.user_id = u;
-  select count(*) into c from public.game_exit_cache where user_id = u;
-  raise notice 'usuario_con_mas_partidas: partidas=% posiciones=% en_cache=%', n_games, n_pos, c;
-  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', u::text, true);
-  set local role authenticated;
-
-  t0 := clock_timestamp(); b := public.exits_stale();
-  raise notice 'exits_stale=% tarda=%', b, clock_timestamp() - t0;
-
-  t0 := clock_timestamp();
-  select count(*) into c from public.games g
-   where g.user_id = u and g.user_color is not null
-     and exists (select 1 from public.game_positions p where p.game_id = g.id)
-     and not exists (select 1 from public.game_exit_cache x where x.game_id = g.id);
-  raise notice 'pendientes(refresh)=% tarda=%', c, clock_timestamp() - t0;
-
-  t0 := clock_timestamp(); r := public.stats_summary('{}'::jsonb);
-  raise notice 'stats_summary tarda=%', clock_timestamp() - t0;
-  t0 := clock_timestamp(); r := public.stats_progress('{}'::jsonb, 'quarter');
-  raise notice 'stats_progress tarda=%', clock_timestamp() - t0;
-  t0 := clock_timestamp(); r := public.study_summary('{}'::jsonb);
-  raise notice 'study_summary tarda=%', clock_timestamp() - t0;
-  t0 := clock_timestamp(); r := public.uncovered_summary('{}'::jsonb);
-  raise notice 'uncovered_summary(todos) tarda=%', clock_timestamp() - t0;
-  t0 := clock_timestamp(); r := public.games_facets()::jsonb;
-  raise notice 'games_facets tarda=%', clock_timestamp() - t0;
-  for rr in select id from public.repertoires where owner_id = u order by id loop
-    t0 := clock_timestamp(); r := public.uncovered_summary(jsonb_build_object('repertoire', rr.id));
-    raise notice 'uncovered_summary(rep) tarda=%', clock_timestamp() - t0;
-    t0 := clock_timestamp(); r := public.study_summary(jsonb_build_object('repertoire', rr.id));
-    raise notice 'study_summary(rep) tarda=%', clock_timestamp() - t0;
-    t0 := clock_timestamp(); r := public.stats_summary(jsonb_build_object('repertoire', rr.id));
-    raise notice 'stats_summary(rep) tarda=%', clock_timestamp() - t0;
-  end loop;
-  begin
-    t0 := clock_timestamp(); r := public.study_streak('Europe/Madrid')::jsonb;
-    raise notice 'study_streak tarda=%', clock_timestamp() - t0;
-  exception when others then raise notice 'study_streak error=%', sqlerrm; end;
-  t0 := clock_timestamp(); select count(*) into c from public.my_games();
-  raise notice 'my_games filas=% tarda=%', c, clock_timestamp() - t0;
-  begin
-    t0 := clock_timestamp(); select count(*) into c from public.games_to_review(50);
-    raise notice 'games_to_review filas=% tarda=%', c, clock_timestamp() - t0;
-  exception when others then raise notice 'games_to_review error=%', sqlerrm; end;
-  -- game_exits para 300 partidas pendientes (lo que calcula cada tanda), sin escribir
-  begin
-    t0 := clock_timestamp();
-    select count(*) into c from public.game_exits((select array_agg(id) from (select g.id from public.games g where g.user_id = u order by g.id limit 300) s));
-    raise notice 'game_exits(300) filas=% tarda=%', c, clock_timestamp() - t0;
-  exception when others then raise notice 'game_exits error=%', sqlerrm; end;
+  select user_id into u from public.games group by user_id order by count(*) desc limit 1;
+  select count(*) into a from public.games where user_id = u;
+  select count(*) into b from public.game_positions where user_id = u;
+  select count(*) into c from public.game_review_applied where user_id = u;
+  select count(*) into d from public.games where user_id = u and user_color is null;
+  select count(*) into e from public.games where user_id = u and coalesce(played_ts, played_at::timestamptz) is null;
+  raise notice 'PARTIDAS total=% con_posiciones=% aplicadas=% sin_color=% sin_fecha=%', a, b, c, d, e;
+  select count(*) filter (where grade='good'), count(*) filter (where grade='again'), count(*) into f, g, h
+    from public.review_log where user_id = u and source = 'game';
+  raise notice 'REVIEW_LOG source=game good=% again=% total=%', f, g, h;
+  select count(*), count(*) filter (where fsrs ? 'last_review'), count(*) filter (where (fsrs->>'last_review')::timestamptz > now() - interval '1 day')
+    into i, j, k from public.move_cards where user_id = u;
+  raise notice 'MOVE_CARDS total=% con_last_review=% repasadas_ultimo_dia=%', i, j, k;
+  -- Jugadas tuyas de cada partida que coinciden con una tarjeta ya estudiada, y cuantas serian "mas antiguas" que el ultimo repaso
+  select count(*),
+         count(*) filter (where mc.fsrs ? 'last_review'),
+         count(*) filter (where mc.fsrs ? 'last_review' and (mc.fsrs->>'last_review')::timestamptz < coalesce(g2.played_ts, g2.played_at::timestamptz + interval '12 hours'))
+    into l, i, j
+  from public.game_positions gp
+  join public.games g2 on g2.id = gp.game_id
+  cross join lateral generate_series(1, cardinality(gp.epds) - 1) n
+  join public.move_cards mc on mc.user_id = u and mc.epd = gp.epds[n] and mc.to_epd = gp.epds[n+1]
+  where gp.user_id = u and ((g2.user_color = 'white' and n % 2 = 1) or (g2.user_color = 'black' and n % 2 = 0));
+  raise notice 'JUGADAS_EN_PARTIDAS_CON_TARJETA pares=% con_last_review=% aplicables_(partida_mas_nueva_que_ultimo_repaso)=%', l, i, j;
+  -- Cuantas partidas empiezan con una jugada tuya que tiene tarjeta (alguna coincidencia)
+  select count(distinct gp.game_id) into k
+  from public.game_positions gp join public.games g2 on g2.id = gp.game_id
+  cross join lateral generate_series(1, least(cardinality(gp.epds) - 1, 12)) n
+  join public.move_cards mc on mc.user_id = u and mc.epd = gp.epds[n] and mc.to_epd = gp.epds[n+1]
+  where gp.user_id = u and ((g2.user_color = 'white' and n % 2 = 1) or (g2.user_color = 'black' and n % 2 = 0));
+  raise notice 'PARTIDAS_CON_AL_MENOS_UNA_JUGADA_ESTUDIADA(12 primeras)=%', k;
 end $$;
-rollback;
