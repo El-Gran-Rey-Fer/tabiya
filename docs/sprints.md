@@ -22,6 +22,7 @@ Orden: primero lo que Fer usa cada día (árbol en el móvil); después Estadís
 3. PR 3: nombre a las ramas (M, Sonnet, migración). **Hecho (#120, 14 dic).** Hecho cuando: se puede poner y cambiar el nombre de una rama en el árbol y se ve allí. Con su prueba.
 4. (HECHO 14 dic, #119) PR 4: guardar la racha de estudio (días seguidos) en el servidor y enseñarla en la pestaña Estudio (M, Sonnet, migración). Hecho cuando: la racha sale igual en dos dispositivos. Con su prueba.
 5. Sesión de diseño de Estadísticas v2 con Fer, sin código (su feedback del 12 dic, el del betatester, vista global y racha). Hecho cuando: el diseño está apuntado en la hoja de ruta.
+6. Arreglo urgente (15 dic, Fer lo mete en el sprint): el cálculo de salidas del libro da "statement timeout" con muchas partidas (9596) y deja Estadísticas vacía. Tandas más pequeñas que se adaptan si una tarda, y un error no vacía la pantalla (S, Sonnet). Hecho cuando: con 9596 partidas Estadísticas abre y termina de calcular. Con su prueba.
 
 **Tareas de Fer:** decidir dónde va el botón y qué ramas se pliegan; nombrar sus ramas principales; cerrar el diseño de Estadísticas; probar en producción las notas del plan, Estadísticas (#113), "Entrenar esta rama" (#110) y "Ordenar por frecuencia"; oír el enroque en el móvil.
 
