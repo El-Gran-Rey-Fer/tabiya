@@ -1,29 +1,11 @@
+\timing on
 set default_transaction_read_only = on;
 set statement_timeout = '60s';
-do $$
-declare r record;
-begin
-  for r in select rules, count(*) n, max(applied_at) ult from public.game_review_applied group by 1 loop
-    raise notice 'APLICADAS rules=% n=% ultima=%', r.rules, r.n, r.ult;
-  end loop;
-exception when others then raise notice 'APLICADAS error %', sqlerrm; end $$;
-do $$
-declare r record;
-begin
-  for r in select source, count(*) n, count(*) filter (where created_at > now()-interval '1 hour') ult_hora, max(created_at) ult from public.review_log group by 1 loop
-    raise notice 'REVIEW_LOG source=% n=% ultima_hora=% ultima=%', r.source, r.n, r.ult_hora, r.ult;
-  end loop;
-exception when others then raise notice 'REVIEW_LOG error %', sqlerrm; end $$;
-do $$
-declare r record;
-begin
-  for r in select count(*) n, count(distinct user_id) u from public.repertoires loop raise notice 'REPS n=% usuarios=%', r.n, r.u; end loop;
-  for r in select count(*) n from public.nodes loop raise notice 'NODOS n=%', r.n; end loop;
-exception when others then raise notice 'REPS error %', sqlerrm; end $$;
-do $$
-declare r record;
-begin
-  for r in select relname, n_tup_ins, n_tup_upd, n_tup_del from pg_stat_user_tables where relname in ('review_log','move_cards','game_review_applied','explorer_cache','games') loop
-    raise notice 'ESCRITURAS % ins=% upd=% del=%', r.relname, r.n_tup_ins, r.n_tup_upd, r.n_tup_del;
-  end loop;
-end $$;
+select 'ping';
+select count(*) from public.games;
+select count(*) from public.game_positions;
+select 'TOP', calls, round(mean_exec_time) mean_ms, round(max_exec_time) max_ms, round(total_exec_time/1000) total_s, left(regexp_replace(query,'\s+',' ','g'),230) q from pg_stat_statements where calls > 5 order by total_exec_time desc limit 8;
+select 'LENTAS', calls, round(mean_exec_time) mean_ms, round(max_exec_time) max_ms, left(regexp_replace(query,'\s+',' ','g'),230) q from pg_stat_statements where calls > 5 and query not like '%explorer%' order by mean_exec_time desc limit 6;
+select 'CACHE', round(100.0*sum(heap_blks_hit)/nullif(sum(heap_blks_hit+heap_blks_read),0),1) hit_pct, sum(heap_blks_read) leidos_disco from pg_statio_user_tables;
+select 'CRONFALLOS', status, left(return_message,120) msg, count(*) from cron.job_run_details where start_time > now()-interval '6 hours' and status<>'succeeded' group by 2,3;
+select 'CRONHORAS', date_trunc('hour', start_time) h, count(*), round(avg(extract(epoch from end_time-start_time))::numeric,1) avg_s, round(max(extract(epoch from end_time-start_time))::numeric,1) max_s from cron.job_run_details where start_time > now()-interval '8 hours' group by 2 order by 2;
