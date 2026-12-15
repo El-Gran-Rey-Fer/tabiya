@@ -322,14 +322,18 @@ export function startGamesReview(): Promise<void> {
   if (!supabase || navigator.onLine === false || !readGamesCountAsReview()) return Promise.resolve();
   reviewing ??= (async () => {
     try {
-      const reps = await loadAllRepertoires(await listRepertoires());
-      const cards: Map<string, CardRow> = new Map(await loadCards());
+      // Los repertorios y las tarjetas solo se cargan si hay alguna partida por aplicar (con el ajuste
+      // encendido por defecto, casi siempre no la hay y no se descarga nada).
+      let reps: LoadedRep[] | undefined;
+      let cards: Map<string, CardRow> | undefined;
       for (;;) {
         if (!readGamesCountAsReview()) return;
         const { data, error } = await db().rpc('games_to_review', { p_limit: REVIEW_BATCH });
         if (error) throw error;
         const batch = (data ?? []) as GameToReview[];
         if (!batch.length) return;
+        reps ??= await loadAllRepertoires(await listRepertoires());
+        cards ??= new Map(await loadCards());
         for (const g of batch) await applyGameReview(g, reps, cards, new Date());
         // Solo se dan por aplicadas cuando sus repasos ya han subido: si siguen en cola (sin red), se para
         // y se reintenta en la próxima ejecución.
