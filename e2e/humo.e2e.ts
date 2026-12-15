@@ -103,7 +103,7 @@ test('el estudio arranca y pide una jugada', async ({ page }) => {
  */
 async function expectStatsWork(page: Page, root: string, errors: string[], consoleErrors: string[] = []) {
   const sec = page.locator(root);
-  const ok = await sec.locator('.sin-partidas, .stats-resumen').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  const ok = await sec.locator('.sin-partidas, .stats-cifras').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
   const shown = (await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ');
   expect(ok, `Estadísticas no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
   if (await sec.locator('.sin-partidas').count() === 0) {
@@ -136,7 +136,7 @@ test('lo que no cubres funciona con todos los repertorios, sin pedir elegir uno'
   await page.goto('/');
   await nav(page, 'Estadísticas').click();
   const sec = page.locator('.global-stats');
-  await expect(sec.locator('.sin-partidas, .stats-resumen').first()).toBeVisible({ timeout: 30_000 });
+  await expect(sec.locator('.sin-partidas, .stats-cifras').first()).toBeVisible({ timeout: 30_000 });
   // Los títulos salen desde el principio con un esqueleto: se espera a que todo haya cargado antes de mirar las tablas.
   await expect(sec.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
   // Lo que no cubres está en "Todas las salidas", plegado: se abre (si hay partidas) y se espera a su carga.
