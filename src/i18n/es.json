@@ -340,6 +340,7 @@
     "aciertos": "Aciertos",
     "enPartidas": "En partidas",
     "enEstudio": "En estudio",
+    "desgloseVacio": "{{label}}: 0 de 0",
     "desglosePartes": "{{label}}: {{ok}} de {{total}} ({{pct}} %)",
     "aciertosValor": "{{pct}} % ({{ok}}/{{total}})",
     "vista": "vista, sin probar",

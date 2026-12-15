@@ -16,11 +16,11 @@ export function PositionStats({ card, san, epd, to, games, gamesOn }: { card: Ca
     <p className="muted pos-failed">{t('posicion.fallasCon', { list: failed.map((f) => (f.count > 1 ? `${fmtSan(f.san)} ×${f.count}` : fmtSan(f.san))).join(' · ') })}</p>
   );
   const v = positionStatsView(card, games);
-  // Con el ajuste encendido y con partidas jugadas, una línea pequeña separa partidas y estudio.
+  // Con el ajuste encendido, una línea pequeña (siempre las dos partes) separa partidas y estudio.
   const pctOf = (ok: number, total: number) => Math.round((ok / total) * 100);
-  const part = (label: string, ok: number, total: number) => t('posicion.desglosePartes', { label, ok, total, pct: pctOf(ok, total) });
-  const breakdown = gamesOn && v.gamesTotal > 0 && (
-    <p className="muted pos-breakdown">{part(t('posicion.enPartidas'), v.gamesOk, v.gamesTotal)}{v.studyTotal > 0 && <> · {part(t('posicion.enEstudio'), v.studyOk, v.studyTotal)}</>}</p>
+  const part = (label: string, ok: number, total: number) => (total > 0 ? t('posicion.desglosePartes', { label, ok, total, pct: pctOf(ok, total) }) : t('posicion.desgloseVacio', { label }));
+  const breakdown = gamesOn && (
+    <p className="muted pos-breakdown">{part(t('posicion.enPartidas'), v.gamesOk, v.gamesTotal)}{' · '}{part(t('posicion.enEstudio'), v.studyOk, v.studyTotal)}</p>
   );
   if (!card || isNew(card))
     return (<>
