@@ -79,10 +79,6 @@ export const SKELETON_PX = {
   boardTable: same(boardTable),
   /** Por apertura: hasta 11 barras; se reservan unas 6 */
   openings: { wide: 6 * 38, narrow: 6 * 52 },
-  /** Tu progreso: número, barra y leyenda */
-  progreso: same(110),
-  /** Repasos por semana: dos tarjetas y las barras (140 px) */
-  study: { wide: 66 + 8 + 140 + 24, narrow: 2 * 66 + 10 + 8 + 140 + 24 },
   /** Lo que más fallas: 5 tarjetas */
   dificiles: { wide: 3 * CARD_PX, narrow: 5 * CARD_PX },
 } satisfies Record<string, SkeletonHeight>;

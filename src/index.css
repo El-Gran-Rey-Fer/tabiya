@@ -658,3 +658,10 @@ p.small, span.small { font-size: 0.85rem; }
 .branch-name-text { margin: 0 0 2px; }
 .branch-name-input { width: 100%; box-sizing: border-box; }
 .tree-branch-name { margin-right: 6px; font-size: 0.75em; font-weight: 700; color: var(--muted); }
+/* Bloque en carga con su forma real y datos vacíos: ocupa lo mismo que el contenido, sin saltos */
+.stats .ph { animation: skeleton-pulse 1.4s ease-in-out infinite; }
+.stats .ph, .stats .ph * { color: transparent !important; }
+.stats .ph .stackbar > div, .stats .ph .week-bar > div { background: var(--line); }
+@keyframes skeleton-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .stats .ph { animation: none; } }
+.stats-racha .estudia-hoy { min-height: 1.4em; margin: 6px 0 0; }
