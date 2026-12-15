@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
+import { RepasoProgreso } from './RepasoProgreso';
 import {
   gamesFacets, refreshGameExits, refreshUncovered, statsProgress, statsSummary, studyStreak, type StudyStreak, studySummary, uncoveredSummary, usePositionsProgress, useGamesReviewProgress,
   type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type UncoveredRow,
@@ -316,7 +317,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
       )}
       {onGames && fill.running && <p className="muted preparando">{t('partidas.preparando', { done: fill.done, total: fill.total })}</p>}
       {onGames && <p className="muted salidas-estado" role="status">{refreshingExits ? (exitsProgress && exitsProgress.total > exitsProgress.done ? t('estadisticas.actualizandoSalidasProgreso', exitsProgress) : t('estadisticas.actualizandoSalidas')) : ''}</p>}
-      {onGames && !!review.pending && <p className="muted">{t('ajustes.repasoFaltan', { n: numero(review.pending) })}</p>}
+      {onGames && <RepasoProgreso review={review} />}
       {onGames && fill.error && <p className="error">{fill.error}</p>}
       {error && <p className="error">{error}</p>}
       {errs.salidas && !refreshingExits && (

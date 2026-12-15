@@ -46,6 +46,6 @@ test('con partidas por aplicar y un fallo, Ajustes muestra cuántas faltan y que
   await page.goto('/');
   await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
   await page.getByLabel('Que mis partidas cuenten como repaso').check();
-  await expect(page.getByText('Repasando tus partidas: faltan 1234')).toBeVisible();
+  await expect(page.getByText('Partidas aplicadas a tu repaso: 0 %')).toBeVisible();
   await expect(page.getByText('No se pudo seguir. Se reintentará.')).toBeVisible();
 });

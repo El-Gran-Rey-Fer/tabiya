@@ -319,11 +319,13 @@ export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards:
 export interface ReviewProgress {
   /** Partidas por aplicar (null hasta saberlo) */
   pending: number | null;
+  /** Partidas que había al empezar a contar (para el porcentaje); null hasta saberlo */
+  total: number | null;
   running: boolean;
   /** Un fallo que no es de red. Sin error y sin correr, con pending > 0, está en pausa */
   error: string | null;
 }
-let reviewState: ReviewProgress = { pending: null, running: false, error: null };
+let reviewState: ReviewProgress = { pending: null, total: null, running: false, error: null };
 const reviewListeners = new Set<() => void>();
 function setReview(p: Partial<ReviewProgress>) { reviewState = { ...reviewState, ...p }; reviewListeners.forEach((fn) => fn()); }
 export const getReviewProgress = () => reviewState;
@@ -333,7 +335,7 @@ export function useGamesReviewProgress(): ReviewProgress {
   return useSyncExternalStore(subscribeReview, getReviewProgress, getReviewProgress);
 }
 /** Solo para pruebas */
-export function resetReviewProgress() { reviewState = { pending: null, running: false, error: null }; }
+export function resetReviewProgress() { reviewState = { pending: null, total: null, running: false, error: null }; }
 
 let reviewing: Promise<void> | null = null;
 /** Procesa por tandas las partidas sin aplicar. Con el ajuste apagado no hace nada. Una sola a la vez. */
@@ -344,7 +346,7 @@ export function startGamesReview(): Promise<void> {
     try {
       try {
         const { data, error } = await db().rpc('games_review_pending_count');
-        if (!error) setReview({ pending: Number(data ?? 0) });
+        if (!error) { const n = Number(data ?? 0); setReview({ pending: n, total: Math.max(reviewState.total ?? 0, n) }); }
       } catch { /* el recuento es solo informativo */ }
       // Los repertorios y las tarjetas solo se cargan si hay alguna partida por aplicar (con el ajuste
       // encendido por defecto, casi siempre no la hay y no se descarga nada).

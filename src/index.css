@@ -668,3 +668,7 @@ p.small, span.small { font-size: 0.85rem; }
 /* Con 12 semanas en el móvil las fechas no caben todas: las barras se encogen y solo se rotula una de cada dos */
 .week-bar { min-width: 0; }
 @media (max-width: 640px) { .week-bar:nth-child(even) span { visibility: hidden; } }
+.repaso-progreso { margin: 4px 0; }
+.repaso-progreso > p { margin: 0; }
+.repaso-barra { height: 3px; border-radius: 2px; background: currentColor; opacity: 0.2; margin-top: 4px; }
+.repaso-barra > div { height: 100%; background: currentColor; opacity: 1; border-radius: 2px; }

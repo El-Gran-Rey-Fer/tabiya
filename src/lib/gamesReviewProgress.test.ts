@@ -29,7 +29,7 @@ beforeEach(() => { resetReviewProgress(); state.batches = 0; state.pending = 0; 
 describe('progreso del reprocesado de partidas', () => {
   it('pending baja por tanda y acaba en 0', async () => {
     await startGamesReview();
-    expect(getReviewProgress()).toEqual({ pending: 0, running: false, error: null });
+    expect(getReviewProgress()).toMatchObject({ pending: 0, running: false, error: null });
   });
 
   it('un error que no es de red queda en error', async () => {
@@ -44,7 +44,7 @@ describe('progreso del reprocesado de partidas', () => {
   it('con la cola sin vaciar queda en pausa: sin error, parado y con pending > 0', async () => {
     state.pending = 1;
     await startGamesReview();
-    expect(getReviewProgress()).toEqual({ pending: 3, running: false, error: null });
+    expect(getReviewProgress()).toMatchObject({ pending: 3, running: false, error: null });
   });
 
   it('reanudar tras un error de no-red solo sirve por visibilidad, no al volver la red', async () => {

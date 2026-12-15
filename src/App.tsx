@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import i18n, { cambiarIdioma, IDIOMAS, numero, type Idioma } from './i18n';
+import i18n, { cambiarIdioma, IDIOMAS, type Idioma } from './i18n';
 import { Login, signOut } from './components/Auth';
 import { Icon, type IconName } from './components/Icon';
 import { useThemePref, type ThemePref } from './lib/useTheme';
@@ -28,6 +28,7 @@ import { withAdded, withBranchName, withMark, withNote, withoutMoves, withPriori
 import { useSession } from './lib/useSession';
 import { useAutoUpdate } from './lib/useAutoUpdate';
 import { resumeGamesReview, startGamesReview, startPositionsBackfill, useGamesReviewProgress } from './lib/gamesStore';
+import { RepasoProgreso } from './components/RepasoProgreso';
 import { useStudySettings } from './lib/useStudySettings';
 
 interface Open {
@@ -58,7 +59,7 @@ export default function App() {
   const online = useOnline();
   useAutoUpdate({ studying: !!practice || open?.mode === 'study' || studyingInside });
   const uid = session?.user.id;
-  useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid).then(() => startGamesReview()); }, [uid, online]);
+  useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid).catch(() => undefined).then(() => startGamesReview()); }, [uid, online]);
   // El reprocesado de partidas se reanuda al volver a la pestaña (la conexión ya lo hace el efecto de arriba).
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === 'visible' && navigator.onLine !== false) void resumeGamesReview('visible'); };
@@ -275,7 +276,7 @@ function GamesReviewToggle() {
         {' '}{t('ajustes.partidasRepaso')}
       </label>
       <p className="muted" style={{ margin: 0 }}>{t('ajustes.partidasRepasoNota')}</p>
-      {study.gamesCountAsReview && !!review.pending && <p className="muted" style={{ margin: 0 }} role="status">{t('ajustes.repasoFaltan', { n: numero(review.pending) })}</p>}
+      {study.gamesCountAsReview && <RepasoProgreso review={review} />}
       {study.gamesCountAsReview && !!review.pending && review.error && <p className="muted" style={{ margin: 0 }}>{t('ajustes.repasoError')}</p>}
     </section>
   );
