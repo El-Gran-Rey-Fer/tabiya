@@ -4,7 +4,7 @@ import { t } from '../i18n';
 
 import { useSyncExternalStore } from 'react';
 import { supabase } from './supabase';
-import { fingerprint, gamePositions, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
+import { eloPair, fingerprint, gamePositions, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
 import type { Color, Repertoire } from './repertoire';
 import { cardKey, grade, type CardRow } from './srs';
 import { cached, cachedFast, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
@@ -207,7 +207,8 @@ export async function importGames(parsed: ParsedGame[], identities: string[], op
       pgn: g.pgn, played_at: g.date ?? null, played_ts: g.playedAt ?? null, time_control: g.timeControl ?? null,
       speed: g.speed ?? null, user_color: color, account,
       opponent: color === 'white' ? g.black : g.white,
-      opponent_elo: (color === 'white' ? g.blackElo : g.whiteElo) ?? null,
+      opponent_elo: eloPair(g, color).opponent,
+      user_elo: eloPair(g, color).user,
       result: g.result ?? null, source: opts.source, source_id: sourceId,
     }));
     const { data, error } = await db().from('games')

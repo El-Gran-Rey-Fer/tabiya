@@ -105,6 +105,12 @@ export function userColor(g: ParsedGame, identities: string[]): Color | undefine
   return undefined;
 }
 
+/** Tu Elo y el del rival en esa partida, según con qué color jugaste. null si la partida no lo trae. */
+export function eloPair(g: Pick<ParsedGame, 'whiteElo' | 'blackElo'>, color: Color): { user: number | null; opponent: number | null } {
+  const [u, o] = color === 'white' ? [g.whiteElo, g.blackElo] : [g.blackElo, g.whiteElo];
+  return { user: u ?? null, opponent: o ?? null };
+}
+
 /** "1-0" visto desde tu lado: victoria, tablas o derrota. */
 export function outcome(result: string | undefined, color: Color): 'win' | 'draw' | 'loss' | undefined {
   if (result === '1/2-1/2') return 'draw';

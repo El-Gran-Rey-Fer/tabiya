@@ -3,7 +3,7 @@ import { importPgn } from './repertoire';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { parseSan } from 'chessops/san';
-import { classifySpeed, gameLine, gamePositions, moveSquares, outcome, parseGames, viewerPly, playerNames, userColor } from './games';
+import { classifySpeed, gameLine, gamePositions, moveSquares, outcome, parseGames, viewerPly, playerNames, userColor, eloPair } from './games';
 
 const two = `[Event "Liga de rápidas"]
 [Date "2025.03.15"]
@@ -171,5 +171,16 @@ describe('partidas', () => {
     // Nunca antes de la inicial.
     expect(viewerPly({ kind: 'mine', ply: 1 })).toBe(0);
     expect(viewerPly({ kind: 'mine', ply: 0 })).toBe(0);
+  });
+});
+
+describe('eloPair', () => {
+  it('da tu Elo y el del rival según el color', () => {
+    expect(eloPair({ whiteElo: 1650, blackElo: 1800 }, 'white')).toEqual({ user: 1650, opponent: 1800 });
+    expect(eloPair({ whiteElo: 1650, blackElo: 1800 }, 'black')).toEqual({ user: 1800, opponent: 1650 });
+  });
+  it('deja null lo que falta', () => {
+    expect(eloPair({ whiteElo: 1650 }, 'black')).toEqual({ user: null, opponent: 1650 });
+    expect(eloPair({}, 'white')).toEqual({ user: null, opponent: null });
   });
 });
