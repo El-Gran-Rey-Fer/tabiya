@@ -175,6 +175,7 @@ export default function App() {
               onStudying={setStudyingInside}
               onReload={() => openRepertoire(open.id, undefined, undefined, true)}
               onPatch={patchOpen}
+              onOpenOther={(id, at) => openRepertoire(id, undefined, at)}
             />
           )}
           </ErrorBoundary>
@@ -313,8 +314,9 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
   );
 }
 
-function OpenRepertoire({ open, onBack, onReload, onPatch, onStudying }: {
+function OpenRepertoire({ open, onBack, onReload, onPatch, onStudying, onOpenOther }: {
   open: Open; onBack: () => void; onReload: () => Promise<void>; onPatch: (fn: (r: Repertoire) => Repertoire) => void; onStudying: (studying: boolean) => void;
+  onOpenOther: (repertoireId: string, epd: string) => void;
 }) {
   const { t } = useTranslation();
   const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
@@ -372,7 +374,7 @@ function OpenRepertoire({ open, onBack, onReload, onPatch, onStudying }: {
         <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0} className="icon" title={t('repertorio.exportarPgn')} aria-label={t('repertorio.exportarPgn')}><Icon name="download" /></button>
         <button className="danger icon" disabled={!online} title={online ? t('repertorio.borrar') : needsOnline()} onClick={() => setModal('delete')} aria-label={t('repertorio.borrar')}><Icon name="trash" /></button>
       </div>
-      <Explorer key={startAt ?? ''} onBranchTarget={setBranchTarget} rep={open.repertoire} repertoireId={open.id} startAt={startAt} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { const saved = await addMoves(open.id, moves, open.repertoire); onPatch((r) => withAdded(r, saved)); }}
+      <Explorer key={startAt ?? ''} onBranchTarget={setBranchTarget} rep={open.repertoire} repertoireId={open.id} startAt={startAt} onOpenOther={onOpenOther} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { const saved = await addMoves(open.id, moves, open.repertoire); onPatch((r) => withAdded(r, saved)); }}
         onDelete={async (move) => { const gone = await deleteFrom(open.id, open.repertoire, move); onPatch((r) => withoutMoves(r, gone)); return gone; }}
         onRestore={async (moves) => { const saved = await addMoves(open.id, moves); onPatch((r) => withAdded(r, saved)); }}
         onPromote={async (move) => { const moved = await promoteMove(open.id, open.repertoire, move); onPatch((r) => withPriorities(r, [moved])); }}

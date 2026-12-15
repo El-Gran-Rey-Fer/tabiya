@@ -30,7 +30,7 @@ const parentId = (id: string) => id.split(' ').slice(0, -1).join(' ');
  * Con onSave se puede activar el modo introducir: las jugadas que no están en el
  * libro se añaden como provisionales hasta que se guardan o se descartan.
  */
-export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorder, onMark, repertoireId, onTrainBranch, onBranchTarget, onSaveNote, onSaveBranchName, canEdit = true, startAt }: {
+export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorder, onMark, repertoireId, onTrainBranch, onBranchTarget, onSaveNote, onSaveBranchName, onOpenOther, canEdit = true, startAt }: {
   rep: Repertoire; onSave?: (moves: RepMove[]) => Promise<void>;
   /** Borrar una jugada y lo que cuelga de ella; devuelve lo borrado (para deshacer) */
   onDelete?: (move: RepMove) => Promise<RepMove[]>;
@@ -56,6 +56,8 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   canEdit?: boolean;
   /** Empezar en esta posición (EPD), si está en el árbol */
   startAt?: string;
+  /** Abre otro repertorio tuyo en esa posición (desde «en «nombre»» de Lichess). */
+  onOpenOther?: (repertoireId: string, epd: string) => void;
 }) {
   const { t } = useTranslation();
   const [cards, setCards] = useState<Map<string, CardRow> | null>(null);
@@ -422,7 +424,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
           {cardsError && node.move?.ours && <p className="error">{cardsError}</p>}
           {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} epd={node.move.from} to={node.move.to} card={cards.get(cardKey(node.move.from, node.move.to))} />}
           {repertoireId && base.epd.split(' ')[1] !== (rep.color === 'white' ? 'w' : 'b') && (
-            <LichessMoves data={lichess.get(base.epd)} book={base.children.map((c) => c.move!.san)} epd={base.epd} color={rep.color} repertoireId={repertoireId} />
+            <LichessMoves data={lichess.get(base.epd)} book={base.children.map((c) => c.move!.san)} epd={base.epd} color={rep.color} repertoireId={repertoireId} onOpenOther={onOpenOther} />
           )}
           {onSaveBranchName && noteAllowed && (
             <BranchName own={rep.names?.get(nameEpd)} chain={branchChain} startLabel={startId ? moveLabel(tree, startId) : undefined} />
@@ -532,12 +534,14 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
 }
 
 /** Qué juegan los rivales de tu nivel en esta posición (Lichess), y los huecos de tu libro. */
-function LichessMoves({ data, book, epd, color, repertoireId }: {
+function LichessMoves({ data, book, epd, color, repertoireId, onOpenOther }: {
   data: ExplorerData | undefined; book: string[]; epd: string; color: Color; repertoireId: string;
+  onOpenOther?: (repertoireId: string, epd: string) => void;
 }) {
   const { t } = useTranslation();
   // Lo que tienes en tus otros repertorios del mismo color: eso no es un hueco.
-  const [elsewhere, setElsewhere] = useState<Map<string, string>>(new Map());
+  // `epd` es la posición a la que lleva la jugada en ese otro repertorio (ahí se abre).
+  const [elsewhere, setElsewhere] = useState<Map<string, { id: string; name: string; epd: string }>>(new Map());
   useEffect(() => {
     let on = true;
     setElsewhere(new Map());
@@ -547,11 +551,14 @@ function LichessMoves({ data, book, epd, color, repertoireId }: {
       for (const x of data.moves) { const e = epdAfter(epd, x.san); if (e) kids.set(e, x.san); }
       Promise.all([bookMovesAt(epd, color), bookPositionsAt([...kids.keys()], color)]).then(([list, pos]) => {
         if (!on) return;
-        const m = new Map<string, string>();
-        for (const x of list) if (x.repertoireId !== repertoireId && !m.has(x.san)) m.set(x.san, x.name);
+        const m = new Map<string, { id: string; name: string; epd: string }>();
+        for (const x of list) {
+          const dest = epdAfter(epd, x.san);
+          if (dest && x.repertoireId !== repertoireId && !m.has(x.san)) m.set(x.san, { id: x.repertoireId, name: x.name, epd: dest });
+        }
         for (const x of pos) {
           const san = kids.get(x.epd);
-          if (san && x.repertoireId !== repertoireId && !m.has(san)) m.set(san, x.name);
+          if (san && x.repertoireId !== repertoireId && !m.has(san)) m.set(san, { id: x.repertoireId, name: x.name, epd: x.epd });
         }
         setElsewhere(m);
       });
@@ -570,12 +577,12 @@ function LichessMoves({ data, book, epd, color, repertoireId }: {
           const inBook = book.includes(m.san);
           const other = !inBook ? elsewhere.get(m.san) : undefined;
           return (
-            <li key={m.san} className={inBook ? 'in-book' : other ? 'other' : gaps.has(m.san) ? 'gap' : ''} title={other}>
+            <li key={m.san} className={inBook ? 'in-book' : other ? 'other' : gaps.has(m.san) ? 'gap' : ''} title={other?.name}>
               <span className="san">{fmtSan(m.san)}</span>
               <span className="bar" aria-hidden="true"><span style={{ width: `${(100 * m.n) / data.total}%` }} /></span>
               <span className="n">{numero(m.n)}</span>
               <span className="pct">{Math.round((100 * m.n) / data.total)}%</span>
-              <span className="tag">{inBook ? t('lichess.enLibro') : other ? t('lichess.enOtro', { name: other }) : gaps.has(m.san) ? t('lichess.hueco') : ''}</span>
+              <span className="tag">{inBook ? t('lichess.enLibro') : other ? (onOpenOther ? <button className="link" onClick={() => onOpenOther(other.id, other.epd)}>{t('lichess.enOtro', { name: other.name })}</button> : t('lichess.enOtro', { name: other.name })) : gaps.has(m.san) ? t('lichess.hueco') : ''}</span>
             </li>
           );
         })}

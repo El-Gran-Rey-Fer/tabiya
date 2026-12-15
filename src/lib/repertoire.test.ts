@@ -153,6 +153,15 @@ describe('epdAfter', () => {
     expect(epdAfter('no es un epd', 'e4')).toBeUndefined();
   });
 
+  it('la posición de destino de una jugada es la que se abre en el otro repertorio', () => {
+    // El enlace «en «nombre»» abre el repertorio en la posición a la que lleva la jugada del rival.
+    const base = jugar(INICIO, ['e4', 'e5', 'Nf3', 'Nc6']);
+    expect(base).toBeDefined();
+    const destino = jugar(INICIO, ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']);
+    expect(epdAfter(base!, 'Bc4')).toBe(destino);
+    expect(epdAfter(base!, 'Ke5')).toBeUndefined();
+  });
+
   it('una transposición llega a la misma posición que el otro orden', () => {
     // Italiana de cuatro caballos: 3.Cc3 Cf6 4.Ac4 y 3.Ac4 Cf6 4.Cc3 dan la misma posición.
     const a = jugar(INICIO, ['e4', 'e5', 'Nf3', 'Nc6', 'Nc3', 'Nf6', 'Bc4']);
