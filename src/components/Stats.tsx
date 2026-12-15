@@ -109,9 +109,9 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
           setRefreshingExits(true); setErr('salidas', null);
           setExitsProgress(null);
           void (async () => {
+            let done = 0;
             try {
               // Por tandas: cada llamada calcula unas cuantas partidas y dice cuántas quedan.
-              let done = 0;
               for (let round = 1; ; round++) {
                 const b = await refreshGameExits();
                 done = b.restart ? 0 : done + b.computed;
@@ -119,7 +119,11 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
                 if (!shouldContinueExits(b, round)) break;
               }
               setExitsTick((n) => n + 1); // recarga en silencio resumen y evolución
-            } catch (e) { setErr('salidas', msg(e)); } finally { setRefreshingExits(false); setExitsProgress(null); }
+            } catch (e) {
+              setErr('salidas', msg(e));
+              // Lo ya calculado está guardado: se recarga el resumen para enseñarlo en vez de dejar el de antes.
+              if (done > 0) setExitsTick((n) => n + 1);
+            } finally { setRefreshingExits(false); setExitsProgress(null); }
           })();
         }
       })
@@ -295,12 +299,15 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
       {onGames && <p className="muted salidas-estado" role="status">{refreshingExits ? (exitsProgress && exitsProgress.total > exitsProgress.done ? t('estadisticas.actualizandoSalidasProgreso', exitsProgress) : t('estadisticas.actualizandoSalidas')) : ''}</p>}
       {onGames && fill.error && <p className="error">{fill.error}</p>}
       {error && <p className="error">{error}</p>}
+      {errs.salidas && !refreshingExits && (
+        <button className="link" onClick={() => { exitsAttempt.current = null; setExitsTick((n) => n + 1); }}>{t('estadisticas.reintentarSalidas')}</button>
+      )}
       {/* Un solo aviso de carga, para lectores de pantalla: los esqueletos no se repiten ni empujan nada. */}
       {!error && plan.some((p) => p.state === 'skeleton') && <span className="sr-only" role="status">{t('comun.cargando')}</span>}
 
       {onGames && (
         <div role="tabpanel" id="stats-panel-partidas" aria-labelledby="stats-tab-partidas">
-          {data && total && total.games === 0 && <p className="muted sin-partidas">{t('estadisticas.sinPartidas')}</p>}
+          {data && total && total.games === 0 && !data.stale && !errs.salidas && !refreshingExits && <p className="muted sin-partidas">{t('estadisticas.sinPartidas')}</p>}
 
           {/* Las secciones, siempre en este orden y con su título desde el primer pintado (ver statsLayout.ts). */}
           {st.comoTeVa !== 'none' && <>

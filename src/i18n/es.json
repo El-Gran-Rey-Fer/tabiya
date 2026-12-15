@@ -25,6 +25,7 @@
     "todasFuentes": "Lichess y PGN",
     "pgn": "PGN subidos",
     "todasTemporadas": "Todas las temporadas",
+    "reintentarSalidas": "Reintentar",
     "actualizandoSalidas": "Actualizando las salidas del libro...",
     "actualizandoSalidasProgreso": "Actualizando las salidas del libro... {{done}} de {{total}}",
     "sinPartidas": "No hay partidas con estos filtros. Añade tus partidas en Partidas.",

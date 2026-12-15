@@ -9,6 +9,7 @@ import type { Color, Repertoire } from './repertoire';
 import { cardKey, grade, type CardRow } from './srs';
 import { cached, cachedFast, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
 import { isNetworkError } from './local';
+import { EXIT_BATCH_START, isStatementTimeout, reduceExitBatch } from './exitBatch';
 
 function db() {
   if (!supabase) throw new Error(t('errores.sinSupabase'));
@@ -561,10 +562,19 @@ export function normalizeExitsBatch(data: unknown): ExitsBatch {
  *  Es seguro repetirla. Si falla, lanza el error. */
 export async function refreshGameExits(): Promise<ExitsBatch> {
   if (navigator.onLine === false) throw new Error('Failed to fetch');
-  const { data, error } = await db().rpc('refresh_game_exits');
-  if (error) throw error;
-  return normalizeExitsBatch(data);
+  for (;;) {
+    const { data, error } = await db().rpc('refresh_game_exits', { p_limit: exitBatchSize });
+    if (!error) return normalizeExitsBatch(data);
+    // Timeout: lo ya calculado queda guardado; se repite la misma tanda con la mitad de partidas.
+    const smaller = isStatementTimeout(error) ? reduceExitBatch(exitBatchSize) : null;
+    if (smaller === null) throw error;
+    exitBatchSize = smaller;
+  }
 }
+/** Tamaño de tanda que ha funcionado en esta sesión (baja solo si el servidor corta por tiempo). */
+let exitBatchSize = EXIT_BATCH_START;
+/** Solo para las pruebas: vuelve al tamaño de tanda inicial. */
+export function resetExitBatchSize(): void { exitBatchSize = EXIT_BATCH_START; }
 
 /** Un punto de la evolución: por trimestre, temporada o año. book_plies: media de medias jugadas en el libro. */
 export interface ProgressRow { key: string; games: number; mine_pct: number | null; book_plies: number | null; win: number; draw: number; loss: number }
