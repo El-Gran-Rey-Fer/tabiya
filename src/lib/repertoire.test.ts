@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardPositions, chaptersColor, importPgn, boardMove, lichessStudyId, pgnChapters } from './repertoire';
+import { cardPositions, chaptersColor, importPgn, boardMove, lichessStudyId, pgnChapters, epdAfter } from './repertoire';
 
 // Repertorio de negras contra 1.e4 con una variante y una transposición:
 // 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5  y  1.Nf3 Nc6 2.e4 e5 (misma posición tras 2...e5)
@@ -137,5 +137,36 @@ describe('repertorios que no empiezan en la posición inicial', () => {
     const r = importPgn(FEN, 'white', base);
     expect(r.badStart).toBe(1);
     expect(r.repertoire!.moves.size).toBe(2);
+  });
+});
+
+const INICIO = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
+const jugar = (epd: string, sans: string[]) => sans.reduce<string | undefined>((e, san) => (e ? epdAfter(e, san) : undefined), epd);
+
+describe('epdAfter', () => {
+  it('devuelve la posición tras una jugada legal', () => {
+    expect(epdAfter(INICIO, 'e4')).toBe('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -');
+  });
+
+  it('devuelve undefined si la jugada no es legal o el EPD no es válido', () => {
+    expect(epdAfter(INICIO, 'e5')).toBeUndefined();
+    expect(epdAfter('no es un epd', 'e4')).toBeUndefined();
+  });
+
+  it('la posición de destino de una jugada es la que se abre en el otro repertorio', () => {
+    // El enlace «en «nombre»» abre el repertorio en la posición a la que lleva la jugada del rival.
+    const base = jugar(INICIO, ['e4', 'e5', 'Nf3', 'Nc6']);
+    expect(base).toBeDefined();
+    const destino = jugar(INICIO, ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']);
+    expect(epdAfter(base!, 'Bc4')).toBe(destino);
+    expect(epdAfter(base!, 'Ke5')).toBeUndefined();
+  });
+
+  it('una transposición llega a la misma posición que el otro orden', () => {
+    // Italiana de cuatro caballos: 3.Cc3 Cf6 4.Ac4 y 3.Ac4 Cf6 4.Cc3 dan la misma posición.
+    const a = jugar(INICIO, ['e4', 'e5', 'Nf3', 'Nc6', 'Nc3', 'Nf6', 'Bc4']);
+    const b = jugar(INICIO, ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Nc3']);
+    expect(a).toBeDefined();
+    expect(a).toBe(b);
   });
 });

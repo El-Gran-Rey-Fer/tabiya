@@ -73,6 +73,19 @@ export function branchNameFor(rep: Repertoire, path: string[]): string | undefin
 
 export const epd = (pos: Position): string => makeFen(pos.toSetup(), { epd: true });
 
+/** EPD de la posición que sale de jugar `san` desde `fromEpd`; undefined si la jugada no es legal. */
+export function epdAfter(fromEpd: string, san: string): string | undefined {
+  try {
+    const pos = Chess.fromSetup(parseFen(`${fromEpd} 0 1`).unwrap()).unwrap();
+    const move = parseSan(pos, san);
+    if (!move) return undefined;
+    pos.play(move);
+    return epd(pos);
+  } catch {
+    return undefined;
+  }
+}
+
 export function emptyRepertoire(color: Color, rootPos: Position): Repertoire {
   const root = epd(rootPos);
   return {
