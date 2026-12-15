@@ -10,7 +10,7 @@ import { epdToFen, listRepertoires, loadRepertoire, type RepertoireSummary } fro
 import type { Repertoire } from '../lib/repertoire';
 import { buildTree, lineText, type Tree } from '../lib/tree';
 import { loadOpenings } from '../lib/openings';
-import { bookAccuracy, openingOf, openingsTable, overPerformance, PERIODS, periodLabel, periodLabelOf, reachEnd, score, type Period, type StatsCard } from '../lib/stats';
+import { bookAccuracy, miniLinea, openingOf, openingsTable, overPerformance, PERIODS, periodLabel, periodLabelOf, reachEnd, score, type Period, type StatsCard } from '../lib/stats';
 import { puntuacion, salidasImportantes } from '../lib/salidasImportantes';
 import { fmtSan } from '../lib/notation';
 import { MiniBoard, type MiniArrow } from './MiniBoard';
@@ -56,6 +56,8 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   // Cabecera (precisión en libro) y tarjetas por repertorio; null en una tarjeta = falló esa petición.
   const [head, setHead] = useState<StatsCard | null>(null);
   const [repCards, setRepCards] = useState<Record<string, StatsCard | null>>({});
+  // Evolución mensual de cada tarjeta (% de puntos); null = falló, undefined = aún no llega.
+  const [repProg, setRepProg] = useState<Record<string, ProgressRow[] | null>>({});
   const headKey = useRef('');
   const repCardsKey = useRef('');
   const [uncovered, setUncovered] = useState<UncoveredRow[] | null>(null);
@@ -163,13 +165,18 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
     if (!onGames || fixed || reps.length === 0) return;
     let live = true;
     const key = JSON.stringify([account, speed, source, season]);
-    if (repCardsKey.current !== key) { repCardsKey.current = key; setRepCards({}); }
+    if (repCardsKey.current !== key) { repCardsKey.current = key; setRepCards({}); setRepProg({}); }
     void (async () => {
       for (let i = 0; i < reps.length; i += CARD_BATCH) {
-        const got = await Promise.all(reps.slice(i, i + CARD_BATCH).map((r) =>
-          statsCard({ account, speed, source, season, repertoire: r.id }).then((c) => [r.id, c] as const).catch(() => [r.id, null] as const)));
+        // Por tarjeta: primero sus números y después su evolución mensual; como mucho dos peticiones a la vez (una tanda).
+        await Promise.all(reps.slice(i, i + CARD_BATCH).map(async (r) => {
+          const c = await statsCard({ account, speed, source, season, repertoire: r.id }).catch(() => null);
+          if (!live) return;
+          setRepCards((m) => ({ ...m, [r.id]: c }));
+          const serie = await statsProgress({ account, speed, source, repertoire: r.id }, 'month').catch(() => null);
+          if (live) setRepProg((m) => ({ ...m, [r.id]: serie }));
+        }));
         if (!live) return;
-        setRepCards((m) => ({ ...m, ...Object.fromEntries(got) }));
       }
     })();
     return () => { live = false; };
@@ -388,6 +395,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
                       const pts = c ? score(c) : undefined;
                       const acc = c ? bookAccuracy(c) : undefined;
                       const rinde = c ? overPerformance(c) : undefined;
+                      const linea = miniLinea(repProg[r.id]);
                       return (
                         <button key={r.id} className={`rep-card${rid === r.id ? ' on' : ''}${c === undefined ? ' ph' : ''}`} aria-pressed={rid === r.id}
                           aria-busy={c === undefined || undefined}
@@ -396,6 +404,10 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
                           <span className="rep-card-figs">
                             <span><strong>{pts === undefined ? none : `${pts} %`}</strong><span className="muted small">{t('estadisticas.tarjetaVictorias')}</span></span>
                             <span><strong>{acc === undefined ? none : `${acc} %`}</strong><span className="muted small">{t('estadisticas.tarjetaPrecision')}</span></span>
+                          </span>
+                          {/* El hueco de 28 px está desde el primer pintado; la línea solo si hay dos meses o más. */}
+                          <span className="rep-card-mini">
+                            {linea && <svg viewBox="0 0 100 28" width="100%" height="28" aria-hidden="true"><polyline fill="none" stroke="#00819c" strokeWidth={2} points={linea} /></svg>}
                           </span>
                           <span className="muted small rep-card-rinde">{rinde === undefined ? '' : t('estadisticas.tarjetaRindes', { x: numero(rinde, { signDisplay: 'exceptZero', minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</span>
                         </button>

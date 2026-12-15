@@ -65,8 +65,8 @@ const THEAD_PX = 30;
 const boardTable = THEAD_PX + TOP * BOARD_ROW_PX;
 /** Una tarjeta de "Lo importante" o de "Lo que más fallas", con su separación */
 export const CARD_PX = 96;
-/** Una tarjeta de repertorio (las de cada color van en una fila con deslizamiento lateral) */
-export const CARD_ROW_PX = 122;
+/** Una tarjeta de repertorio, con su hueco de la minigráfica de 28 px (las de cada color van en una fila con deslizamiento lateral) */
+export const CARD_ROW_PX = 150;
 
 export interface SkeletonHeight { wide: number; narrow: number }
 const same = (n: number): SkeletonHeight => ({ wide: n, narrow: n });

@@ -36,9 +36,12 @@ async function mock(page: Page) {
     await respond(route, SUMMARY);
   });
   await page.route('**/rpc/stats_progress', async (route) => {
-    if (route.request().method() === 'POST') periods.push(route.request().postDataJSON().p_period);
-    const month = route.request().method() === 'POST' && route.request().postDataJSON().p_period === 'month';
-    await respond(route, month ? [row('2026-01', 5), row('2026-02', 6)] : [row('2026-1', 5), row('2026-2', 6)]);
+    const body = route.request().method() === 'POST' ? route.request().postDataJSON() : {};
+    if (route.request().method() === 'POST') periods.push(body.p_period);
+    // Por mes: el repertorio Siciliana solo tiene un mes (sin línea, pero con su hueco).
+    const rows = body.p_period !== 'month' ? [row('2026-1', 5), row('2026-2', 6)]
+      : body.p_filters?.repertoire === R2 ? [row('2026-01', 5)] : [row('2026-01', 5), row('2026-02', 6)];
+    await respond(route, rows);
   });
   await page.route('**/rpc/stats_cards', async (route) => {
     if (route.request().method() !== 'POST') return respond(route, null);
@@ -84,6 +87,14 @@ test('Estadísticas v2: cabecera, gráfica por mes o trimestre y tarjetas que fi
   await expect(italiana).toContainText('90 %');
   await expect(italiana).toContainText('Precisión');
   await expect(italiana).toContainText('Rindes +0,6 puntos sobre lo esperado');
+  // Minigráfica: con dos meses, una línea dentro de un svg; el hueco de 28 px está siempre, con o sin línea.
+  await expect(italiana.locator('.rep-card-mini svg polyline')).toHaveCount(1);
+  await expect(italiana.locator('.rep-card-mini')).toHaveJSProperty('offsetHeight', 28);
+  await expect(italiana.locator('.rep-card-mini svg')).toHaveAttribute('viewBox', '0 0 100 28');
+  await expect(italiana.locator('.rep-card-mini svg polyline')).toHaveAttribute('points', '0,14 100,11.2');
+  const siciliana = sec.locator('.rep-card', { hasText: 'Siciliana' });
+  await expect(siciliana.locator('.rep-card-mini svg')).toHaveCount(0);
+  await expect(siciliana.locator('.rep-card-mini')).toHaveJSProperty('offsetHeight', 28);
   await expect(sec.locator('.rep-card', { hasText: 'Siciliana' })).toContainText('Rindes -2,0 puntos sobre lo esperado');
   // Deslizamiento lateral, sin ningún texto que lo diga
   const css = await sec.locator('.rep-cards').first().evaluate((el) => { const s = getComputedStyle(el); return { snap: s.scrollSnapType, overflowX: s.overflowX }; });

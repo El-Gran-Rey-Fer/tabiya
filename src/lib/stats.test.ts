@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadOpenings } from './openings';
-import { bookAccuracy, bookMoves, branchNameOf, expectedScore, openingOf, openingsTable, overPerformance, pctOf, PERIODS, periodLabelOf, reachEnd, score } from './stats';
+import { bookAccuracy, bookMoves, branchNameOf, expectedScore, miniLinea, openingOf, openingsTable, overPerformance, pctOf, PERIODS, periodLabelOf, reachEnd, score } from './stats';
 import { importPgn } from './repertoire';
 import { buildTree } from './tree';
 
@@ -104,5 +104,28 @@ describe('pctOf', () => {
     expect(pctOf(1, 3)).toBe(33);
     expect(pctOf(2, 3)).toBe(67);
     expect(pctOf(0, 0)).toBeUndefined();
+  });
+});
+
+describe('minigráfica de una tarjeta', () => {
+  const m = (win: number, draw: number, loss: number) => ({ win, draw, loss });
+  it('serie vacía o sin partidas: no hay línea', () => {
+    expect(miniLinea([])).toBeNull();
+    expect(miniLinea(null)).toBeNull();
+    expect(miniLinea([m(0, 0, 0)])).toBeNull();
+  });
+  it('un punto: no hay línea', () => {
+    expect(miniLinea([m(5, 0, 5)])).toBeNull();
+  });
+  it('varios puntos: x repartida de 0 a 100 e y de 0 a 100 % sobre 28', () => {
+    expect(miniLinea([m(10, 0, 0), m(0, 0, 10), m(5, 0, 5)])).toBe('0,0 50,28 100,14');
+    expect(miniLinea([m(0, 10, 0), m(10, 0, 0)])).toBe('0,14 100,0');
+  });
+  it('solo cuenta los 6 últimos meses con partidas', () => {
+    const serie = [m(10, 0, 0), m(0, 0, 10), m(0, 0, 0), m(10, 0, 0), m(0, 0, 10), m(10, 0, 0), m(0, 0, 10), m(10, 0, 0)];
+    const pts = miniLinea(serie)!.split(' ');
+    expect(pts).toHaveLength(6);
+    expect(pts[0]).toBe('0,28');
+    expect(pts[5]).toBe('100,0');
   });
 });

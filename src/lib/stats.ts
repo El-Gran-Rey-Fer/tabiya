@@ -105,3 +105,17 @@ export const overPerformance = (c: Pick<StatsCard, 'elo_games' | 'elo_pts' | 'el
   c.elo_games > 0 ? Math.round((c.elo_pts - c.elo_exp) * 10) / 10 : undefined;
 /** % de partidas con libro que llegan al final de tu preparación. */
 export const reachEnd = (c: Pick<StatsCard, 'end' | 'with_book'>) => pctOf(c.end, c.with_book);
+/**
+ * Puntos del polyline de la minigráfica de una tarjeta: % de puntos por mes (escala vertical 0 a 100 %, en un
+ * viewBox de 100 x 28) sobre los últimos 6 meses con partidas, con la x repartida de 0 a 100. Null si no hay
+ * dos puntos (no se dibuja línea; el hueco se reserva igual).
+ */
+export function miniLinea(serie: readonly { win: number; draw: number; loss: number }[] | null | undefined): string | null {
+  const pts = (serie ?? []).filter((r) => score(r) !== undefined).slice(-6);
+  if (pts.length < 2) return null;
+  return pts.map((r, i) => {
+    const x = (i * 100) / (pts.length - 1);
+    const y = 28 - ((score(r) ?? 0) / 100) * 28;
+    return `${Number(x.toFixed(2))},${Number(y.toFixed(2))}`;
+  }).join(' ');
+}

@@ -675,10 +675,12 @@ p.small, span.small { font-size: 0.85rem; }
 .pcharts .pchart { max-width: 400px; margin-inline: auto; }
 .rep-seccion h4 { margin: 12px 0 6px; font-size: 0.95rem; }
 .rep-cards { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
-.rep-card { flex: 0 0 auto; width: 158px; min-height: 122px; box-sizing: border-box; scroll-snap-align: start; display: grid; align-content: space-between; gap: 6px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.rep-card { flex: 0 0 auto; width: 158px; min-height: 150px; box-sizing: border-box; scroll-snap-align: start; display: grid; align-content: space-between; gap: 6px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
 .rep-card.on { border-color: var(--accent, currentColor); box-shadow: 0 0 0 2px var(--accent, currentColor) inset; }
 .rep-card-name { font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; min-height: 2.5em; }
 .rep-card-figs { display: flex; gap: 14px; }
 .rep-card-figs > span { display: grid; }
 .rep-card-figs strong { font-size: 1.25rem; }
 .rep-card-rinde { min-height: 1.3em; line-height: 1.3; }
+.rep-card-mini { display: block; height: 28px; }
+.rep-card-mini svg { display: block; }
