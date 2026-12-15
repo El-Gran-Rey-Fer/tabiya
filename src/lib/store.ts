@@ -469,6 +469,21 @@ export async function loadCards(): Promise<Map<string, CardRow>> {
   return withQueued(cards);
 }
 
+/**
+ * Resultados de tus partidas por jugada de este repertorio (clave cardKey): aciertos y fallos.
+ * Sin conexión o con error, null (no se sabe: no es lo mismo que cero partidas).
+ */
+export async function loadGameResults(): Promise<Map<string, { ok: number; fail: number }> | null> {
+  try {
+    const { data, error } = await db().rpc('game_move_totals');
+    if (error || !Array.isArray(data)) return null;
+    return new Map((data as { epd: string; to_epd: string; ok: number; fail: number }[])
+      .map((r) => [cardKey(r.epd, r.to_epd), { ok: Number(r.ok), fail: Number(r.fail) }]));
+  } catch {
+    return null;
+  }
+}
+
 async function fetchCards(): Promise<Map<string, CardRow>> {
   const out = new Map<string, CardRow>();
   for (let from = 0; ; from += 1000) {
