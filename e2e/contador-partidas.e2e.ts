@@ -63,11 +63,11 @@ async function mockData(page: Page, gamesOn: boolean, gamesFail = false) {
   await page.route(/\/rest\/v1\/move_cards\?/, only(() => true, [
     { epd: first.from_epd, to_epd: first.to_epd, fsrs: null, due: '2026-12-01T00:00:00Z', successes: 4, failures: 0, streak: 1, seen_at: null },
   ]));
-  await page.route(/\/rest\/v1\/rpc\/game_move_totals/, (route) => {
+  await page.route(/\/rest\/v1\/rpc\/move_review_totals/, (route) => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
     if (gamesFail) return route.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: JSON.stringify({ message: 'Could not find the function' }) });
-    return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify([{ epd: first.from_epd, to_epd: first.to_epd, ok: 3, fail: 1 }]) });
+    return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify([{ epd: first.from_epd, to_epd: first.to_epd, study_ok: 1, study_fail: 0, game_ok: 3, game_fail: 1 }]) });
   });
   // El ajuste viaja con la cuenta: se sustituye lo que diga el servidor.
   await page.route(/\/rest\/v1\/user_settings\?/, only(() => true, { data: { 'tabiya-ajustes-estudio': JSON.stringify({ gamesCountAsReview: gamesOn }) } }));

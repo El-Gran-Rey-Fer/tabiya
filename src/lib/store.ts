@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { supabase } from './supabase';
 import { promotedPriority, pruneFrom, type Color, type NoteShape, type PositionNote, type RepMove, type Repertoire } from './repertoire';
 import { isEmptyNote } from './noteEdit';
+import type { MoveTotals } from './positionStatsView';
 import { cardKey, type CardRow } from './srs';
 import { dequeue, enqueue, getLocal, isNetworkError, localUser, putLocal, queued, withQueued } from './local';
 
@@ -470,15 +471,15 @@ export async function loadCards(): Promise<Map<string, CardRow>> {
 }
 
 /**
- * Resultados de tus partidas por jugada de este repertorio (clave cardKey): aciertos y fallos.
- * Sin conexión o con error, null (no se sabe: no es lo mismo que cero partidas).
+ * Aciertos y fallos de cada jugada tuya (clave cardKey), separados por origen: estudio y partidas.
+ * Sin conexión o con error, null (no se sabe: no es lo mismo que cero).
  */
-export async function loadGameResults(): Promise<Map<string, { ok: number; fail: number }> | null> {
+export async function loadMoveTotals(): Promise<Map<string, MoveTotals> | null> {
   try {
-    const { data, error } = await db().rpc('game_move_totals');
+    const { data, error } = await db().rpc('move_review_totals');
     if (error || !Array.isArray(data)) return null;
-    return new Map((data as { epd: string; to_epd: string; ok: number; fail: number }[])
-      .map((r) => [cardKey(r.epd, r.to_epd), { ok: Number(r.ok), fail: Number(r.fail) }]));
+    return new Map((data as { epd: string; to_epd: string; study_ok: number; study_fail: number; game_ok: number; game_fail: number }[])
+      .map((r) => [cardKey(r.epd, r.to_epd), { studyOk: Number(r.study_ok), studyFail: Number(r.study_fail), gameOk: Number(r.game_ok), gameFail: Number(r.game_fail) }]));
   } catch {
     return null;
   }
