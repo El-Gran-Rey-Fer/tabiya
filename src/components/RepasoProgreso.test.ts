@@ -10,6 +10,11 @@ describe('porcentaje del repaso de partidas', () => {
     expect(porcentajeRepaso(0, 0)).toBeNull();
     expect(porcentajeRepaso(10, null)).toBeNull();
   });
+  it('mitad y final: 50 % y 100 %', () => {
+    expect(porcentajeRepaso(10, 5)).toBe(50);
+    expect(porcentajeRepaso(10, 0)).toBe(100);
+    expect(porcentajeRepaso(10, 10)).toBe(0);
+  });
   it('se mantiene entre 0 y 100', () => {
     expect(porcentajeRepaso(10, 0)).toBe(100);
     expect(porcentajeRepaso(10, 12)).toBe(0);

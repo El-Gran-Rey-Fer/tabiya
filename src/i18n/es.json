@@ -22,6 +22,7 @@
   },
   "estadisticas": {
     "titulo": "Estadísticas",
+    "revisadas": "{{n}} % de tus partidas revisadas",
     "todasFuentes": "Lichess y PGN",
     "pgn": "PGN subidos",
     "todasTemporadas": "Todas las temporadas",

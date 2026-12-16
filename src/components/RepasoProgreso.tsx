@@ -8,14 +8,16 @@ export function porcentajeRepaso(total: number | null, pending: number | null): 
 }
 
 /** Progreso del reprocesado de partidas como repaso: porcentaje con barra fina, o "Al día" al terminar. */
-export function RepasoProgreso({ review }: { review: ReviewProgress }) {
+export function RepasoProgreso({ review, enEstadisticas = false }: { review: ReviewProgress; enEstadisticas?: boolean }) {
   const { t } = useTranslation();
   const pct = porcentajeRepaso(review.total, review.pending);
   if (pct === null) return null;
+  // En Estadísticas solo se ve mientras corre, y desaparece al llegar al 100 %.
+  if (enEstadisticas && (!review.running || review.pending === 0)) return null;
   if (review.pending === 0) return <p className="muted repaso-progreso" role="status">{t('ajustes.repasoAlDia')}</p>;
   return (
     <div className="repaso-progreso">
-      <p className="muted" role="status">{t('ajustes.repasoProgreso', { n: pct })}</p>
+      <p className="muted" role="status">{enEstadisticas ? t('estadisticas.revisadas', { n: pct }) : t('ajustes.repasoProgreso', { n: pct })}</p>
       <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="repaso-barra">
         <div style={{ width: `${pct}%` }} />
       </div>
