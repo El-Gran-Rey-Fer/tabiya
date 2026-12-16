@@ -14,6 +14,6 @@ describe('move_review_totals (migración 20261237)', () => {
   it('estudio es todo lo que no es game y solo lee lo del usuario', () => {
     expect(sql).toMatch(/r\.source <> 'game' and r\.grade <> 'again'/);
     expect(sql).toMatch(/l\.user_id = \(select auth\.uid\(\)\)/);
-    expect(sql).not.toContain('—');
+    expect(sql).not.toContain('\u2014');
   });
 });
