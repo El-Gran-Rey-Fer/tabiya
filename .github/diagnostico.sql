@@ -1,20 +1,6 @@
--- Diagnóstico de solo lectura: partidas como repaso y la ficha de 1.e4 (usuario con más filas en review_log).
+-- Diagnóstico de solo lectura: versión de move_review_totals y migraciones recientes en prod y staging.
 \pset footer off
-with u as (select user_id from review_log group by user_id order by count(*) desc limit 1)
-select 'A total_game', count(*) as filas, count(l.to_epd) as con_to_epd, count(*) filter (where l.to_epd is null) as sin_to_epd
-  from review_log l, u where l.source = 'game' and l.user_id = u.user_id;
-with u as (select user_id from review_log group by user_id order by count(*) desc limit 1)
-select 'B inicial', l.epd, l.to_epd, l.grade, count(*)
-  from review_log l, u where l.source = 'game' and l.user_id = u.user_id
-   and l.epd like 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w%'
- group by 2, 3, 4 order by 5 desc limit 10;
-with u as (select user_id from review_log group by user_id order by count(*) desc limit 1)
-select 'C top_game', l.epd, l.to_epd, count(*)
-  from review_log l, u where l.source = 'game' and l.user_id = u.user_id
- group by 2, 3 order by 4 desc limit 8;
-with u as (select user_id from review_log group by user_id order by count(*) desc limit 1)
-select 'D inicial_otras_fuentes', l.source, l.to_epd is null as sin_to, count(*)
-  from review_log l, u where l.user_id = u.user_id and l.epd like 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w%'
- group by 2, 3 order by 4 desc limit 10;
-with u as (select user_id from review_log group by user_id order by count(*) desc limit 1)
-select 'E applied', count(*) from game_review_applied g, u where g.user_id = u.user_id;
+select 'G resultado_funcion', pg_get_function_result('public.move_review_totals'::regproc) as columnas;
+select 'H migraciones', version, name from supabase_migrations.schema_migrations where version >= '20261230000000' order by version;
+select 'I definicion_tiene_game', position('game_ok' in prosrc) > 0 as tiene_game_ok from pg_proc where proname = 'move_review_totals';
+select 'J games_review_pending_count', public.games_review_pending_count() as pendiente_sin_usuario_null;
