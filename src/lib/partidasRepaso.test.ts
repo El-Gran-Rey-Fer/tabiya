@@ -3,10 +3,10 @@ import { gamePositions } from './games';
 import { importPgn } from './repertoire';
 import { cardKey, grade, isLearned, LEARNED_DAYS, type CardRow } from './srs';
 
-const saved: { repId: string; card: CardRow; at?: Date; correct: boolean; source: string }[] = [];
+const saved: { repId: string; card: CardRow; at?: Date; correct: boolean; source: string; id?: string }[] = [];
 vi.mock('./store', async (orig) => ({
   ...(await orig<typeof import('./store')>()),
-  saveReview: vi.fn(async (repId: string, card: CardRow, r: { at?: Date; correct: boolean; source: string }) => { saved.push({ repId, card, ...r }); }),
+  saveReview: vi.fn(async (repId: string, card: CardRow, r: { at?: Date; correct: boolean; source: string; id?: string }) => { saved.push({ repId, card, ...r }); }),
 }));
 const { applyGameReview } = await import('./gamesStore');
 
@@ -36,10 +36,24 @@ describe('aplicar una partida como repaso', () => {
     expect(saved.every((s) => new Date(s.card.fsrs!.last_review!).getTime() === day(10).getTime())).toBe(true);
   });
 
-  it('una partida más antigua que el último repaso no cambia nada', async () => {
+  it('una partida más antigua que el último repaso cuenta el acierto pero no cambia la tarjeta', async () => {
     const cards = studied(); // repasadas el día 1
-    expect(await applyGameReview(game(FULL, day(0)), [book], cards, day(20))).toBe(0);
-    expect(saved).toHaveLength(0);
+    const before = JSON.stringify([...cards.entries()]);
+    expect(await applyGameReview(game(FULL, day(0)), [book], cards, day(20))).toBe(5);
+    expect(saved).toHaveLength(5);
+    expect(saved.every((s) => s.correct && s.source === 'game' && s.at?.getTime() === day(0).getTime())).toBe(true);
+    expect(JSON.stringify([...cards.entries()])).toBe(before);
+    expect(saved.every((s) => new Date(s.card.fsrs!.last_review!).getTime() === day(1).getTime())).toBe(true);
+  });
+
+  it('reprocesar una partida antigua usa los mismos ids (no duplica)', async () => {
+    const cards = studied();
+    await applyGameReview(game(FULL, day(0)), [book], cards, day(20));
+    const first = saved.map((s) => s.id);
+    saved.length = 0;
+    await applyGameReview(game(FULL, day(0)), [book], cards, day(20));
+    expect(saved.map((s) => s.id)).toEqual(first);
+    expect(new Set(first).size).toBe(5);
   });
 
   it('procesadas por fecha (de más antigua a más nueva) la nueva no queda pisada por la vieja', async () => {
@@ -47,7 +61,8 @@ describe('aplicar una partida como repaso', () => {
     await applyGameReview(game(FULL, day(5)), [book], cards, day(20));
     saved.length = 0;
     // Una partida del día 3 llega después de la del día 5: ya hay un repaso más reciente.
-    expect(await applyGameReview(game(FULL + ' ', day(3)), [book], cards, day(20))).toBe(0);
+    await applyGameReview(game(FULL + ' ', day(3)), [book], cards, day(20));
+    expect(saved.every((s) => new Date(s.card.fsrs!.last_review!).getTime() === day(5).getTime())).toBe(true);
   });
 
   it('un acierto sin tarjeta estudiada la deja aprendida, con la fecha de la partida', async () => {
@@ -75,10 +90,15 @@ describe('aplicar una partida como repaso', () => {
   it('un acierto sin estudiar no pisa un repaso más reciente', async () => {
     const cards = studied(); // repasadas el día 1
     const first = [...cards.values()][0];
-    cards.set(cardKey(first.epd, first.to), grade(undefined, first.epd, true, day(15), first.to));
+    const recent = grade(undefined, first.epd, true, day(15), first.to);
+    cards.set(cardKey(first.epd, first.to), recent);
     saved.length = 0;
     await applyGameReview(game(FULL, day(10)), [book], cards, day(20));
-    expect(saved.some((s) => s.card.epd === first.epd && s.card.to === first.to)).toBe(false);
+    // La tarjeta sigue con su repaso del día 15; el acierto se cuenta igualmente en el historial.
+    expect(cards.get(cardKey(first.epd, first.to))).toBe(recent);
+    const s = saved.find((x) => x.card.epd === first.epd && x.card.to === first.to)!;
+    expect(s.card).toBe(recent);
+    expect(s.correct).toBe(true);
   });
 
   it('transponer a otro repertorio propio no es fallo', async () => {

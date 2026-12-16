@@ -274,8 +274,8 @@ export async function importGames(parsed: ParsedGame[], identities: string[], op
 // nueva) repasa tus jugadas del libro con la fecha de la partida. Un acierto cuenta como aprendido aunque la tarjeta no se haya estudiado; los fallos solo tocan tarjetas ya estudiadas.
 
 const REVIEW_BATCH = 50;
-/** Versión de las reglas con que se aplicó cada partida (2: los aciertos sin estudiar cuentan y solo se marca al subir el repaso) */
-const REVIEW_RULES = 2;
+/** Versión de las reglas con que se aplicó cada partida (2: los aciertos sin estudiar cuentan y solo se marca al subir el repaso; 3: también cuentan los aciertos de partidas anteriores al último repaso) */
+const REVIEW_RULES = 3;
 
 interface GameToReview { game_id: string; user_color: Color; speed: string | null; played: string | null; epds: string[]; sans: string[] }
 
@@ -285,13 +285,19 @@ export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards:
   const at = new Date(g.played);
   const { hits, failures } = gameReview({ gameId: g.game_id, color: g.user_color, at, speed: g.speed, positions: g, reps });
   let touched = 0;
-  // Una partida más antigua que el último repaso de la tarjeta no cambia nada.
+  // Una partida más antigua que el último repaso de la tarjeta no cambia su programación, pero sí cuenta el acierto.
   const newer = (prev: CardRow | undefined) => !!prev?.fsrs?.last_review && new Date(prev.fsrs.last_review) >= at;
   const fresh = (prev: CardRow | undefined) => !!prev && !isNew(prev) && !!prev.fsrs && !newer(prev);
   for (const h of hits) {
     const k = cardKey(h.epd, h.to);
     const prev = cards.get(k);
-    if (newer(prev)) continue;
+    if (prev && newer(prev)) {
+      // Partida más antigua que el último repaso: la tarjeta no se toca (el servidor tampoco pisa una más reciente),
+      // pero el acierto se cuenta en el historial, con id estable para no duplicarlo al reprocesar.
+      await saveReview(h.repId, prev, { correct: true, source: 'game', responseMs: 0, at, id: await stableUuid(`${g.game_id}:ok:${h.repId}:${h.to}`) });
+      touched++;
+      continue;
+    }
     const studied = !!prev && !isNew(prev) && !!prev.fsrs;
     // Sin estudiar (o solo vista con la flecha): lo que juegas ya lo sabes, queda aprendida.
     const card = studied ? grade(prev, h.epd, true, at, h.to) : learnedFromGame(prev, h.epd, h.to, at);
