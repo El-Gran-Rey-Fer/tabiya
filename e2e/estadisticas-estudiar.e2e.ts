@@ -48,9 +48,12 @@ test('Para estudiar: aparece debajo de Tu evolución con sus fugas y botones (m�
 
   const cards = sec.locator('.leak-card');
   await expect(cards).toHaveCount(2);
-  await expect(cards.nth(0)).toContainText('8 partidas · 5,5 puntos perdidos');
+  await expect(cards.nth(0)).toContainText('5,5');
   await expect(cards.nth(0).getByRole('button', { name: /^Estudiar/ })).toBeVisible();
-  await expect(cards.nth(1)).toContainText('4 partidas · 3 puntos perdidos');
+  await expect(cards.nth(0)).toContainText('puntos perdidos');
+  await expect(cards.nth(0)).toContainText('Blancas');
+  await expect(cards.nth(1)).toContainText('4');
+  await expect(cards.nth(1)).toContainText('Negras');
   await expect(cards.nth(1).getByRole('button', { name: /^Añadir/ })).toBeVisible();
 
   const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);

@@ -670,8 +670,10 @@
   },
   "fugas": {
     "titulo": "Para estudiar",
-    "linea_one": "{{n}} partidas · {{pts}} punto perdido",
-    "linea_other": "{{n}} partidas · {{pts}} puntos perdidos",
+    "partidas_one": "partida",
+    "partidas_other": "partidas",
+    "puntos_one": "punto perdido",
+    "puntos_other": "puntos perdidos",
     "estudiar": "Estudiar",
     "anadir": "Añadir",
     "vacio": "Ninguna salida que se repita te está costando puntos.",

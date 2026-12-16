@@ -680,3 +680,21 @@ p.small, span.small { font-size: 0.85rem; }
 .repaso-progreso > p { margin: 0; }
 .repaso-barra { height: 3px; border-radius: 2px; background: currentColor; opacity: 0.2; margin-top: 4px; }
 .repaso-barra > div { height: 100%; background: currentColor; opacity: 1; border-radius: 2px; }
+
+/* Para estudiar: tarjetas de fuga */
+.leak-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.leak-card { padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 10px; min-width: 0; }
+.leak-meta { margin: 0; font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.leak-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; min-width: 0; }
+.leak-title { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.leak-jugada { font-size: 1.25rem; line-height: 1.2; }
+.leak-nombre { overflow-wrap: anywhere; }
+.leak-nums { display: flex; gap: 16px; margin: 0; text-align: right; flex: 0 0 auto; }
+.leak-nums div { display: grid; gap: 0; justify-items: end; }
+.leak-nums dd { margin: 0; font-size: 1.4rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.leak-nums dt { font-size: 0.72rem; color: var(--muted); }
+.leak-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.leak-bar > div { height: 100%; border-radius: 3px; background: var(--bad); }
+.leak-card[data-kind="gap"] .leak-bar > div { background: var(--muted); }
+.leak-btn { width: 100%; }
+.sin-fugas { margin: 0; }

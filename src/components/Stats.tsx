@@ -7,8 +7,8 @@ import {
   type ExitSplitRow, type LeakRow, type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type UncoveredRow,
 } from '../lib/gamesStore';
 import { speedLabel, type Speed } from '../lib/games';
-import { epdToFen, listRepertoires, loadRepertoire, type RepertoireSummary } from '../lib/store';
-import { branchNameFor, type Repertoire } from '../lib/repertoire';
+import { epdToFen, listRepertoires, loadRepertoire, repertoiresAt, type RepertoireSummary } from '../lib/store';
+import { branchNameFor, type Color, type Repertoire } from '../lib/repertoire';
 import { buildTree, lineText, pathTo, type Tree } from '../lib/tree';
 import { loadOpenings } from '../lib/openings';
 import { EXIT_CASES, exitLines, openingOf, topLeaks, openingsTable, PERIODS, periodLabel, periodLabelOf, score, type Period } from '../lib/stats';
@@ -16,7 +16,7 @@ import { puntuacion, salidasImportantes } from '../lib/salidasImportantes';
 import { fmtSan } from '../lib/notation';
 import { MiniBoard, type MiniArrow } from './MiniBoard';
 import { ProgressChart } from './ProgressChart';
-import { StatsLeaks } from './StatsLeaks';
+import { StatsLeaks, type LeakInfo } from './StatsLeaks';
 import { UncoveredTable } from './Uncovered';
 import { Skeleton } from './Skeleton';
 import { shouldContinueExits, shouldRefreshExits, statsPlan, type SectionId, type SectionState, type Tab } from '../lib/statsLayout';
@@ -54,6 +54,8 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const [split, setSplit] = useState<ExitSplitRow[] | null>(null);
   const [leaks, setLeaks] = useState<LeakRow[] | null>(null);
   const leaksKey = useRef('');
+  // En qué repertorios (del color de la fuga) está cada posición: el libro es uno por color y el repertorio de la fila es solo una pista.
+  const [leakReps, setLeakReps] = useState<Map<string, string[]>>(new Map());
   const [study, setStudy] = useState<StudySummary | null>(null);
   const [streak, setStreak] = useState<StudyStreak | null | undefined>(undefined);
   const [uncovered, setUncovered] = useState<UncoveredRow[] | null>(null);
@@ -169,6 +171,17 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
       .catch((e) => { if (live) setErr('fugas', msg(e)); });
     return () => { live = false; };
   }, [onGames, account, speed, source, season, rid, fill.reloads, exitsTick]);
+  useEffect(() => {
+    if (!leaks) return;
+    let live = true;
+    for (const x of leaks) {
+      const k = `${x.user_color}|${x.epd}`;
+      void repertoiresAt(x.epd, x.user_color as Color).then((list) => {
+        if (live && list.length) setLeakReps((m) => (m.has(k) ? m : new Map(m).set(k, list.map((r) => r.id))));
+      });
+    }
+    return () => { live = false; };
+  }, [leaks]);
   // Lo que no cubres es de Partidas; el estudio, de Estudio. Al volver a una pestaña con el mismo repertorio se queda lo que había.
   // Se enseña lo guardado. Si no está al día se recalcula, pero solo cuando el resumen y la evolución ya han
   // llegado y no se están refrescando las salidas, para no competir con ellos por el tiempo del servidor.
@@ -224,9 +237,9 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const needed = useMemo(() => [...new Set([
     ...(data?.openings.map((o) => o.repertoire_id) ?? []), ...(imp?.importantes.map((x) => x.repertoire_id) ?? []),
     ...(study?.hardest.map((h) => h.repertoire_id) ?? []),
-    ...(leaks?.map((x) => x.repertoire_id) ?? []),
+    ...(leaks?.flatMap((x) => [x.repertoire_id, ...(leakReps.get(`${x.user_color}|${x.epd}`) ?? [])]) ?? []),
     ...(uncovered?.flatMap((u) => (u.repertoire_id ? [u.repertoire_id] : [])) ?? []), ...(rid ? [rid] : []),
-  ])], [data, imp, study, uncovered, leaks, rid]);
+  ])], [data, imp, study, uncovered, leaks, leakReps, rid]);
   useEffect(() => {
     for (const id of needed) {
       if (id === fixed || requested.current.has(id)) continue;
@@ -263,17 +276,35 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
     return `${line}${moveLabel(tree.byId.get(node)!.ply + 1, san)}`;
   };
 
-  // El nombre propio de la rama de una fuga (con el de Lichess de respaldo) y su botón: Estudiar o Añadir abren la posición.
-  const leakName = (x: LeakRow) => {
-    const entry = entryOf(x.repertoire_id);
-    if (!entry) return t('importantes.sinNombre');
-    const node = entry.tree.canonical.get(x.epd);
-    const path = node === undefined ? [] : [entry.tree.root.epd, ...pathTo(entry.tree, node).map((n) => n.epd)];
-    const own = branchNameFor(entry.rep, path);
-    if (own) return own;
-    const name = openingOf(entry.tree, x.epd);
-    return name === t('stats.sinNombre') ? t('importantes.sinNombre') : name;
+  // La fuga se nombra SIEMPRE con el nombre propio de su rama, en el repertorio al que pertenece (la pista de la fila
+  // y los demás del mismo color que tienen la posición; gana el primero con nombre propio). Lichess, solo si ninguno lo tiene.
+  const leakChoice = (x: LeakRow): { id: string; own?: string } => {
+    const ids = [...new Set([x.repertoire_id, ...(leakReps.get(`${x.user_color}|${x.epd}`) ?? [])])];
+    for (const id of ids) {
+      const entry = entryOf(id);
+      const node = entry?.tree.canonical.get(x.epd);
+      if (!entry || node === undefined) continue;
+      const own = branchNameFor(entry.rep, [entry.tree.root.epd, ...pathTo(entry.tree, node).map((n) => n.epd)]);
+      if (own) return { id, own };
+    }
+    const only = leakReps.get(`${x.user_color}|${x.epd}`) ?? [];
+    return { id: only.length === 1 ? only[0] : x.repertoire_id };
   };
+  const leakInfo = (x: LeakRow): LeakInfo => {
+    const { id, own } = leakChoice(x);
+    const tree = entryOf(id)?.tree;
+    const lichess = tree ? openingOf(tree, x.epd) : t('stats.sinNombre');
+    const name = own ?? (lichess === t('stats.sinNombre') ? t('importantes.sinNombre') : lichess);
+    const rn = reps.find((r) => r.id === id)?.name;
+    return { name, repName: rn };
+  };
+  const actLeak = (x: LeakRow) => {
+    const { id, own } = leakChoice(x);
+    const n = leakReps.get(`${x.user_color}|${x.epd}`)?.length ?? 0;
+    if (own || n <= 1) onOpenAt(fixed ?? id, x.epd);
+    else openSpot('open', { epd: x.epd, user_color: x.user_color, repertoire_id: x.repertoire_id } as StatsSpot);
+  };
+
   const repName = (id: string) => reps.find((r) => r.id === id)?.name ?? '?';
   const set = (k: keyof StatsFilters) => (e: React.ChangeEvent<HTMLSelectElement>) => setFilters({ ...filters, [k]: e.target.value });
   // Filtros activos de la pestaña que se ve (en Estudio solo cuenta el repertorio)
@@ -404,8 +435,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
           </>}
 
           {st.evolucion !== 'none' && (
-            <StatsLeaks leaks={leaks} failed={!!errs.fugas} nameOf={leakName}
-              onAct={(x) => openSpot('open', { epd: x.epd, user_color: x.user_color, repertoire_id: x.repertoire_id } as StatsSpot)} />
+            <StatsLeaks leaks={leaks} failed={!!errs.fugas} infoOf={leakInfo} onAct={actLeak} />
           )}
 
           {st.importantes !== 'none' && <>
