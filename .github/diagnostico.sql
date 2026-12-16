@@ -1,47 +1,39 @@
 -- Solo lectura. Sin ids de usuario ni datos personales en la salida.
 do $$
-declare r record; u uuid; n int; c int;
+declare r record; u uuid; n int; m int; t0 timestamptz; t1 timestamptz;
 begin
-  for r in select version, name from supabase_migrations.schema_migrations where version >= '20261226000000' order by version loop
-    raise notice 'MIG % %', r.version, r.name;
+  for r in select version from supabase_migrations.schema_migrations where version in ('20261236000000', '20261237000000') order by version loop
+    raise notice 'MIG % aplicada', r.version;
+  end loop;
+  select count(*) into n from supabase_migrations.schema_migrations where version in ('20261236000000', '20261237000000');
+  raise notice 'MIG encontradas de 2=%', n;
+
+  select count(*) into n from pg_proc where proname = 'move_review_totals';
+  raise notice 'FUNC move_review_totals existe=%', n;
+  for r in select pg_get_function_identity_arguments(p.oid) a, pg_get_function_result(p.oid) res from pg_proc p where proname = 'move_review_totals' loop
+    raise notice 'FUNC args=[%] devuelve=[%]', r.a, left(r.res, 200);
   end loop;
 
-  select count(*) into n from pg_proc where proname = 'game_move_totals';
-  raise notice 'FUNC game_move_totals existe=%', n;
-  for r in select pg_get_function_identity_arguments(p.oid) a from pg_proc p where proname = 'game_move_totals' loop
-    raise notice 'FUNC args=[%]', r.a;
-  end loop;
-
-  select count(distinct user_id) into n from public.review_log where source = 'game';
-  raise notice 'USUARIOS con filas game en review_log=%', n;
-  select user_id into u from public.review_log where source = 'game' group by user_id order by count(*) desc limit 1;
+  select user_id into u from public.review_log group by user_id order by count(*) desc limit 1;
+  select count(*) into n from public.review_log where user_id = u;
+  raise notice 'USUARIO con mas filas en review_log: filas=%', n;
 
   begin
     perform set_config('request.jwt.claim.sub', u::text, true);
     perform set_config('request.jwt.claims', json_build_object('sub', u::text, 'role', 'authenticated')::text, true);
     set local role authenticated;
-    select count(*) into n from public.game_move_totals();
-    raise notice 'GMT filas para el usuario con mas filas=%', n;
-    for r in select epd, to_epd, ok, fail from public.game_move_totals() order by (ok + fail) desc limit 10 loop
-      raise notice 'GMT ok=% fail=% to_epd_null=%', r.ok, r.fail, (r.to_epd is null);
+    t0 := clock_timestamp();
+    select count(*) into m from public.move_review_totals();
+    t1 := clock_timestamp();
+    raise notice 'MRT filas=% ms=%', m, round(extract(epoch from (t1 - t0)) * 1000);
+    for r in select epd, to_epd, study_ok, study_fail, game_ok, game_fail from public.move_review_totals() order by (game_ok + game_fail + study_ok + study_fail) desc limit 5 loop
+      raise notice 'MRT top epd=% estudio=%/% partidas=%/%', left(r.epd, 25), r.study_ok, r.study_ok + r.study_fail, r.game_ok, r.game_ok + r.game_fail;
     end loop;
     reset role;
   exception when others then
     reset role;
-    raise notice 'ERROR game_move_totals: %', sqlerrm;
+    raise notice 'ERROR move_review_totals: %', sqlerrm;
   end;
-
-  select count(*) into n from public.review_log where source = 'game' and to_epd is null;
-  raise notice 'review_log game sin to_epd=%', n;
-
-  for r in select column_name c from information_schema.columns where table_schema = 'public' and table_name = 'game_review_applied' order by ordinal_position loop
-    raise notice 'COL game_review_applied %', r.c;
-  end loop;
-  for r in select source s, count(*) c from public.games group by source loop
-    raise notice 'GAMES source=% filas=%', r.s, r.c;
-  end loop;
-  select count(*) into n from public.game_review_applied;
-  raise notice 'game_review_applied filas=%', n;
 exception when others then
   raise notice 'ERROR general: %', sqlerrm;
 end $$;
