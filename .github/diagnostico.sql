@@ -1,6 +1,9 @@
--- Diagnóstico de solo lectura: versión de move_review_totals y migraciones recientes en prod y staging.
+-- Diagnóstico de solo lectura: filas que devuelve move_review_totals para el usuario de Fer, y la fila de 1.e4.
 \pset footer off
-select 'G resultado_funcion', pg_get_function_result('public.move_review_totals'::regproc) as columnas;
-select 'H migraciones', version, name from supabase_migrations.schema_migrations where version >= '20261230000000' order by version;
-select 'I definicion_tiene_game', position('game_ok' in prosrc) > 0 as tiene_game_ok from pg_proc where proname = 'move_review_totals';
-select 'J games_review_pending_count', public.games_review_pending_count() as pendiente_sin_usuario_null;
+begin;
+select set_config('request.jwt.claims', json_build_object('sub', (select user_id from review_log group by user_id order by count(*) desc limit 1))::text, true);
+set local role authenticated;
+select 'K filas_totales', count(*) from public.move_review_totals();
+select 'L e4', epd, to_epd, study_ok, study_fail, game_ok, game_fail from public.move_review_totals() where to_epd = 'rnbqkbnr/pppp1ppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -' or to_epd like 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b%';
+select 'M distintas_en_review_log', count(*) from (select distinct epd, coalesce(to_epd, '') from public.review_log where user_id = (select user_id from review_log group by user_id order by count(*) desc limit 1)) x;
+rollback;
