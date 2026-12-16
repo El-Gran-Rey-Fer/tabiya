@@ -12,3 +12,17 @@ export function positionStatsView(
   const gamesTotal = totals ? totals.gameOk + totals.gameFail : 0;
   return { studyOk, studyTotal, gamesOk, gamesTotal, totalOk: studyOk + gamesOk, total: studyTotal + gamesTotal };
 }
+
+/**
+ * Totales de una jugada sacados de lo cargado por posición. Una posición cargada sin esa jugada es un cero de
+ * verdad (nunca la repasaste). Sin cargar todavía o con error de carga (null) no se sabe: unknown, no un cero.
+ */
+export function totalsLookup(
+  cache: ReadonlyMap<string, ReadonlyMap<string, MoveTotals> | null>,
+  epd: string,
+  key: string,
+): { unknown: boolean; totals: MoveTotals | undefined } {
+  const loaded = cache.get(epd);
+  if (!loaded) return { unknown: true, totals: undefined };
+  return { unknown: false, totals: loaded.get(key) };
+}

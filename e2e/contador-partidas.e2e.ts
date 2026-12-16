@@ -63,7 +63,7 @@ async function mockData(page: Page, gamesOn: boolean, gamesFail = false) {
   await page.route(/\/rest\/v1\/move_cards\?/, only(() => true, [
     { epd: first.from_epd, to_epd: first.to_epd, fsrs: null, due: '2026-12-01T00:00:00Z', successes: 4, failures: 0, streak: 1, seen_at: null },
   ]));
-  await page.route(/\/rest\/v1\/rpc\/move_review_totals/, (route) => {
+  await page.route(/\/rest\/v1\/rpc\/move_review_totals_for/, (route) => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
     if (gamesFail) return route.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: JSON.stringify({ message: 'Could not find the function' }) });
@@ -122,10 +122,11 @@ test('con el ajuste encendido y sin partidas en esa jugada, las partidas salen 0
   await expect(page.locator('.pos-stats div', { hasText: 'Aciertos en partidas' })).toContainText('0 % (0/0)');
 });
 
-test('si no se pueden leer las partidas, la fila de partidas no sale', async ({ page }) => {
+test('si no se pueden leer las partidas, la fila de partidas dice sin datos y no 0/0', async ({ page }) => {
   await mockData(page, true, true);
   await openRepertoire(page);
   await move(page, 'e4');
   await expect(page.locator('.pos-stats').first()).toBeVisible();
-  await expect(page.getByText('Aciertos en partidas')).toHaveCount(0);
+  await expect(page.locator('.pos-stats div', { hasText: 'Aciertos en partidas' })).toContainText('–');
+  await expect(page.locator('.pos-stats div', { hasText: 'Aciertos en partidas' })).not.toContainText('0/0');
 });

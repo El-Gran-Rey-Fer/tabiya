@@ -18,3 +18,21 @@ describe('positionStatsView', () => {
     expect(positionStatsView({ successes: 5, failures: 0 }, { studyOk: 5, studyFail: 0, gameOk: 0, gameFail: 0 }).studyTotal).toBe(5);
   });
 });
+
+import { totalsLookup, type MoveTotals } from './positionStatsView';
+
+describe('totalsLookup', () => {
+  const t1: MoveTotals = { studyOk: 0, studyFail: 0, gameOk: 4800, gameFail: 0 };
+  it('una posición con filas da los números de su jugada', () => {
+    const cache = new Map([['e4pos', new Map([['k1', t1]])]]);
+    expect(totalsLookup(cache, 'e4pos', 'k1')).toEqual({ unknown: false, totals: t1 });
+  });
+  it('posición cargada sin esa jugada: cero de verdad, no desconocido', () => {
+    const cache = new Map([['e4pos', new Map<string, MoveTotals>()]]);
+    expect(totalsLookup(cache, 'e4pos', 'k1')).toEqual({ unknown: false, totals: undefined });
+  });
+  it('error de carga o sin cargar: desconocido, nunca cero', () => {
+    expect(totalsLookup(new Map([['e4pos', null]]), 'e4pos', 'k1').unknown).toBe(true);
+    expect(totalsLookup(new Map(), 'e4pos', 'k1').unknown).toBe(true);
+  });
+});

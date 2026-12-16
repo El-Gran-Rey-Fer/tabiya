@@ -6,13 +6,13 @@ import { GamePanel } from './GamePanel';
 import { TreeView } from './TreeView';
 import { Modal } from './Modal';
 import { PositionStats } from './PositionStats';
-import type { MoveTotals } from '../lib/positionStatsView';
+import { totalsLookup, type MoveTotals } from '../lib/positionStatsView';
 import { NoteEditor } from './NoteEditor';
 import { BranchName } from './BranchName';
 import { useStudySettings } from '../lib/useStudySettings';
 import { tapSquare, type Brush, type TapState } from '../lib/noteEdit';
 import { cardKey, type CardRow } from '../lib/srs';
-import { bookMovesAt, bookPositionsAt, loadCards, loadMoveTotals } from '../lib/store';
+import { bookMovesAt, bookPositionsAt, loadCards, loadMoveTotalsFor } from '../lib/store';
 import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, branchChainFor, epdAfter, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
@@ -74,13 +74,6 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   // Jugadas acertadas en partidas (solo si el ajuste está encendido).
   const [studySettings] = useStudySettings();
   const gamesOn = studySettings.gamesCountAsReview;
-  const [gamesPlayed, setGamesPlayed] = useState<Map<string, MoveTotals> | null>(null);
-  useEffect(() => {
-    if (!repertoireId) { setGamesPlayed(null); return; }
-    let live = true;
-    void loadMoveTotals().then((s) => { if (live) setGamesPlayed(s); });
-    return () => { live = false; };
-  }, [repertoireId]);
   // Datos de Lichess (qué juegan los rivales): un extra que llega poco a poco.
   const [lichess, setLichess] = useState<Map<string, ExplorerData>>(new Map());
   const [lichessState, setLichessState] = useState<{ done: number; total: number; stop?: FetchStop } | null>(null);
@@ -138,6 +131,15 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   const node = tree.byId.get(current) ?? tree.root;
   // En una transposición, la continuación está en el nodo donde se despliega la posición.
   const base = node.transposedTo !== undefined ? tree.byId.get(node.transposedTo)! : node;
+  // Totales de partidas y estudio, pedidos solo de la posición que miras (null = falló la carga: sin datos).
+  const [totalsCache, setTotalsCache] = useState<Map<string, Map<string, MoveTotals> | null>>(new Map());
+  const totalsEpd = repertoireId && node.move?.ours ? node.move.from : null;
+  useEffect(() => {
+    if (!totalsEpd || totalsCache.has(totalsEpd)) return;
+    let live = true;
+    void loadMoveTotalsFor(totalsEpd).then((m) => { if (live) setTotalsCache((c) => new Map(c).set(totalsEpd, m)); });
+    return () => { live = false; };
+  }, [totalsEpd, totalsCache]);
   const fen = shown.positions.get(node.epd)!;
   const lastMove = node.move ? ([node.move.uci.slice(0, 2), node.move.uci.slice(2, 4)] as [string, string]) : undefined;
 
@@ -435,7 +437,7 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
           )}
           {/* Los datos son de tu jugada: de la posición desde la que la juegas. */}
           {cardsError && node.move?.ours && <p className="error">{cardsError}</p>}
-          {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} epd={node.move.from} to={node.move.to} card={cards.get(cardKey(node.move.from, node.move.to))} games={gamesPlayed?.get(cardKey(node.move.from, node.move.to))} gamesOn={gamesOn && gamesPlayed !== null} />}
+          {repertoireId && cards && node.move?.ours && <PositionStats san={node.move.san} epd={node.move.from} to={node.move.to} card={cards.get(cardKey(node.move.from, node.move.to))} games={totalsLookup(totalsCache, node.move.from, cardKey(node.move.from, node.move.to)).totals} gamesUnknown={totalsLookup(totalsCache, node.move.from, cardKey(node.move.from, node.move.to)).unknown} gamesOn={gamesOn} />}
           {repertoireId && base.epd.split(' ')[1] !== (rep.color === 'white' ? 'w' : 'b') && (
             <LichessMoves data={lichess.get(base.epd)} book={base.children.map((c) => c.move!.san)} epd={base.epd} color={rep.color} repertoireId={repertoireId} onOpenOther={onOpenOther} />
           )}

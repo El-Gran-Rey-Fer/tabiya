@@ -13,7 +13,7 @@ export function nextReviewText(next: Date, now: Date, pendiente: string): string
 }
 
 /** Datos de repaso de una jugada tuya (común a todos tus repertorios que la tienen) y con qué fallas. */
-export function PositionStats({ card, san, epd, to, games, gamesOn }: { card: CardRow | undefined; san: string; epd: string; to: string; games?: MoveTotals; gamesOn?: boolean }) {
+export function PositionStats({ card, san, epd, to, games, gamesOn, gamesUnknown }: { card: CardRow | undefined; san: string; epd: string; to: string; games?: MoveTotals; gamesOn?: boolean; gamesUnknown?: boolean }) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState<{ san: string; count: number }[]>([]);
   useEffect(() => { let on = true; setFailed([]); failedWith(epd, to).then((f) => on && setFailed(f)); return () => { on = false; }; }, [epd, to]);
@@ -25,8 +25,8 @@ export function PositionStats({ card, san, epd, to, games, gamesOn }: { card: Ca
   const value = (ok: number, total: number) => t('posicion.aciertosValor', { pct: pctOf(ok, total), ok, total });
   // Con el ajuste encendido, el total se reparte en dos celdas paralelas a "Aciertos" (siempre las dos).
   const splitRows = gamesOn && (<>
-    <div><dt>{t('posicion.aciertosPartidas')}</dt><dd>{value(v.gamesOk, v.gamesTotal)}</dd></div>
-    <div><dt>{t('posicion.aciertosEstudio')}</dt><dd>{value(v.studyOk, v.studyTotal)}</dd></div>
+    <div><dt>{t('posicion.aciertosPartidas')}</dt><dd>{gamesUnknown ? t('comun.sinDato') : value(v.gamesOk, v.gamesTotal)}</dd></div>
+    <div><dt>{t('posicion.aciertosEstudio')}</dt><dd>{gamesUnknown ? t('comun.sinDato') : value(v.studyOk, v.studyTotal)}</dd></div>
   </>);
   if (!card || isNew(card))
     return (<>
@@ -34,7 +34,7 @@ export function PositionStats({ card, san, epd, to, games, gamesOn }: { card: Ca
       {splitRows && <dl className="pos-stats">{splitRows}</dl>}
       {failedLine}
     </>);
-  const shown = gamesOn ? { ok: v.totalOk, total: v.total } : { ok: v.studyOk, total: v.studyTotal };
+  const shown = gamesOn && !gamesUnknown ? { ok: v.totalOk, total: v.total } : { ok: v.studyOk, total: v.studyTotal };
   const total = shown.total;
   const pct = pctOf(shown.ok, total);
   const last = card.fsrs?.last_review ? new Date(card.fsrs.last_review) : undefined;

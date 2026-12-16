@@ -22,6 +22,7 @@
   },
   "estadisticas": {
     "titulo": "Estadísticas",
+    "revisadas": "{{n}} % de tus partidas revisadas",
     "todasFuentes": "Lichess y PGN",
     "pgn": "PGN subidos",
     "todasTemporadas": "Todas las temporadas",
@@ -127,7 +128,9 @@
     "titulo": "Los repasos se guardan en este dispositivo y se suben solos al volver la conexión",
     "sinConexion": "Sin conexión",
     "porSubir_one": "{{count}} repaso por subir",
-    "porSubir_other": "{{count}} repasos por subir"
+    "porSubir_other": "{{count}} repasos por subir",
+    "porcentaje": "{{pct}} % de partidas aplicadas",
+    "porSubirCorto": "{{count}} por subir"
   },
   "color": {
     "white": "Blancas",
