@@ -471,16 +471,21 @@ export async function loadCards(): Promise<Map<string, CardRow>> {
 }
 
 /**
- * Aciertos y fallos de cada jugada tuya (clave cardKey), separados por origen: estudio y partidas.
- * Sin conexión o con error, null (no se sabe: no es lo mismo que cero).
+ * Aciertos y fallos de las jugadas tuyas que salen de una posición (clave cardKey), separados por origen:
+ * estudio y partidas. Se pide por posición: el listado entero pasaba de 1.000 filas y la API lo cortaba.
+ * Con error, null (no se sabe: no es lo mismo que cero) y el fallo queda en la consola.
  */
-export async function loadMoveTotals(): Promise<Map<string, MoveTotals> | null> {
+export async function loadMoveTotalsFor(epd: string): Promise<Map<string, MoveTotals> | null> {
   try {
-    const { data, error } = await db().rpc('move_review_totals');
-    if (error || !Array.isArray(data)) return null;
+    const { data, error } = await db().rpc('move_review_totals_for', { p_epd: epd });
+    if (error || !Array.isArray(data)) {
+      console.error('move_review_totals_for', error ?? 'respuesta sin lista');
+      return null;
+    }
     return new Map((data as { epd: string; to_epd: string; study_ok: number; study_fail: number; game_ok: number; game_fail: number }[])
       .map((r) => [cardKey(r.epd, r.to_epd), { studyOk: Number(r.study_ok), studyFail: Number(r.study_fail), gameOk: Number(r.game_ok), gameFail: Number(r.game_fail) }]));
-  } catch {
+  } catch (e) {
+    console.error('move_review_totals_for', e);
     return null;
   }
 }
@@ -618,12 +623,14 @@ export async function failedWith(epd: string, to: string): Promise<{ san: string
   try {
     const [study, games] = await Promise.all([
       db().from('review_log').select('played').eq('epd', epd).eq('to_epd', to).eq('grade', 'again').not('played', 'is', null).limit(500),
-      db().rpc('game_exits', { p_epd: epd }),
+      db().rpc('mine_exit_counts_for', { p_epd: epd }),
     ]);
     const n = new Map<string, number>();
-    const exits = ((games.data ?? []) as { kind: string; played: string | null }[]).filter((x) => x.kind === 'mine');
-    for (const r of [...(study.data ?? []), ...exits] as { played: string | null }[]) {
+    for (const r of (study.data ?? []) as { played: string | null }[]) {
       if (r.played) n.set(r.played, (n.get(r.played) ?? 0) + 1);
+    }
+    for (const r of (games.data ?? []) as { played: string; n: number }[]) {
+      n.set(r.played, (n.get(r.played) ?? 0) + Number(r.n));
     }
     return [...n].map(([san, count]) => ({ san, count })).sort((a, b) => b.count - a.count);
   } catch {
