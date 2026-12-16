@@ -8,11 +8,14 @@
 //    create function con or replace).
 // Las migraciones anteriores a 20261240000000 solo cuentan para la regla 1 y la 2.
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const CARPETA = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'supabase', 'migrations');
+// Contenido de cada migración, leído al compilar con Vite (sin depender de Node en el tsconfig de la app).
+const ARCHIVOS_SQL = import.meta.glob('../../supabase/migrations/*.sql', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
 const DESDE = 20261240000000;
 // Duplicados de versión que ya existían antes de esta prueba. Vacía a propósito: hoy no hay ninguno.
 const EXCEPCIONES_DUPLICADAS = new Set<string>();
@@ -82,9 +85,7 @@ function revisar(migraciones: Migracion[], excepciones: Set<string> = EXCEPCIONE
 }
 
 function leerMigraciones(): Migracion[] {
-  return readdirSync(CARPETA)
-    .filter((nombre) => nombre.endsWith('.sql'))
-    .map((nombre) => ({ nombre, sql: readFileSync(join(CARPETA, nombre), 'utf8') }));
+  return Object.entries(ARCHIVOS_SQL).map(([ruta, sql]) => ({ nombre: ruta.split('/').pop() ?? ruta, sql }));
 }
 
 const BIEN = "create table if not exists t (id int);\nalter table t enable row level security;\nnotify pgrst, 'reload schema';";
@@ -92,7 +93,9 @@ const NUEVA = '20261241000000_ejemplo.sql';
 
 describe('migraciones de supabase/migrations', () => {
   it('el repositorio actual cumple todas las reglas', () => {
-    expect(revisar(leerMigraciones())).toEqual([]);
+    const migs = leerMigraciones();
+    expect(migs.length).toBeGreaterThan(0);
+    expect(revisar(migs)).toEqual([]);
   });
 
   describe('regla 1: versiones no duplicadas', () => {
