@@ -292,6 +292,7 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   return (
     <section className={`stats${fixed ? '' : ' global-stats'}`}>
       {!fixed && <h2>{t('estadisticas.titulo')}</h2>}
+      {onGames && <RepasoProgreso review={review} enEstadisticas />}
       <div className="stats-bar">
         <div className="stats-tabs" role="tablist" aria-label={t('estadisticas.pestanas')} onKeyDown={onTabKey}>
           {TABS.map((k) => (
@@ -326,7 +327,6 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
       )}
       {onGames && fill.running && <p className="muted preparando">{t('partidas.preparando', { done: fill.done, total: fill.total })}</p>}
       {onGames && <p className="muted salidas-estado" role="status">{refreshingExits ? (exitsProgress && exitsProgress.total > exitsProgress.done ? t('estadisticas.actualizandoSalidasProgreso', exitsProgress) : t('estadisticas.actualizandoSalidas')) : ''}</p>}
-      {onGames && <RepasoProgreso review={review} />}
       {onGames && fill.error && <p className="error">{fill.error}</p>}
       {error && <p className="error">{error}</p>}
       {errs.salidas && !refreshingExits && (

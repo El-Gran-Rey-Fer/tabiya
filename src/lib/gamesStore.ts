@@ -343,6 +343,18 @@ export function useGamesReviewProgress(): ReviewProgress {
 /** Solo para pruebas */
 export function resetReviewProgress() { reviewState = { pending: null, total: null, running: false, error: null }; }
 
+const TOTAL_KEY = 'tabiya-reprocesado-total';
+function forgetTotal() { try { localStorage.removeItem(TOTAL_KEY); } catch { /* sin almacenamiento */ } }
+/** Total de la tanda para el porcentaje. Se guarda en el dispositivo para que no vuelva a 0 al recargar. */
+function totalGuardado(n: number): number {
+  if (n <= 0) { forgetTotal(); return 0; }
+  let guardado = 0;
+  try { guardado = Number(localStorage.getItem(TOTAL_KEY)) || 0; } catch { /* sin almacenamiento: se cuenta desde aquí */ }
+  const total = guardado >= n ? guardado : Math.max(reviewState.total ?? 0, n);
+  try { localStorage.setItem(TOTAL_KEY, String(total)); } catch { /* idem */ }
+  return total;
+}
+
 let reviewing: Promise<void> | null = null;
 /** Procesa por tandas las partidas sin aplicar. Con el ajuste apagado no hace nada. Una sola a la vez. */
 export function startGamesReview(): Promise<void> {
@@ -352,7 +364,7 @@ export function startGamesReview(): Promise<void> {
     try {
       try {
         const { data, error } = await db().rpc('games_review_pending_count');
-        if (!error) { const n = Number(data ?? 0); setReview({ pending: n, total: Math.max(reviewState.total ?? 0, n) }); }
+        if (!error) { const n = Number(data ?? 0); setReview({ pending: n, total: totalGuardado(n) }); }
       } catch { /* el recuento es solo informativo */ }
       // Los repertorios y las tarjetas solo se cargan si hay alguna partida por aplicar (con el ajuste
       // encendido por defecto, casi siempre no la hay y no se descarga nada).
@@ -363,7 +375,7 @@ export function startGamesReview(): Promise<void> {
         const { data, error } = await db().rpc('games_to_review', { p_limit: REVIEW_BATCH });
         if (error) throw error;
         const batch = (data ?? []) as GameToReview[];
-        if (!batch.length) { setReview({ pending: 0 }); return; }
+        if (!batch.length) { setReview({ pending: 0 }); forgetTotal(); return; }
         reps ??= await loadAllRepertoires(await listRepertoires());
         cards ??= new Map(await loadCards());
         for (const g of batch) await applyGameReview(g, reps, cards, new Date());
