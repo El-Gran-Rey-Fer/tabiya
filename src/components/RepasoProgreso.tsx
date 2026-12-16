@@ -7,6 +7,13 @@ export function porcentajeRepaso(total: number | null, pending: number | null): 
   return Math.min(100, Math.max(0, Math.round(((total - pending) / total) * 100)));
 }
 
+/** Qué muestra la pastilla del menú: mientras el reprocesado corre (y no está al 100 %), su porcentaje. */
+export function pastillaRepaso(online: boolean, pending: number, review: Pick<ReviewProgress, 'total' | 'pending' | 'running'>) {
+  const pct = porcentajeRepaso(review.total, review.pending);
+  const enMarcha = review.running && pct !== null && pct < 100;
+  return { visible: !online || pending > 0 || enMarcha, enMarcha, pct: enMarcha ? pct : null };
+}
+
 /** Progreso del reprocesado de partidas como repaso: porcentaje con barra fina, o "Al día" al terminar. */
 export function RepasoProgreso({ review, enEstadisticas = false }: { review: ReviewProgress; enEstadisticas?: boolean }) {
   const { t } = useTranslation();
