@@ -1,8 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-
-// La función SQL no se ejecuta en vitest: se comprueban las reglas que debe cumplir su texto.
-const sql = readFileSync('supabase/migrations/20261237000000_ficha_por_origen.sql', 'utf8');
+import sql from '../../supabase/migrations/20261237000000_ficha_por_origen.sql?raw';
 
 describe('move_review_totals (migración 20261237)', () => {
   it('el estudio antiguo sin to_epd se atribuye por la jugada única del repertorio', () => {
