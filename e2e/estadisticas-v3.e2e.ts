@@ -58,6 +58,9 @@ test('Estadísticas v3: filas de salida, evolución en minigráficas y cambio a 
   await expect(sec.getByRole('button', { name: 'Mes', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const minis = sec.locator('.pmini');
   await expect(minis).toHaveCount(3);
+  // En escritorio las tres van en una misma fila (misma altura arriba)
+  const tops = await minis.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
   await expect(minis.nth(0)).toContainText('Llegas al final');
   await expect(minis.nth(0).locator('.pmini-val')).toHaveText('55 %');
   expect(periods[0]).toBe('month');
