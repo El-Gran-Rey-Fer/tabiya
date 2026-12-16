@@ -740,6 +740,22 @@ export async function statsExitSplit(filters: StatsFilters): Promise<ExitSplitRo
   }, (v) => v, (v) => v ?? []);
 }
 
+/** Una fuga: dónde te sales (mine) o dónde se sale el rival y falta en tu libro (gap), y se repite y cuesta puntos. */
+export interface LeakRow {
+  kind: 'mine' | 'gap'; user_color: Color; epd: string; san: string | null; ply: number; repertoire_id: string;
+  expected: string[]; games: number; win: number; draw: number; loss: number; lost: number;
+}
+/** Las fugas que más puntos te cuestan (3 por defecto), calculadas en el servidor sobre las salidas guardadas. */
+export async function statsTopLeaks(filters: StatsFilters, limit = 3): Promise<LeakRow[]> {
+  const clean = cleanFilters(filters);
+  return cached(`stats:fugas:${limit}:${JSON.stringify(clean)}`, async () => {
+    if (navigator.onLine === false) throw new Error('Failed to fetch');
+    const { data, error } = await db().rpc('stats_top_leaks', { p_filters: clean, p_limit: limit });
+    if (error) throw error;
+    return (data ?? []) as LeakRow[];
+  }, (v) => v, (v) => v ?? []);
+}
+
 export interface HardMove { epd: string; to_epd: string; failures: number; attempts: number; san: string; repertoire_id: string; color: Color }
 export interface StudySummary {
   weeks: { week: string; reviews: number; good: number }[]; learned: number; learning: number; total: number; unseen: number; hardest: HardMove[];

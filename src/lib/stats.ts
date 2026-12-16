@@ -5,7 +5,7 @@ import { t } from '../i18n';
 
 import { openingName } from './openings';
 import { pathTo, type Tree } from './tree';
-import { TOP, type StatsOpeningRow } from './gamesStore';
+import { TOP, type LeakRow, type StatsOpeningRow } from './gamesStore';
 
 /** Puntuación en %: victoria 1, tablas ½ (sobre las partidas con resultado). */
 export const score = (x: { win: number; draw: number; loss: number }) => {
@@ -102,4 +102,25 @@ export function exitLines(rows: { key: string; games: number; win: number; draw:
   const sel = EXIT_CASES.map(by);
   const pcts = percentsSumming100(sel.map((r) => r.games));
   return sel.map((r, i) => ({ key: r.key as ExitCase, games: r.games, win: r.win, draw: r.draw, loss: r.loss, pct: pcts[i], points: score(r) }));
+}
+
+// --- Para estudiar: las fugas que más puntos cuestan ----------------------------------------------
+
+/** Mínimo de partidas para que una salida cuente como fuga: así no salen casos sueltos. */
+export const LEAK_MIN_GAMES = 3;
+/** Puntos perdidos: partidas menos puntos obtenidos (victoria 1, tablas medio punto). */
+export const pointsLost = (x: { win: number; draw: number; loss: number }) => x.loss + x.draw / 2;
+
+/**
+ * Deja solo las fugas de verdad y las ordena por puntos perdidos. Cuenta 'mine' (te sales tú) y 'gap' (se sale
+ * el rival y falta en tu libro), con al menos 3 partidas y que cuesten puntos; 'end', 'inside' y null no son fuga.
+ * El servidor ya lo hace; aquí se repite para que lo que se enseña cumpla la regla venga lo que venga.
+ */
+export function topLeaks(rows: LeakRow[], limit = 3): (LeakRow & { lost: number })[] {
+  return rows
+    .filter((r) => (r.kind === 'mine' || r.kind === 'gap') && r.games >= LEAK_MIN_GAMES)
+    .map((r) => ({ ...r, lost: pointsLost(r) }))
+    .filter((r) => r.lost > 0)
+    .sort((a, b) => b.lost - a.lost || b.games - a.games)
+    .slice(0, limit);
 }

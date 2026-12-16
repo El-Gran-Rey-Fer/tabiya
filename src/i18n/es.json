@@ -668,6 +668,15 @@
     "amarillo": "Amarillo",
     "error": "No se pudo guardar la nota: {{error}}"
   },
+  "fugas": {
+    "titulo": "Para estudiar",
+    "linea_one": "{{n}} partidas · {{pts}} punto perdido",
+    "linea_other": "{{n}} partidas · {{pts}} puntos perdidos",
+    "estudiar": "Estudiar",
+    "anadir": "Añadir",
+    "vacio": "Ninguna salida que se repita te está costando puntos.",
+    "error": "No se han podido cargar las salidas que más te cuestan."
+  },
   "importantes": {
     "titulo": "Lo importante",
     "mine": "En {{name}} te sales {{n}} veces y puntúas {{pct}} %.",

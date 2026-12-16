@@ -3,19 +3,20 @@ import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import { RepasoProgreso } from './RepasoProgreso';
 import {
-  gamesFacets, refreshGameExits, refreshUncovered, statsExitSplit, statsProgress, statsSummary, studyStreak, type StudyStreak, studySummary, uncoveredSummary, usePositionsProgress, useGamesReviewProgress,
-  type ExitSplitRow, type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type UncoveredRow,
+  gamesFacets, refreshGameExits, refreshUncovered, statsExitSplit, statsProgress, statsSummary, statsTopLeaks, studyStreak, type StudyStreak, studySummary, uncoveredSummary, usePositionsProgress, useGamesReviewProgress,
+  type ExitSplitRow, type LeakRow, type ProgressRow, type StatsFilters, type StatsSpot, type StatsSummary, type StudySummary, type UncoveredRow,
 } from '../lib/gamesStore';
 import { speedLabel, type Speed } from '../lib/games';
 import { epdToFen, listRepertoires, loadRepertoire, type RepertoireSummary } from '../lib/store';
-import type { Repertoire } from '../lib/repertoire';
-import { buildTree, lineText, type Tree } from '../lib/tree';
+import { branchNameFor, type Repertoire } from '../lib/repertoire';
+import { buildTree, lineText, pathTo, type Tree } from '../lib/tree';
 import { loadOpenings } from '../lib/openings';
-import { EXIT_CASES, exitLines, openingOf, openingsTable, PERIODS, periodLabel, periodLabelOf, score, type Period } from '../lib/stats';
+import { EXIT_CASES, exitLines, openingOf, topLeaks, openingsTable, PERIODS, periodLabel, periodLabelOf, score, type Period } from '../lib/stats';
 import { puntuacion, salidasImportantes } from '../lib/salidasImportantes';
 import { fmtSan } from '../lib/notation';
 import { MiniBoard, type MiniArrow } from './MiniBoard';
 import { ProgressChart } from './ProgressChart';
+import { StatsLeaks } from './StatsLeaks';
 import { UncoveredTable } from './Uncovered';
 import { Skeleton } from './Skeleton';
 import { shouldContinueExits, shouldRefreshExits, statsPlan, type SectionId, type SectionState, type Tab } from '../lib/statsLayout';
@@ -51,6 +52,8 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const [data, setData] = useState<StatsSummary | null>(null);
   const [prog, setProg] = useState<ProgressRow[] | null>(null);
   const [split, setSplit] = useState<ExitSplitRow[] | null>(null);
+  const [leaks, setLeaks] = useState<LeakRow[] | null>(null);
+  const leaksKey = useRef('');
   const [study, setStudy] = useState<StudySummary | null>(null);
   const [streak, setStreak] = useState<StudyStreak | null | undefined>(undefined);
   const [uncovered, setUncovered] = useState<UncoveredRow[] | null>(null);
@@ -155,6 +158,17 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
       .catch((e) => { if (live) setErr('salidasSplit', msg(e)); });
     return () => { live = false; };
   }, [onGames, account, speed, source, season, rid, fill.reloads, exitsTick]);
+  // Para estudiar: las fugas que más puntos cuestan; respeta todos los filtros.
+  useEffect(() => {
+    if (!onGames) return;
+    let live = true;
+    const key = JSON.stringify([account, speed, source, season, rid]);
+    if (leaksKey.current !== key) { setLeaks(null); setErr('fugas', null); }
+    statsTopLeaks({ account, speed, source, season, repertoire: rid })
+      .then((d) => { if (live) { leaksKey.current = key; setLeaks(topLeaks(d)); setErr('fugas', null); } })
+      .catch((e) => { if (live) setErr('fugas', msg(e)); });
+    return () => { live = false; };
+  }, [onGames, account, speed, source, season, rid, fill.reloads, exitsTick]);
   // Lo que no cubres es de Partidas; el estudio, de Estudio. Al volver a una pestaña con el mismo repertorio se queda lo que había.
   // Se enseña lo guardado. Si no está al día se recalcula, pero solo cuando el resumen y la evolución ya han
   // llegado y no se están refrescando las salidas, para no competir con ellos por el tiempo del servidor.
@@ -210,8 +224,9 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
   const needed = useMemo(() => [...new Set([
     ...(data?.openings.map((o) => o.repertoire_id) ?? []), ...(imp?.importantes.map((x) => x.repertoire_id) ?? []),
     ...(study?.hardest.map((h) => h.repertoire_id) ?? []),
+    ...(leaks?.map((x) => x.repertoire_id) ?? []),
     ...(uncovered?.flatMap((u) => (u.repertoire_id ? [u.repertoire_id] : [])) ?? []), ...(rid ? [rid] : []),
-  ])], [data, imp, study, uncovered, rid]);
+  ])], [data, imp, study, uncovered, leaks, rid]);
   useEffect(() => {
     for (const id of needed) {
       if (id === fixed || requested.current.has(id)) continue;
@@ -248,6 +263,17 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
     return `${line}${moveLabel(tree.byId.get(node)!.ply + 1, san)}`;
   };
 
+  // El nombre propio de la rama de una fuga (con el de Lichess de respaldo) y su botón: Estudiar o Añadir abren la posición.
+  const leakName = (x: LeakRow) => {
+    const entry = entryOf(x.repertoire_id);
+    if (!entry) return t('importantes.sinNombre');
+    const node = entry.tree.canonical.get(x.epd);
+    const path = node === undefined ? [] : [entry.tree.root.epd, ...pathTo(entry.tree, node).map((n) => n.epd)];
+    const own = branchNameFor(entry.rep, path);
+    if (own) return own;
+    const name = openingOf(entry.tree, x.epd);
+    return name === t('stats.sinNombre') ? t('importantes.sinNombre') : name;
+  };
   const repName = (id: string) => reps.find((r) => r.id === id)?.name ?? '?';
   const set = (k: keyof StatsFilters) => (e: React.ChangeEvent<HTMLSelectElement>) => setFilters({ ...filters, [k]: e.target.value });
   // Filtros activos de la pestaña que se ve (en Estudio solo cuenta el repertorio)
@@ -376,6 +402,11 @@ export function Stats({ repertoire, onOpenAt, onTrainAt }: {
               </div>
             )}
           </>}
+
+          {st.evolucion !== 'none' && (
+            <StatsLeaks leaks={leaks} failed={!!errs.fugas} nameOf={leakName}
+              onAct={(x) => openSpot('open', { epd: x.epd, user_color: x.user_color, repertoire_id: x.repertoire_id } as StatsSpot)} />
+          )}
 
           {st.importantes !== 'none' && <>
             <h3>{t('importantes.titulo')}</h3>
