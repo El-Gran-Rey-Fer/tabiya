@@ -5,7 +5,7 @@ import { relative } from '../lib/format';
 import { failedWith } from '../lib/store';
 import { numero } from '../i18n';
 import { fmtSan } from '../lib/notation';
-import { positionStatsView } from '../lib/positionStatsView';
+import { positionStatsView, type MoveTotals } from '../lib/positionStatsView';
 
 /** "pendiente" si el próximo repaso ya pasó; si no, la fecha relativa. */
 export function nextReviewText(next: Date, now: Date, pendiente: string): string {
@@ -13,7 +13,7 @@ export function nextReviewText(next: Date, now: Date, pendiente: string): string
 }
 
 /** Datos de repaso de una jugada tuya (común a todos tus repertorios que la tienen) y con qué fallas. */
-export function PositionStats({ card, san, epd, to, games, gamesOn }: { card: CardRow | undefined; san: string; epd: string; to: string; games?: { ok: number; fail: number }; gamesOn?: boolean }) {
+export function PositionStats({ card, san, epd, to, games, gamesOn }: { card: CardRow | undefined; san: string; epd: string; to: string; games?: MoveTotals; gamesOn?: boolean }) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState<{ san: string; count: number }[]>([]);
   useEffect(() => { let on = true; setFailed([]); failedWith(epd, to).then((f) => on && setFailed(f)); return () => { on = false; }; }, [epd, to]);

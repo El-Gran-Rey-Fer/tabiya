@@ -6,12 +6,13 @@ import { GamePanel } from './GamePanel';
 import { TreeView } from './TreeView';
 import { Modal } from './Modal';
 import { PositionStats } from './PositionStats';
+import type { MoveTotals } from '../lib/positionStatsView';
 import { NoteEditor } from './NoteEditor';
 import { BranchName } from './BranchName';
 import { useStudySettings } from '../lib/useStudySettings';
 import { tapSquare, type Brush, type TapState } from '../lib/noteEdit';
 import { cardKey, type CardRow } from '../lib/srs';
-import { bookMovesAt, bookPositionsAt, loadCards, loadGameResults } from '../lib/store';
+import { bookMovesAt, bookPositionsAt, loadCards, loadMoveTotals } from '../lib/store';
 import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, branchChainFor, epdAfter, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
@@ -73,13 +74,13 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   // Jugadas acertadas en partidas (solo si el ajuste está encendido).
   const [studySettings] = useStudySettings();
   const gamesOn = studySettings.gamesCountAsReview;
-  const [gamesPlayed, setGamesPlayed] = useState<Map<string, { ok: number; fail: number }> | null>(null);
+  const [gamesPlayed, setGamesPlayed] = useState<Map<string, MoveTotals> | null>(null);
   useEffect(() => {
-    if (!repertoireId || !gamesOn) { setGamesPlayed(null); return; }
+    if (!repertoireId) { setGamesPlayed(null); return; }
     let live = true;
-    void loadGameResults().then((s) => { if (live) setGamesPlayed(s); });
+    void loadMoveTotals().then((s) => { if (live) setGamesPlayed(s); });
     return () => { live = false; };
-  }, [repertoireId, gamesOn]);
+  }, [repertoireId]);
   // Datos de Lichess (qué juegan los rivales): un extra que llega poco a poco.
   const [lichess, setLichess] = useState<Map<string, ExplorerData>>(new Map());
   const [lichessState, setLichessState] = useState<{ done: number; total: number; stop?: FetchStop } | null>(null);
