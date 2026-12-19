@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { State } from 'ts-fsrs';
-import { grade, isLearned, learnedFromGame, LEARNED_DAYS, type CardRow } from './srs';
+import { grade, isLearned, learnedFromGame, gameHit, gameFail, LEARNED_DAYS, type CardRow } from './srs';
 import sql from '../../supabase/migrations/20261218000000_aprendida_a_4_dias.sql?raw';
 
 const card = (scheduled_days: number, state = State.Review) =>
@@ -37,5 +37,30 @@ describe('learnedFromGame', () => {
     const c = learnedFromGame({ epd: 'e', to: 'e4', fsrs: null, due: null, successes: 0, failures: 0, streak: 0, seen: 'x' }, 'e', 'e4', at);
     expect(c.seen).toBe('x');
     expect(grade(c, 'e', true, new Date(at.getTime() + 5 * 86400e3), 'e4').fsrs!.scheduled_days).toBeGreaterThanOrEqual(LEARNED_DAYS);
+  });
+});
+
+describe('partidas como repaso', () => {
+  const now = new Date(Date.UTC(2026, 11, 19, 10));
+  const old = (d: number) => new Date(Date.UTC(2026, 9, d));
+  it('un acierto antiguo se cuenta desde hoy, no deja el repaso vencido', () => {
+    const c = gameHit(undefined, 'e', 'd4', old(3), now);
+    expect(new Date(c.due!).getTime()).toBe(now.getTime() + LEARNED_DAYS * 86400e3);
+  });
+  it('muchos aciertos dan un plazo largo y no se acorta', () => {
+    let c: CardRow | undefined = learnedFromGame(undefined, 'e', 'd4', old(1), now);
+    for (let i = 1; i < 12; i++) c = gameHit(c, 'e', 'd4', new Date(old(1).getTime() + i * 5 * 86400e3), now);
+    expect(c.fsrs!.scheduled_days).toBeGreaterThan(30);
+    expect(new Date(c.due!).getTime()).toBeGreaterThanOrEqual(now.getTime() + 30 * 86400e3);
+    expect(c.successes).toBe(12);
+  });
+  it('un fallo en partida acorta el plazo y vuelve a tocar ya', () => {
+    let c: CardRow | undefined = learnedFromGame(undefined, 'e', 'd4', old(1), now);
+    for (let i = 1; i < 6; i++) c = gameHit(c, 'e', 'd4', new Date(old(1).getTime() + i * 5 * 86400e3), now);
+    const f = gameFail(c, 'e', 'd4', new Date(now.getTime() - 3600e3), now);
+    expect(new Date(f.due!).getTime()).toBeLessThanOrEqual(now.getTime());
+    expect(f.failures).toBe(1);
+    expect(f.streak).toBe(0);
+    expect(f.fsrs!.stability).toBeLessThan(c.fsrs!.stability);
   });
 });

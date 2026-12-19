@@ -119,8 +119,9 @@ function revive(card: Card): Card {
  * Una jugada acertada en una partida cuando la tarjeta nunca se ha estudiado: queda ya aprendida
  * (estado Review y plazo de LEARNED_DAYS), con la fecha de la partida. Conserva lo que hubiera (vista con la flecha).
  */
-export function learnedFromGame(prev: CardRow | undefined, epd: string, to: string, at: Date): CardRow {
-  const due = new Date(at.getTime() + LEARNED_DAYS * 86400e3);
+export function learnedFromGame(prev: CardRow | undefined, epd: string, to: string, at: Date, now: Date = at): CardRow {
+  // El plazo se cuenta desde hoy (no desde la fecha de la partida): una partida antigua no deja el repaso vencido.
+  const due = new Date(Math.max(at.getTime(), now.getTime()) + LEARNED_DAYS * 86400e3);
   const base = createEmptyCard(at);
   const fsrs: Card = {
     ...base, due, stability: 6, difficulty: 5, elapsed_days: 0, scheduled_days: LEARNED_DAYS,
@@ -143,4 +144,29 @@ export function grade(prev: CardRow | undefined, epd: string, correct: boolean, 
     streak: correct ? (prev?.streak ?? 0) + 1 : 0,
     seen: prev?.seen ?? null,
   };
+}
+
+const DAY_MS = 86400e3;
+
+/**
+ * Acierto en una partida de una tarjeta ya estudiada: igual que un acierto en estudio
+ * (el plazo crece con los aciertos acumulados), pero el plazo se cuenta desde hoy, no
+ * desde la fecha de la partida, y nunca queda antes de lo que ya tenía.
+ */
+export function gameHit(prev: CardRow | undefined, epd: string, to: string, at: Date, now: Date): CardRow {
+  const studied = !!prev?.fsrs && !isNew(prev);
+  if (!studied) return learnedFromGame(prev, epd, to, at, now);
+  const card = grade(prev, epd, true, at, to);
+  const due = new Date(Math.max(card.fsrs!.due.getTime(), now.getTime() + card.fsrs!.scheduled_days * DAY_MS));
+  return { ...card, due: due.toISOString(), fsrs: { ...card.fsrs!, due } };
+}
+
+/**
+ * Fallo (o salida) en una partida de una tarjeta ya estudiada: igual que un fallo en estudio
+ * (resta estabilidad, suma fallo, racha a cero) y vuelve a tocar ya, no en la fecha de la partida.
+ */
+export function gameFail(prev: CardRow, epd: string, to: string, at: Date, now: Date): CardRow {
+  const card = grade(prev, epd, false, at, to);
+  const due = new Date(Math.min(card.fsrs!.due.getTime(), now.getTime()));
+  return { ...card, due: due.toISOString(), fsrs: { ...card.fsrs!, due } };
 }
