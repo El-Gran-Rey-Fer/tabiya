@@ -99,7 +99,7 @@ as $$
         having count(distinct m.to_epd) = 1
       ) u on true
      where l.user_id = (select auth.uid())
-       and (l.source <> 'game' or l.game_speed is null or l.game_speed = any((select public.counted_game_speeds())))
+       and (l.source <> 'game' or l.game_speed is null or l.game_speed = any(public.counted_game_speeds()))
   )
   select r.epd, r.to_epd,
          (count(*) filter (where r.source <> 'game' and r.grade <> 'again'))::integer,
@@ -135,7 +135,7 @@ as $$
       ) u on true
      where l.user_id = (select auth.uid())
        and l.epd = p_epd
-       and (l.source <> 'game' or l.game_speed is null or l.game_speed = any((select public.counted_game_speeds())))
+       and (l.source <> 'game' or l.game_speed is null or l.game_speed = any(public.counted_game_speeds()))
   )
   select r.epd, r.to_epd,
          (count(*) filter (where r.source <> 'game' and r.grade <> 'again'))::integer,
