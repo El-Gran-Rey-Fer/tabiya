@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { supabase } from './supabase';
 import { eloPair, fingerprint, gamePositions, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
 import type { Color, Repertoire } from './repertoire';
-import { cardKey, grade, isNew, learnedFromGame, type CardRow } from './srs';
+import { cardKey, gameFail, gameHit, grade, isNew, type CardRow } from './srs';
 import { cached, cachedFast, flushReviews, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
 import { isNetworkError, queued } from './local';
 import { gameReview } from './gameReview';
@@ -274,8 +274,8 @@ export async function importGames(parsed: ParsedGame[], identities: string[], op
 // nueva) repasa tus jugadas del libro con la fecha de la partida. Un acierto cuenta como aprendido aunque la tarjeta no se haya estudiado; los fallos solo tocan tarjetas ya estudiadas.
 
 const REVIEW_BATCH = 50;
-/** Versión de las reglas con que se aplicó cada partida (2: los aciertos sin estudiar cuentan y solo se marca al subir el repaso; 3: también cuentan los aciertos de partidas anteriores al último repaso; 4: también cuentan los fallos con la tarjeta nueva o más reciente que la partida) */
-const REVIEW_RULES = 4;
+/** Versión de las reglas con que se aplicó cada partida (2: los aciertos sin estudiar cuentan y solo se marca al subir el repaso; 3: también cuentan los aciertos de partidas anteriores al último repaso; 4: plazos desde hoy, creciendo con los aciertos, y el fallo en partida cuenta como en estudio; 5: también cuentan los fallos con la tarjeta nueva o más reciente que la partida) */
+const REVIEW_RULES = 5;
 
 interface GameToReview { game_id: string; user_color: Color; speed: string | null; played: string | null; epds: string[]; sans: string[] }
 
@@ -298,9 +298,8 @@ export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards:
       touched++;
       continue;
     }
-    const studied = !!prev && !isNew(prev) && !!prev.fsrs;
-    // Sin estudiar (o solo vista con la flecha): lo que juegas ya lo sabes, queda aprendida.
-    const card = studied ? grade(prev, h.epd, true, at, h.to) : learnedFromGame(prev, h.epd, h.to, at);
+    // Sin estudiar: queda aprendida. Estudiada: el plazo crece como en estudio. Siempre contado desde hoy.
+    const card = gameHit(prev, h.epd, h.to, at, now);
     cards.set(k, card);
     await saveReview(h.repId, card, { correct: true, source: 'game', responseMs: 0, at, id: await stableUuid(`${g.game_id}:ok:${h.repId}:${h.to}`) });
     touched++;
@@ -319,9 +318,8 @@ export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards:
       touched++;
       continue;
     }
-    // Solo vuelve antes: sin castigar la dificultad ni sumar un fallo de estudio.
-    const due = new Date(Math.min(new Date(prev.fsrs.due).getTime(), now.getTime()));
-    const card: CardRow = { ...prev, due: due.toISOString(), fsrs: { ...prev.fsrs, due } };
+    // Como un fallo en estudio: acorta el plazo y vuelve a tocar ya.
+    const card = gameFail(prev, f.epd, f.to, at, now);
     cards.set(k, card);
     await saveReview(f.repId, card, {
       correct: false, source: 'game', responseMs: 0, at, played: f.played ?? undefined,

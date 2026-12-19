@@ -65,7 +65,7 @@ describe('aplicar una partida como repaso', () => {
     expect(saved.every((s) => new Date(s.card.fsrs!.last_review!).getTime() === day(5).getTime())).toBe(true);
   });
 
-  it('un acierto sin tarjeta estudiada la deja aprendida, con la fecha de la partida', async () => {
+  it('un acierto sin tarjeta estudiada la deja aprendida, con el plazo desde hoy', async () => {
     const cards = new Map<string, CardRow>();
     expect(await applyGameReview(game(FULL, day(10)), [book], cards, day(20))).toBe(5);
     expect(saved).toHaveLength(5);
@@ -73,7 +73,7 @@ describe('aplicar una partida como repaso', () => {
       expect(s.correct).toBe(true);
       expect(isLearned(s.card)).toBe(true);
       expect(new Date(s.card.fsrs!.last_review!).getTime()).toBe(day(10).getTime());
-      expect(new Date(s.card.due!).getTime()).toBe(day(10).getTime() + LEARNED_DAYS * 86400e3);
+      expect(new Date(s.card.due!).getTime()).toBe(day(20).getTime() + LEARNED_DAYS * 86400e3);
       expect(s.card.successes).toBe(1);
     }
     expect(cards.size).toBe(5);
@@ -109,7 +109,7 @@ describe('aplicar una partida como repaso', () => {
     expect(saved.every((s) => s.correct)).toBe(true);
   });
 
-  it('un fallo solo adelanta el plazo: sin Again ni fallos de estudio', async () => {
+  it('un fallo cuenta como en estudio: suma fallo, baja la estabilidad y vuelve a tocar ya', async () => {
     const cards = studied();
     const k = cardKey(book.rep.root, [...book.rep.moves.get(book.rep.root)!][0].to);
     const before = cards.get(k)!;
@@ -117,8 +117,8 @@ describe('aplicar una partida como repaso', () => {
     expect(n).toBe(1);
     const s = saved[0];
     expect(s.correct).toBe(false);
-    expect(s.card.failures).toBe(before.failures);
-    expect(s.card.fsrs!.stability).toBe(before.fsrs!.stability);
+    expect(s.card.failures).toBe(before.failures + 1);
+    expect(s.card.fsrs!.stability).toBeLessThan(before.fsrs!.stability);
     expect(new Date(s.card.due!).getTime()).toBeLessThanOrEqual(day(20).getTime());
   });
 

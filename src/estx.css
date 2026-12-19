@@ -1,0 +1,152 @@
+/*
+ * Estadísticas (Estudio y Partidas): estilos de la maqueta aprobada, tal cual, dentro de .estx para que no
+ * toquen el resto de la app. Los colores salen de las variables de la app (mismos valores que la maqueta).
+ */
+.estx { --draw: #b6a584; font-size: 15px; line-height: 1.4; display: flex; flex-direction: column; gap: 28px; }
+:root[data-theme='dark'] .estx { --draw: #8a7566; }
+.estx h1, .estx h2 { font-family: var(--font-title); color: var(--title); margin: 0; text-wrap: balance; }
+.estx h1 { font-size: 1.6rem; }
+.estx h2 { font-size: 1.2rem; }
+.estx button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; border-radius: 0; min-height: 0; font-weight: 400; }
+.estx button:hover:not(:disabled) { border-color: transparent; }
+.estx :focus-visible { outline: 3px solid var(--chart); outline-offset: 2px; }
+.estx section { display: flex; flex-direction: column; gap: 12px; }
+.estx .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.estx .num { font-family: var(--font-title); font-weight: 700; color: var(--title); font-variant-numeric: tabular-nums; }
+.estx .muted { color: var(--muted); }
+.estx .small { font-size: 0.82rem; }
+.estx .seg { display: inline-flex; background: var(--surface-2); border-radius: 999px; padding: 3px; gap: 2px; max-width: 100%; }
+.estx .seg button { border: 0; background: transparent; border-radius: 999px; padding: 8px 14px; min-height: 40px; font-size: 0.88rem; color: var(--muted); font-weight: 500; }
+.estx .seg button[aria-pressed='true'] { background: var(--primary); color: var(--on-primary); }
+.estx .seg.tabs { display: flex; align-self: stretch; }
+.estx .seg.tabs button { flex: 1; font-weight: 600; font-size: 0.95rem; }
+.estx .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.estx .btn { border: 0; border-radius: 999px; padding: 10px 16px; min-height: 44px; font-weight: 600; font-size: 0.9rem; background: var(--primary); color: var(--on-primary); white-space: nowrap; }
+.estx .btn.alt { background: var(--accent-soft); color: var(--on-accent-soft); }
+.estx .btn[aria-pressed='true'] { background: var(--good-soft); color: var(--good); }
+.estx .btn:disabled { opacity: 0.5; cursor: default; }
+
+/* cifras */
+.estx .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.estx .kpi { padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; justify-content: flex-start; }
+.estx .kpi .num { font-size: 2.2rem; line-height: 1; }
+.estx .kpi .lab { font-size: 0.8rem; color: var(--muted); line-height: 1.25; }
+.estx .kpi.main { background: var(--hero, var(--primary)); border-color: transparent; }
+.estx .kpi.main .num, .estx .kpi.main .lab { color: #f3ecd4; }
+.estx .kpi.main .lab { opacity: 0.85; }
+
+/* repertorios */
+.estx .reps { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+.estx .rep { display: flex; flex-direction: column; gap: 10px; }
+.estx .rep-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.estx .rep-name { font-weight: 600; overflow-wrap: anywhere; }
+.estx .rep-pts { display: flex; align-items: baseline; gap: 8px; }
+.estx .rep-pts .num { font-size: 1.9rem; line-height: 1; }
+.estx .pos { color: var(--good); }
+.estx .neg { color: var(--bad); }
+.estx .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid var(--line-strong); }
+.estx .sw.w { background: #fbf7ea; }
+.estx .sw.b { background: #2b1d1a; }
+
+/* evolución */
+.estx .chart-wrap { position: relative; }
+.estx svg.chart { width: 100%; height: auto; display: block; }
+.estx .chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.estx .chart .endl { font-size: 12px; font-weight: 600; }
+.estx .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.82rem; color: var(--muted); }
+.estx .legend i { display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--chart); vertical-align: middle; margin-right: 6px; }
+.estx .legend i.l2 { border-top: 3px dashed var(--title); }
+.estx .spark-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.estx .spark { display: grid; grid-template-columns: 1fr 84px auto; gap: 10px; align-items: center; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; min-height: 48px; }
+.estx .spark[aria-pressed='true'] { border-color: var(--chart); box-shadow: 0 0 0 1px var(--chart); }
+.estx .spark .nm { font-size: 0.88rem; font-weight: 500; overflow-wrap: anywhere; }
+.estx .spark .v { font-family: var(--font-title); font-weight: 700; font-size: 1rem; font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; }
+
+/* listas */
+.estx .list { display: flex; flex-direction: column; gap: 10px; }
+.estx .leak { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+.estx .rank { width: 32px; height: 32px; border-radius: 50%; background: var(--bad-soft); color: var(--bad); font-family: var(--font-title); font-weight: 700; display: grid; place-items: center; }
+.estx .leak .nm { font-weight: 600; }
+.estx .leak .ln { font-size: 0.84rem; color: var(--muted); overflow-wrap: anywhere; }
+.estx .chip { display: inline-block; font-size: 0.74rem; font-weight: 600; border-radius: 999px; padding: 2px 8px; background: var(--accent-soft); color: var(--on-accent-soft); margin-top: 4px; }
+.estx .cost { font-family: var(--font-title); font-weight: 700; color: var(--bad); font-size: 1.15rem; font-variant-numeric: tabular-nums; text-align: right; }
+.estx .leak-act { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.estx .gap { display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: center; }
+.estx .gap .pos-l { font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; }
+.estx .gap .mv { font-family: var(--font-title); font-weight: 700; font-size: 1.15rem; color: var(--title); }
+.estx .fbar { height: 8px; border-radius: 999px; background: var(--surface-2); margin-top: 6px; overflow: hidden; }
+.estx .fbar span { display: block; height: 100%; background: var(--chart); border-radius: 999px; }
+
+/* árbol de calor */
+.estx .tree, .estx .tree ul { list-style: none; margin: 0; padding: 0; }
+.estx .tree ul { margin-left: 14px; padding-left: 10px; border-left: 2px solid var(--line); }
+.estx .node > details > summary, .estx .node > .leafrow { display: grid; grid-template-columns: 1.1rem minmax(3.2rem, 5.2rem) 1fr 3.4rem; gap: 8px; align-items: center; min-height: 40px; padding: 2px 6px; border-radius: 8px; list-style: none; cursor: pointer; }
+.estx .node > .leafrow { cursor: default; }
+.estx summary::-webkit-details-marker { display: none; }
+.estx .node > details > summary:hover { background: var(--surface-2); }
+.estx .car { width: 1rem; height: 1rem; color: var(--muted); transition: transform 0.15s; }
+.estx details[open] > summary .car { transform: rotate(90deg); }
+.estx .nspacer { width: 1rem; }
+.estx .mvt { font-weight: 600; font-variant-numeric: tabular-nums; }
+.estx .heat { height: 14px; border-radius: 4px; background: var(--surface-2); position: relative; overflow: hidden; }
+.estx .heat span { position: absolute; inset: 0 auto 0 0; border-radius: 4px; }
+.estx .hv { text-align: right; font-size: 0.84rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.estx .scale { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--muted); }
+.estx .scale .g { flex: 1; max-width: 160px; height: 8px; border-radius: 999px; background: linear-gradient(90deg, var(--surface-2), var(--bad)); }
+@media (prefers-reduced-motion: reduce) { .estx .car { transition: none; } }
+
+/* por rama */
+.estx .op { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: baseline; }
+.estx .op .nm { font-weight: 600; overflow-wrap: anywhere; }
+.estx .op .cnt { font-size: 0.82rem; color: var(--muted); }
+.estx .wdl { grid-column: 1 / -1; display: flex; height: 22px; border-radius: 6px; overflow: hidden; gap: 2px; }
+.estx .wdl span { display: grid; place-items: center; font-size: 0.75rem; font-weight: 600; min-width: 0; font-variant-numeric: tabular-nums; }
+.estx .wdl .a { background: var(--chart); color: #fff; }
+.estx .wdl .l { background: var(--accent); color: #1c1412; }
+.estx .wdl .n { background: var(--surface-2); color: var(--ink); }
+:root[data-theme='dark'] .estx .wdl .a { color: #1c1412; }
+
+.estx .hoy { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.estx .hoy .big { display: flex; gap: 20px; }
+.estx .hoy .num { font-size: 2rem; line-height: 1; display: block; }
+.estx .hoy .lab { font-size: 0.8rem; color: var(--muted); }
+.estx .pr { display: grid; grid-template-columns: 5.4rem 1fr 2.8rem; gap: 10px; align-items: center; font-size: 0.86rem; }
+.estx .pr .t { height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.estx .pr .t span { display: block; height: 100%; border-radius: 999px; }
+.estx .pr b { text-align: right; font-variant-numeric: tabular-nums; }
+.estx .seg3 { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--surface-2); }
+.estx .seg3 .a { background: var(--chart); }
+.estx .seg3 .l { background: var(--accent); }
+.estx .seg3 .n { background: transparent; }
+.estx .leg3 { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); }
+.estx .leg3 i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.estx .leg3 .a { background: var(--chart); }
+.estx .leg3 .l { background: var(--accent); }
+.estx .leg3 .n { background: var(--surface-2); border: 1px solid var(--line-strong); }
+.estx .depth { display: flex; flex-direction: column; gap: 4px; }
+.estx .dtr { position: relative; height: 14px; }
+.estx .dtr .cub { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--accent); }
+.estx .dtr .lle { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--chart); }
+.estx .dr { display: flex; justify-content: space-between; gap: 8px; font-size: 0.84rem; }
+.estx .empty { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px; }
+.estx .empty svg { width: 56px; height: 56px; color: var(--line-strong); }
+.estx .empty b { font-family: var(--font-title); color: var(--title); font-size: 1.1rem; }
+.estx .ph { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; padding: 22px 16px; }
+.estx .ph .t { width: 100%; max-width: 260px; height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.estx .ph .t span { display: block; height: 100%; background: var(--chart); border-radius: 999px; }
+.estx .stat3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: left; }
+.estx .stat3 .num { font-size: 1.35rem; line-height: 1.1; display: block; }
+.estx .stat3 .lab { font-size: 0.74rem; color: var(--muted); line-height: 1.2; display: block; }
+.estx .row2 { display: grid; grid-template-columns: 1fr 5.5rem 3rem; gap: 10px; align-items: center; }
+.estx .row2 .nm { font-weight: 600; overflow-wrap: anywhere; }
+.estx .row2 .t { height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.estx .row2 .t span { display: block; height: 100%; border-radius: 999px; background: var(--chart); }
+.estx .row2 b { text-align: right; font-variant-numeric: tabular-nums; }
+.estx .estado { min-height: 1.2em; margin: 0; font-size: 0.82rem; color: var(--muted); }
+.estx .sk { border-radius: 14px; background: linear-gradient(90deg, var(--surface) 30%, var(--line) 50%, var(--surface) 70%) 0 0 / 300% 100%; animation: skeleton 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .estx .sk { animation: none; } }
+@media (min-width: 640px) {
+  .estx { gap: 36px; }
+  .estx h1 { font-size: 2rem; }
+  .estx .kpi .num { font-size: 2.8rem; }
+}
