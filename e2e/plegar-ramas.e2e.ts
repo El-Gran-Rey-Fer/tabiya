@@ -33,7 +33,8 @@ function line() {
 
 /** Responde con `body` en lugar de lo que diga el servidor (conservando sus cabeceras, p. ej. las de CORS). */
 async function reply(route: Route, body: unknown) {
-  const real = await route.fetch();
+  const real = await route.fetch().catch(() => null);
+  if (!real) return;
   const headers = { ...real.headers() };
   for (const h of ['content-length', 'content-encoding', 'content-range']) delete headers[h];
   await route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(body) });

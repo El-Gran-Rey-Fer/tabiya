@@ -6,7 +6,8 @@ async function mockData(page: Page) {
   const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
   const only = (match: (u: URL) => boolean, body: unknown) => async (route: Route) => {
     if (route.request().method() !== 'GET' || !match(new URL(route.request().url()))) return route.fallback();
-    const real = await route.fetch();
+    const real = await route.fetch().catch(() => null);
+    if (!real) return;
     const headers = { ...real.headers() };
     for (const h of ['content-length', 'content-encoding', 'content-range']) delete headers[h];
     await route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(body) });
