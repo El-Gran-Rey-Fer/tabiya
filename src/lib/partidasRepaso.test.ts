@@ -122,6 +122,35 @@ describe('aplicar una partida como repaso', () => {
     expect(new Date(s.card.due!).getTime()).toBeLessThanOrEqual(day(20).getTime());
   });
 
+  it('un fallo con la tarjeta nueva se guarda en el historial sin crear programación', async () => {
+    const cards = new Map<string, CardRow>();
+    const n = await applyGameReview(game('1. d4 d5 *', day(10)), [book], cards, day(20));
+    expect(n).toBe(1);
+    expect(saved).toHaveLength(1);
+    expect(saved[0].correct).toBe(false);
+    expect(saved[0].source).toBe('game');
+    expect(saved[0].card.fsrs).toBeNull();
+    expect(saved[0].card.failures).toBe(0);
+  });
+
+  it('el fallo con tarjeta nueva no se duplica al reprocesar (mismo id)', async () => {
+    const cards = new Map<string, CardRow>();
+    await applyGameReview(game('1. d4 d5 *', day(10)), [book], cards, day(20));
+    const first = saved[0].id;
+    saved.length = 0;
+    await applyGameReview(game('1. d4 d5 *', day(10)), [book], cards, day(20));
+    expect(saved[0].id).toBe(first);
+    expect(first).toBeTruthy();
+  });
+
+  it('un fallo en una partida anterior al último repaso cuenta pero no cambia la tarjeta', async () => {
+    const cards = studied();
+    const before = JSON.stringify([...cards.entries()]);
+    expect(await applyGameReview(game('1. d4 d5 *', day(0)), [book], cards, day(20))).toBe(1);
+    expect(saved[0].correct).toBe(false);
+    expect(JSON.stringify([...cards.entries()])).toBe(before);
+  });
+
   it('en bullet el fallo no cuenta', async () => {
     expect(await applyGameReview(game('1. d4 d5 *', day(10), { speed: 'bullet' }), [book], studied(), day(20))).toBe(0);
   });
