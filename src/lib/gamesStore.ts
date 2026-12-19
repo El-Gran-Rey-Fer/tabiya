@@ -59,7 +59,7 @@ export interface LichessOptions {
   /** Partidas amistosas (sin Elo) */
   casual: boolean;
 }
-export const DEFAULT_LICHESS: LichessOptions = { amount: 'last', last: 500, sinceDate: '', speeds: ['blitz', 'rapid', 'classical'], rated: true, casual: true };
+export const DEFAULT_LICHESS: LichessOptions = { amount: 'last', last: 500, sinceDate: '', speeds: ['bullet', 'blitz', 'rapid', 'classical', 'correspondence'], rated: true, casual: true };
 const PERF: Record<Speed, string> = { bullet: 'ultraBullet,bullet', blitz: 'blitz', rapid: 'rapid', classical: 'classical', correspondence: 'correspondence' };
 
 export async function fetchLichessGames(username: string, opts: { since?: Date; max?: number; speeds?: Speed[]; rated?: boolean; casual?: boolean; onProgress?: (n: number) => void } = {}): Promise<string> {
@@ -115,12 +115,15 @@ async function stableUuid(text: string) {
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
 }
 
+/** Id del fallo de una partida en el historial: el mismo al importar y al reprocesar, para no contarlo dos veces. */
+export const gameFailId = (gameId: string, repId: string, to: string) => stableUuid(`${gameId}:fail:${repId}:${to}`);
+
 const gameTime = (g: ParsedGame) => (g.playedAt ? new Date(g.playedAt) : g.date ? new Date(`${g.date}T12:00:00Z`) : undefined);
 
 /** Una salida tuya del libro (kind 'mine') en una partida recién importada. */
-export interface BookExit { gameId: string; color: Color; epd: string; played: string | null; at: Date }
+export interface BookExit { gameId: string; color: Color; epd: string; played: string | null; at: Date; speed?: string | null }
 /** Una jugada tuya del libro que cuenta como fallo, en el repertorio al que se apunta el repaso. */
-export interface ReviewFailure { gameId: string; repId: string; epd: string; to: string; at: Date; played: string | null }
+export interface ReviewFailure { gameId: string; repId: string; epd: string; to: string; at: Date; played: string | null; speed?: string | null }
 
 /**
  * Qué fallos se registran al importar. De las salidas tuyas, por posición y color solo la más
@@ -144,7 +147,7 @@ export function reviewFailures(exits: BookExit[], reps: { id: string; rep: Reper
       for (const m of r.rep.moves.get(x.epd) ?? []) {
         if (!m.ours || seen.has(m.to)) continue;
         seen.add(m.to);
-        out.push({ gameId: x.gameId, repId: r.id, epd: x.epd, to: m.to, at: x.at, played: x.played });
+        out.push({ gameId: x.gameId, repId: r.id, epd: x.epd, to: m.to, at: x.at, played: x.played, speed: x.speed });
       }
     }
   }
@@ -221,12 +224,12 @@ export async function importGames(parsed: ParsedGame[], identities: string[], op
     result.added += inserted.size;
     result.duplicates += chunk.length - inserted.size;
 
-    const fresh = new Map<string, { color: Color; at: Date | undefined }>();
+    const fresh = new Map<string, { color: Color; at: Date | undefined; speed: string | null }>();
     const positions: PositionsRow[] = [];
     for (const m of chunk) {
       const id = inserted.get(m.sourceId);
       if (!id) continue;
-      fresh.set(id, { color: m.color, at: gameTime(m.g) });
+      fresh.set(id, { color: m.color, at: gameTime(m.g), speed: m.g.speed ?? null });
       positions.push(positionsRow(id, m.g.pgn));
     }
     if (!positions.length) continue;
@@ -236,7 +239,7 @@ export async function importGames(parsed: ParsedGame[], identities: string[], op
     if (!opts.toReview) continue;
     for (const x of found) {
       const g = fresh.get(x.game_id);
-      if (x.kind === 'mine' && g?.at) exits.push({ gameId: x.game_id, color: g.color, epd: x.epd, played: x.played, at: g.at });
+      if (x.kind === 'mine' && g?.at) exits.push({ gameId: x.game_id, color: g.color, epd: x.epd, played: x.played, at: g.at, speed: g.speed });
     }
   }
   void startGamesReview();
@@ -259,8 +262,8 @@ export async function importGames(parsed: ParsedGame[], identities: string[], op
     const card = { ...row, due: due.toISOString(), fsrs: row.fsrs ? { ...row.fsrs, due } : null };
     cards.set(k, card);
     await saveReview(f.repId, card, {
-      correct: false, source: 'game', responseMs: 0, at: f.at, played: f.played ?? undefined,
-      id: await stableUuid(`${f.gameId}:${f.repId}:${f.to}`),
+      correct: false, source: 'game', responseMs: 0, at: f.at, played: f.played ?? undefined, gameSpeed: f.speed ?? null,
+      id: await gameFailId(f.gameId, f.repId, f.to),
     });
     counted.add(`${f.gameId} ${f.epd}`);
   }
@@ -274,8 +277,8 @@ export async function importGames(parsed: ParsedGame[], identities: string[], op
 // nueva) repasa tus jugadas del libro con la fecha de la partida. Un acierto cuenta como aprendido aunque la tarjeta no se haya estudiado; los fallos solo tocan tarjetas ya estudiadas.
 
 const REVIEW_BATCH = 50;
-/** Versión de las reglas con que se aplicó cada partida (2: los aciertos sin estudiar cuentan y solo se marca al subir el repaso; 3: también cuentan los aciertos de partidas anteriores al último repaso; 4: plazos desde hoy, creciendo con los aciertos, y el fallo en partida cuenta como en estudio) */
-const REVIEW_RULES = 4;
+/** Versión de las reglas con que se aplicó cada partida (2: los aciertos sin estudiar cuentan y solo se marca al subir el repaso; 3: también cuentan los aciertos de partidas anteriores al último repaso; 4: plazos desde hoy, creciendo con los aciertos, y el fallo en partida cuenta como en estudio; 5: también cuentan los fallos con la tarjeta nueva o más reciente que la partida) */
+const REVIEW_RULES = 5;
 
 interface GameToReview { game_id: string; user_color: Color; speed: string | null; played: string | null; epds: string[]; sans: string[] }
 
@@ -294,26 +297,36 @@ export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards:
     if (prev && newer(prev)) {
       // Partida más antigua que el último repaso: la tarjeta no se toca (el servidor tampoco pisa una más reciente),
       // pero el acierto se cuenta en el historial, con id estable para no duplicarlo al reprocesar.
-      await saveReview(h.repId, prev, { correct: true, source: 'game', responseMs: 0, at, id: await stableUuid(`${g.game_id}:ok:${h.repId}:${h.to}`) });
+      await saveReview(h.repId, prev, { correct: true, source: 'game', responseMs: 0, at, gameSpeed: g.speed, id: await stableUuid(`${g.game_id}:ok:${h.repId}:${h.to}`) });
       touched++;
       continue;
     }
     // Sin estudiar: queda aprendida. Estudiada: el plazo crece como en estudio. Siempre contado desde hoy.
     const card = gameHit(prev, h.epd, h.to, at, now);
     cards.set(k, card);
-    await saveReview(h.repId, card, { correct: true, source: 'game', responseMs: 0, at, id: await stableUuid(`${g.game_id}:ok:${h.repId}:${h.to}`) });
+    await saveReview(h.repId, card, { correct: true, source: 'game', responseMs: 0, at, gameSpeed: g.speed, id: await stableUuid(`${g.game_id}:ok:${h.repId}:${h.to}`) });
     touched++;
   }
   for (const f of failures) {
     const k = cardKey(f.epd, f.to);
     const prev = cards.get(k);
-    if (!fresh(prev) || !prev?.fsrs) continue;
+    if (!fresh(prev) || !prev?.fsrs) {
+      // Tarjeta nueva, solo vista o con un repaso más reciente: no se toca su programación, pero el fallo
+      // cuenta en el historial (id estable, no se duplica al reprocesar).
+      const card: CardRow = prev ?? { epd: f.epd, to: f.to, fsrs: null, due: null, successes: 0, failures: 0, streak: 0 };
+      await saveReview(f.repId, card, {
+        correct: false, source: 'game', responseMs: 0, at, played: f.played ?? undefined, gameSpeed: g.speed,
+        id: await gameFailId(g.game_id, f.repId, f.to),
+      });
+      touched++;
+      continue;
+    }
     // Como un fallo en estudio: acorta el plazo y vuelve a tocar ya.
     const card = gameFail(prev, f.epd, f.to, at, now);
     cards.set(k, card);
     await saveReview(f.repId, card, {
-      correct: false, source: 'game', responseMs: 0, at, played: f.played ?? undefined,
-      id: await stableUuid(`${g.game_id}:fail:${f.repId}:${f.to}`),
+      correct: false, source: 'game', responseMs: 0, at, played: f.played ?? undefined, gameSpeed: g.speed,
+      id: await gameFailId(g.game_id, f.repId, f.to),
     });
     touched++;
   }

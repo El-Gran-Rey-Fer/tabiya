@@ -45,7 +45,9 @@ function wideTree() {
 }
 
 async function reply(route: Route, body: unknown) {
-  const real = await route.fetch();
+  // Si la prueba ya terminó mientras se pedía la respuesta real, no hay nada que responder.
+  const real = await route.fetch().catch(() => null);
+  if (!real) return;
   const headers = { ...real.headers() };
   for (const h of ['content-length', 'content-encoding', 'content-range']) delete headers[h];
   await route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(body) });

@@ -43,9 +43,9 @@ describe('partidas como repaso: gameReview', () => {
     expect(run('1. e4 e5 2. Bc4 Nf6 *', [trans, b]).failures).toHaveLength(1);
   });
 
-  it('bullet: los fallos no cuentan, los aciertos sí', () => {
+  it('bullet: se procesa igual (el ajuste de ritmos filtra al contar)', () => {
     const r = run('1. e4 e5 2. d4 exd4 *', [a], { speed: 'bullet' });
-    expect(r.failures).toEqual([]);
+    expect(r.failures).toHaveLength(1);
     expect(r.hits.map((h) => h.san)).toEqual(['e4']);
   });
 
