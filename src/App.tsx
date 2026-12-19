@@ -172,7 +172,9 @@ export default function App() {
               onLearnNew={practice.newQueue?.length ? () => setPractice({ mode: 'new', queue: practice.newQueue! }) : undefined} />
           )}
           {!practice && !open && view === 'reps' && <Library onOpen={openRepertoire} onPractice={(mode, queue, newQueue) => setPractice({ mode, queue, newQueue })} />}
-          {!practice && !open && view === 'stats' && <Stats onOpenAt={(id, epd) => { setView('reps'); openRepertoire(id, undefined, epd); }} onTrainAt={(id, epd) => { setView('reps'); openRepertoire(id, 'study', epd); }} />}
+          {!practice && !open && view === 'stats' && <Stats onTrainAt={(id, epd) => { setView('reps'); openRepertoire(id, 'study', epd); }}
+            onPractice={(mode, queue, newQueue) => setPractice({ mode, queue, newQueue })}
+            onGoReps={() => go('reps')} onGoSettings={() => go('settings')} />}
           {!practice && !open && view === 'settings' && <Settings session={session} onFeedback={() => setFeedback(true)} />}
           {!practice && open && (
             <OpenRepertoire
@@ -342,7 +344,7 @@ function OpenRepertoire({ open, onBack, onReload, onPatch, onStudying, onOpenOth
   useEffect(() => { onStudying(isStudying); return () => onStudying(false); }, [isStudying, onStudying]);
   const hasImportant = useMemo(() => [...open.repertoire.moves.values()].some((l) => l.some((m) => m.important)), [open.repertoire]);
   const [stats, setStats] = useState(open.mode === 'stats');
-  const [startAt, setStartAt] = useState(open.startAt);
+  const [startAt] = useState(open.startAt);
   const [branchTarget, setBranchTarget] = useState<string | null>(null);
   const online = useOnline();
   const cards = [...open.repertoire.moves.values()].some((l) => l.some((m) => m.ours));
@@ -365,7 +367,6 @@ function OpenRepertoire({ open, onBack, onReload, onPatch, onStudying, onOpenOth
           <h2>{t('repertorio.estadisticas')}</h2>
         </div>
         <Stats repertoire={{ id: open.id, rep: open.repertoire }}
-          onOpenAt={(_id, epd) => { setStartAt(epd); setStats(false); }}
           onTrainAt={(_id, epd) => { const branch = buildTree(open.repertoire).canonical.get(epd); setStats(false); setStudying(branch ? { branch } : {}); }} />
       </>
     );

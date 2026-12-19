@@ -98,26 +98,20 @@ test('el estudio arranca y pide una jugada', async ({ page }) => {
 });
 
 /**
- * Estadísticas: la del menú y la de un repertorio son la misma pantalla y el mismo cálculo.
- * Cargan (con partidas o sin ellas), la evolución responde a los botones de periodo y no sale ningún error.
+ * Estadísticas: la del menú y la de un repertorio son las mismas pantallas (Estudio y Partidas) y el mismo cálculo.
+ * Cargan (con partidas o sin ellas), no sale ningún error y la evolución responde al cambio de periodo.
  */
 async function expectStatsWork(page: Page, root: string, errors: string[], consoleErrors: string[] = []) {
   const sec = page.locator(root);
-  const ok = await sec.locator('.sin-partidas, .salidas-split').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  const ok = await sec.locator('h2#h-erep, .empty').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
   const shown = (await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ');
-  expect(ok, `Estadísticas no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
-  if (await sec.locator('.sin-partidas').count() === 0) {
-    const botones = sec.locator('.games-filters button', { hasText: /^(mes|trimestre)$/i });
-    await expect(botones.first()).toBeVisible();
-    await botones.last().click();
-    const evo = await sec.locator('.pcharts, .sin-periodos, p.error').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
-    expect(evo, `La evolución no carga. Se ve: «${(await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ')}»`).toBe(true);
-  }
-  // La pestaña Estudio carga lo suyo al abrirse; el título sale desde el primer pintado (con un esqueleto).
-  await sec.getByRole('tab', { name: 'Estudio' }).click();
-  await expect(sec.locator('.stats-progreso, p.error').first()).toBeVisible({ timeout: 30_000 });
-  await expect(sec.locator('h3:text-is("Lo que más fallas")')).toBeVisible();
-  await sec.getByRole('tab', { name: 'Partidas' }).click();
+  expect(ok, `Estudio no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
+  await sec.getByRole('button', { name: 'Partidas', exact: true }).click();
+  const part = await sec.locator('h2#h-srep, h2#h-ep, .empty').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  expect(part, `Partidas no termina de cargar. Se ve: «${(await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ')}»`).toBe(true);
+  const trimestre = sec.getByRole('button', { name: 'Trimestre', exact: true });
+  if (await trimestre.count()) await trimestre.click();
+  await expect(sec.locator('[aria-busy="true"], .sk')).toHaveCount(0, { timeout: 30_000 });
   const avisos = await sec.locator('p.error').allInnerTexts();
   expect(avisos, `Estadísticas enseña un error: «${avisos.join(' | ')}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toEqual([]);
 }
@@ -127,29 +121,7 @@ test('las estadísticas de un repertorio se abren', async ({ page }) => {
   await page.goto('/');
   await openFirstRepertoire(page);
   await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
-  await expectStatsWork(page, 'section.stats', errors);
-  expect(errors).toEqual([]);
-});
-
-test('lo que no cubres funciona con todos los repertorios, sin pedir elegir uno', async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.goto('/');
-  await nav(page, 'Estadísticas').click();
-  const sec = page.locator('.global-stats');
-  await expect(sec.locator('.sin-partidas, .salidas-split').first()).toBeVisible({ timeout: 30_000 });
-  // Los títulos salen desde el principio con un esqueleto: se espera a que todo haya cargado antes de mirar las tablas.
-  await expect(sec.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
-  // Lo que no cubres está en "Todas las salidas", plegado: se abre (si hay partidas) y se espera a su carga.
-  if (await sec.locator('.sin-partidas').count() === 0) {
-    await sec.locator('.todas-btn').click();
-    await expect(sec.locator('.stats-todas')).toBeVisible();
-    await expect(sec.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
-  }
-  // Con "Todos los repertorios" ya no se pide elegir uno. La tabla sale si hay datos de Lichess.
-  await expect(sec.getByText(/Elige un repertorio/)).toHaveCount(0);
-  expect(await sec.locator('p.error').allInnerTexts()).toEqual([]);
-  const tabla = sec.locator('h3:text-is("Lo que más te puede salir y no tienes")');
-  if (await tabla.count()) await expect(tabla.locator('xpath=following-sibling::div[1]//tr').first()).toBeVisible();
+  await expectStatsWork(page, 'section.estx', errors);
   expect(errors).toEqual([]);
 });
 
@@ -194,23 +166,14 @@ test('los ajustes van con la cuenta: se ven en otro dispositivo', async ({ page,
   expect(errors).toEqual([]);
 });
 
-test('estadísticas carga (con o sin partidas) y se pueden filtrar por repertorio', async ({ page }) => {
+test('estadísticas carga (con o sin partidas): Estudio y Partidas', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
   await nav(page, 'Estadísticas').click();
   const consoleErrors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
-  await expect(page.locator('.global-stats h2')).toBeVisible();
+  await expect(page.locator('.global-stats h1')).toBeVisible();
   await expectStatsWork(page, '.global-stats', errors, consoleErrors);
-  // El repertorio es un filtro más: con uno elegido salen los mismos bloques.
-  const botonFiltros = page.locator('.global-stats .stats-filtros-btn');
-  await botonFiltros.click();
-  const filtro = page.locator('.global-stats .stats-filtros select').first();
-  if (await filtro.locator('option').count() > 1) {
-    await filtro.selectOption({ index: 1 });
-    await expect(botonFiltros).toHaveText(/Filtros · 1/);
-    await expectStatsWork(page, '.global-stats', errors, consoleErrors);
-  }
   expect(errors).toEqual([]);
 });
 
@@ -258,29 +221,18 @@ for (const width of [412, 360]) test(`en el móvil (${width} px), ajustes (con l
   await page.goto('/');
   await openFirstRepertoire(page);
   await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
-  await expect(page.locator('section.stats .sin-partidas, section.stats h3:text-is("Cómo salen tus partidas del libro")').first()).toBeVisible({ timeout: 30_000 });
-  await expectNoSideScroll(page, 'Estadísticas del repertorio');
-  // Los tableros pequeños están en "Todas las salidas" (plegado): se abre si hay partidas.
-  const todas = page.locator('section.stats .todas-btn');
-  if (await todas.count()) await todas.click();
-  const mini = page.locator('.mini-board').first();
-  if (await mini.count()) {
-    await mini.click();
-    await expect(page.locator('.mini-board-big')).toBeVisible();
-    await expectNoSideScroll(page, 'Tablero ampliado');
-    await page.locator('.mini-board-close').click();
-    await expect(page.locator('.mini-board-overlay')).toHaveCount(0);
-  } else info.annotations.push({ type: 'aviso', description: 'Sin tableros pequeños en las estadísticas: no se ha probado el ampliado' });
-
-  await page.locator('section.stats').getByRole('tab', { name: 'Estudio' }).click();
-  await expect(page.locator('section.stats .stats-progreso, section.stats p.error').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('section.estx h2#h-erep, section.estx .empty').first()).toBeVisible({ timeout: 30_000 });
   await expectNoSideScroll(page, 'Estadísticas del repertorio, estudio');
+  await page.locator('section.estx').getByRole('button', { name: 'Partidas', exact: true }).click();
+  await expect(page.locator('section.estx h2#h-srep, section.estx h2#h-ep, section.estx .empty').first()).toBeVisible({ timeout: 30_000 });
+  await expectNoSideScroll(page, 'Estadísticas del repertorio, partidas');
 
   await nav(page, 'Estadísticas').click();
-  await expect(page.locator('.global-stats .sin-partidas, .global-stats h3:text-is("Cómo salen tus partidas del libro")').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.global-stats h2#h-erep, .global-stats .empty').first()).toBeVisible({ timeout: 30_000 });
   await expectNoSideScroll(page, 'Estadísticas generales');
-  await page.locator('.global-stats .stats-filtros-btn').click();
-  await expectNoSideScroll(page, 'Estadísticas generales con los filtros abiertos');
+  await page.locator('.global-stats').getByRole('button', { name: 'Partidas', exact: true }).click();
+  await expect(page.locator('.global-stats h2#h-srep, .global-stats h2#h-ep, .global-stats .empty').first()).toBeVisible({ timeout: 30_000 });
+  await expectNoSideScroll(page, 'Estadísticas generales, partidas');
   expect(errors).toEqual([]);
 });
 
