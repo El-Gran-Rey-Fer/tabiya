@@ -8,7 +8,7 @@ vi.mock('./store', async (orig) => ({
   ...(await orig<typeof import('./store')>()),
   saveReview: vi.fn(async (repId: string, card: CardRow, r: { at?: Date; correct: boolean; source: string; id?: string }) => { saved.push({ repId, card, ...r }); }),
 }));
-const { applyGameReview } = await import('./gamesStore');
+const { applyGameReview, gameFailId } = await import('./gamesStore');
 
 const book = { id: 'a', name: 'A', rep: importPgn('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O *', 'white').repertoire! };
 const day = (d: number) => new Date(Date.UTC(2026, 10, d, 12));
@@ -149,6 +149,13 @@ describe('aplicar una partida como repaso', () => {
     expect(await applyGameReview(game('1. d4 d5 *', day(0)), [book], cards, day(20))).toBe(1);
     expect(saved[0].correct).toBe(false);
     expect(JSON.stringify([...cards.entries()])).toBe(before);
+  });
+
+  it('el id del fallo al reprocesar es el mismo que al importar (no se cuenta dos veces)', async () => {
+    const cards = new Map<string, CardRow>();
+    await applyGameReview(game('1. d4 d5 *', day(10)), [book], cards, day(20));
+    const to = [...book.rep.moves.get(book.rep.root)!][0].to;
+    expect(saved[0].id).toBe(await gameFailId('1. d4 d5 *', 'a', to));
   });
 
   it('en bullet el fallo no cuenta', async () => {

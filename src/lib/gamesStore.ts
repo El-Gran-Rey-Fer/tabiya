@@ -115,6 +115,9 @@ async function stableUuid(text: string) {
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
 }
 
+/** Id del fallo de una partida en el historial: el mismo al importar y al reprocesar, para no contarlo dos veces. */
+export const gameFailId = (gameId: string, repId: string, to: string) => stableUuid(`${gameId}:fail:${repId}:${to}`);
+
 const gameTime = (g: ParsedGame) => (g.playedAt ? new Date(g.playedAt) : g.date ? new Date(`${g.date}T12:00:00Z`) : undefined);
 
 /** Una salida tuya del libro (kind 'mine') en una partida recién importada. */
@@ -260,7 +263,7 @@ export async function importGames(parsed: ParsedGame[], identities: string[], op
     cards.set(k, card);
     await saveReview(f.repId, card, {
       correct: false, source: 'game', responseMs: 0, at: f.at, played: f.played ?? undefined,
-      id: await stableUuid(`${f.gameId}:${f.repId}:${f.to}`),
+      id: await gameFailId(f.gameId, f.repId, f.to),
     });
     counted.add(`${f.gameId} ${f.epd}`);
   }
@@ -313,7 +316,7 @@ export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards:
       const card: CardRow = prev ?? { epd: f.epd, to: f.to, fsrs: null, due: null, successes: 0, failures: 0, streak: 0 };
       await saveReview(f.repId, card, {
         correct: false, source: 'game', responseMs: 0, at, played: f.played ?? undefined,
-        id: await stableUuid(`${g.game_id}:fail:${f.repId}:${f.to}`),
+        id: await gameFailId(g.game_id, f.repId, f.to),
       });
       touched++;
       continue;
@@ -323,7 +326,7 @@ export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards:
     cards.set(k, card);
     await saveReview(f.repId, card, {
       correct: false, source: 'game', responseMs: 0, at, played: f.played ?? undefined,
-      id: await stableUuid(`${g.game_id}:fail:${f.repId}:${f.to}`),
+      id: await gameFailId(g.game_id, f.repId, f.to),
     });
     touched++;
   }
