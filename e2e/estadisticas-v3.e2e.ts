@@ -1,74 +1,109 @@
-// Estadísticas v3, parte 1: "Cómo salen tus partidas del libro" y "Tu evolución". Las RPC se simulan
-// (la cuenta de prueba puede no tener partidas) y se mira en un móvil de 375 px.
+// Estadísticas v3: las pantallas Estudio y Partidas. Las RPC se simulan (la cuenta de prueba puede no tener
+// datos) y se mira en un móvil de 375 px: cifras, selector de color, periodo, estados vacío y de error.
 import { test, expect, type Page } from '@playwright/test';
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-const SUMMARY = { total: { games: 100 }, stale: false, seasons: [] };
-const SPLIT = [
-  { key: 'end', games: 50, win: 30, draw: 10, loss: 10 },
-  { key: 'gap', games: 30, win: 12, draw: 6, loss: 12 },
-  { key: 'mine', games: 20, win: 4, draw: 2, loss: 14 },
-];
-const prog = (keys: string[]) => keys.map((key, i) => ({
-  key, games: 20 + i, end_pct: 40 + i * 5, gap_pct: 35 - i * 2, mine_pct: 25 - i * 3, book_plies: 10, win: 10, draw: 5, loss: 5,
-}));
-const MONTHS = prog(['2026-08', '2026-09', '2026-10', '2026-11']);
-const QUARTERS = prog(['2026-1', '2026-2', '2026-3']);
+const R1 = '10000000-0000-0000-0000-000000000001';
+const R2 = '10000000-0000-0000-0000-000000000002';
+const KEYS_M = ['2026-09', '2026-10', '2026-11', '2026-12'];
+const KEYS_Q = ['2026-1', '2026-2', '2026-3', '2026-4'];
+const evo = (keys: string[], a: string, b: string) => [null, R1, R2].flatMap((rep) => keys.map((key, i) => ({ rep, key, games: 20, [a]: 60 + i * 5, [b]: 50 + i * 4 })));
 
-async function stub(page: Page) {
-  const periods: string[] = [];
-  await page.route(/\/rest\/v1\/rpc\/(stats_summary|stats_progress|stats_exit_split)/, async (route) => {
+function stubs(over: { total_games?: number; fail?: string } = {}) {
+  const calls: string[] = [];
+  const table: Record<string, (p: Record<string, unknown>) => unknown> = {
+    exits_stale: () => false,
+    study_overview: () => ({
+      global: { total: 200, learned: 100, learning: 40, new: 60, due: 7, ret_n: 80, ret_pct: 90 },
+      reps: [
+        { id: R1, name: 'Italiana', color: 'white', total: 120, learned: 84, learning: 20, new: 16, due: 5, ret_n: 40, ret_pct: 92 },
+        { id: R2, name: 'Caro-Kann', color: 'black', total: 80, learned: 16, learning: 20, new: 44, due: 2, ret_n: 40, ret_pct: 80 },
+      ],
+    }),
+    study_evolution: (p) => (p.p_period === 'quarter' ? evo(KEYS_Q, 'dom_pct', 'ret_pct') : evo(KEYS_M, 'dom_pct', 'ret_pct')).map((r) => ({ ...r, ret_n: 30 })),
+    study_branches: () => [{ rep: R1, rep_name: 'Italiana', epd: 'x', name: 'Italiana principal', total: 50, learned: 30, learning: 10, new: 10 }],
+    games_overview: () => ({
+      total_games: over.total_games ?? 100,
+      global: { games: 100, ac_pct: 78, cob_pct: 72, lle: 8 },
+      reps: [
+        { id: R1, name: 'Italiana', color: 'white', games: 60, ac_pct: 85, cob_pct: 78, lle: 11, dep: 16 },
+        { id: R2, name: 'Caro-Kann', color: 'black', games: 40, ac_pct: 66, cob_pct: 61, lle: 7, dep: 14 },
+      ],
+    }),
+    games_evolution: (p) => (p.p_period === 'quarter' ? evo(KEYS_Q, 'ac_pct', 'cob_pct') : evo(KEYS_M, 'ac_pct', 'cob_pct')),
+    games_by_branch: () => [{ rep: R1, rep_name: 'Italiana', epd: 'x', name: 'Italiana principal', games: 40, ac_pct: 83 }],
+    games_to_study: () => ({ games: [], study: [] }),
+    games_gaps: () => [],
+    games_heat: () => ({ total: 0, nodes: [] }),
+  };
+  return { calls, table, fail: over.fail };
+}
+
+async function stub(page: Page, over?: Parameters<typeof stubs>[0]) {
+  const s = stubs(over);
+  await page.route(/\/rest\/v1\/rpc\/(exits_stale|study_|games_)/, async (route) => {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
     const name = /rpc\/([a-z_]+)/.exec(req.url())![1];
-    let body: unknown = SUMMARY;
-    if (name === 'stats_exit_split') body = SPLIT;
-    if (name === 'stats_progress') {
-      const p = JSON.parse(req.postData() ?? '{}').p_period as string;
-      periods.push(p);
-      body = p === 'quarter' ? QUARTERS : MONTHS;
-    }
-    return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+    s.calls.push(`${name}:${req.postData() ?? ''}`);
+    if (s.fail === name) return route.fulfill({ status: 500, headers: cors, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) });
+    return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(s.table[name]?.(JSON.parse(req.postData() ?? '{}')) ?? null) });
   });
-  return periods;
+  return s;
 }
 
-test('Estadísticas v3: filas de salida, evolución en minigráficas y cambio a Trimestre (móvil)', async ({ page }) => {
+const abrir = async (page: Page) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  const periods = await stub(page);
   await page.goto('/');
   await page.locator('button:visible', { hasText: 'Estadísticas' }).first().click();
-  const sec = page.locator('.global-stats');
+  return page.locator('.global-stats');
+};
 
-  await expect(sec.locator('h3:text-is("Cómo salen tus partidas del libro")')).toBeVisible({ timeout: 30_000 });
-  await expect(sec.locator('h3:text-is("Tu evolución")')).toBeVisible();
-
-  // Bloque 1: tres filas, en orden, con % de partidas (suman 100) y % de puntos (tablas medio punto)
-  const filas = sec.locator('.salida-fila');
-  await expect(filas).toHaveCount(3);
-  await expect(filas.nth(0)).toContainText('Llegas al final');
-  await expect(filas.nth(1)).toContainText('Se sale el rival');
-  await expect(filas.nth(2)).toContainText('Te sales tú');
-  await expect(filas.nth(0)).toContainText('50 % de partidas');
-  await expect(filas.nth(0)).toContainText('70 % de puntos');
-  await expect(filas.nth(2)).toContainText('25 % de puntos');
-  await expect(filas.nth(0).locator('.stackbar')).toBeVisible();
-
-  // Bloque 2: Mes por defecto, tres minigráficas con el último valor a la derecha
+test('Estudio: cifras, repertorios por color y evolución con cambio a Trimestre', async ({ page }) => {
+  const s = await stub(page);
+  const sec = await abrir(page);
+  await expect(sec.locator('.kpi.main .num')).toHaveText('50%', { timeout: 30_000 });
+  await expect(sec.locator('.kpi:not(.main) .num')).toHaveText('90%');
+  await expect(sec.getByRole('button', { name: 'Repasar hoy' })).toBeEnabled();
+  await expect(sec.locator('article.rep')).toHaveCount(1);
+  await expect(sec.locator('article.rep')).toContainText('Italiana');
+  await sec.getByRole('button', { name: 'Negras', exact: true }).click();
+  await expect(sec.locator('article.rep')).toContainText('Caro-Kann');
   await expect(sec.getByRole('button', { name: 'Mes', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  const minis = sec.locator('.pmini');
-  await expect(minis).toHaveCount(3);
-  await expect(minis.nth(0)).toContainText('Llegas al final');
-  await expect(minis.nth(0).locator('.pmini-val')).toHaveText('55 %');
-  expect(periods[0]).toBe('month');
-
+  await expect(sec.locator('svg.chart')).toBeVisible();
   await sec.getByRole('button', { name: 'Trimestre', exact: true }).click();
-  await expect(sec.getByRole('button', { name: 'Trimestre', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(minis.nth(0).locator('.pmini-val')).toHaveText('50 %'); // 3 trimestres: 40, 45, 50
-  await expect(minis).toHaveCount(3);
-  expect(periods).toContain('quarter');
+  await expect.poll(() => s.calls.some((c) => c.startsWith('study_evolution') && c.includes('quarter'))).toBe(true);
+  await expect(sec.locator('.spark')).toHaveCount(2); // Global y el repertorio de ese color
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
 
-  // Legible a 375 px: sin desplazamiento lateral
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-  expect(wide).toBe(false);
+test('Partidas: las tres cifras, hasta dónde llegas y por rama', async ({ page }) => {
+  await stub(page);
+  const sec = await abrir(page);
+  await sec.getByRole('button', { name: 'Partidas', exact: true }).click();
+  await expect(sec.locator('.kpi.main .num')).toHaveText('78%', { timeout: 30_000 });
+  await expect(sec.locator('.kpi').nth(1).locator('.num')).toHaveText('72%');
+  await expect(sec.locator('.kpi').nth(2).locator('.num')).toHaveText('8');
+  await expect(sec.locator('h2#h-ep')).toBeVisible();
+  await expect(sec.locator('.dtr')).toHaveCount(1);
+  await expect(sec.locator('.row2')).toContainText('Italiana principal');
+  await expect(sec.getByText('Nada que estudiar')).toBeVisible();
+  await expect(sec.getByText('Sin huecos')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('Partidas sin partidas: estado vacío; si una carga falla: "Sin datos", nunca un cero', async ({ page }) => {
+  await stub(page, { total_games: 0 });
+  const sec = await abrir(page);
+  await sec.getByRole('button', { name: 'Partidas', exact: true }).click();
+  await expect(sec.getByText('Aún no hay partidas')).toBeVisible({ timeout: 30_000 });
+  await expect(sec.getByRole('button', { name: 'Importar partidas' })).toBeVisible();
+});
+
+test('Estudio: si falla la carga sale "Sin datos" y se puede reintentar', async ({ page }) => {
+  await stub(page, { fail: 'study_overview' });
+  const sec = await abrir(page);
+  await expect(sec.getByText('Sin datos')).toBeVisible({ timeout: 30_000 });
+  await expect(sec.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+  await expect(sec.locator('.kpi')).toHaveCount(0);
 });
