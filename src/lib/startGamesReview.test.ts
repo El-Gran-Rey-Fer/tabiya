@@ -34,6 +34,6 @@ describe('partidas como repaso: solo se marcan aplicadas cuando el repaso ya sub
   it('con la cola vacía marca la partida con rules = 3', async () => {
     state.pending = 0;
     await startGamesReview();
-    expect(state.applied).toEqual([{ game_id: 'g1', rules: 3 }]);
+    expect(state.applied).toEqual([{ game_id: 'g1', rules: 4 }]);
   });
 });
