@@ -6,6 +6,12 @@
       "has": [{ "type": "host", "value": "tabiya-chess.vercel.app" }],
       "destination": "https://www.tabiyachess.org/:path*",
       "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "tabiya-rey-fer.vercel.app" }],
+      "destination": "https://www.tabiyachess.org/:path*",
+      "permanent": true
     }
   ]
 }
