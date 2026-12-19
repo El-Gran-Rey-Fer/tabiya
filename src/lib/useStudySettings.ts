@@ -18,9 +18,14 @@ export interface StudySettings {
   stopOnNote: boolean;
   /** Tus partidas reales cuentan como repaso de las jugadas de tu libro (encendido por defecto) */
   gamesCountAsReview: boolean;
+  /** Ritmos de partida que cuentan en aciertos, fallos y repasos. Se aplica al contar (en el servidor), no al procesar. */
+  countedSpeeds: string[];
 }
 
-const DEFAULTS: StudySettings = { limit: 'end', maxDepth: 12, minSharePct: 1, pauseAtEnd: true, order: 'frequent', stopOnNote: true, gamesCountAsReview: true };
+/** Ritmos que cuentan por defecto: todos menos bullet (con prisa, salirse del libro no dice nada). */
+export const DEFAULT_COUNTED_SPEEDS = ['blitz', 'rapid', 'classical', 'correspondence'];
+
+const DEFAULTS: StudySettings = { limit: 'end', maxDepth: 12, minSharePct: 1, pauseAtEnd: true, order: 'frequent', stopOnNote: true, gamesCountAsReview: true, countedSpeeds: DEFAULT_COUNTED_SPEEDS };
 /** Opciones de frecuencia mínima, en %. */
 export const MIN_SHARE_OPTIONS = [0.5, 1, 2, 5, 10];
 

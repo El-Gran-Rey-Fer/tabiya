@@ -518,6 +518,8 @@ export async function saveReview(repertoireId: string, card: CardRow, review: {
   correct: boolean; source: 'learn' | 'review' | 'game'; responseMs: number;
   /** Lo que jugaste (SAN), si fallaste */
   played?: string;
+  /** Ritmo de la partida (solo repasos de partida), para poder elegir luego qué ritmos cuentan */
+  gameSpeed?: string | null;
   /** false = solo se programó (vista con la flecha), sin entrada en el historial */
   log?: boolean;
   /** Cuándo fue (una partida: su fecha); por defecto, ahora */
@@ -529,7 +531,7 @@ export async function saveReview(repertoireId: string, card: CardRow, review: {
     repertoireId, card, reviewedAt: (review.at ?? new Date()).toISOString(),
     log: review.log === false ? null : {
       id: review.id ?? crypto.randomUUID(), grade: review.correct ? 'good' : 'again',
-      source: review.source, responseMs: Math.round(review.responseMs), played: review.played ?? null,
+      source: review.source, responseMs: Math.round(review.responseMs), played: review.played ?? null, gameSpeed: review.gameSpeed ?? null,
     },
   });
   const local = await getLocal<[string, CardRow][]>('movecards').catch(() => undefined);
@@ -565,6 +567,7 @@ export function flushReviews(): Promise<void> {
           p_reviewed_at: q.reviewedAt, rep: q.repertoireId,
           p_log_id: q.log?.id ?? null, p_grade: q.log?.grade ?? null, p_source: q.log?.source ?? null,
           p_response_ms: q.log?.responseMs ?? null, p_device: q.log ? deviceId() : null, p_played: q.log?.played ?? null,
+          p_game_speed: q.log?.gameSpeed ?? null,
           p_seen_at: q.card.seen ?? null,
         }) : await db().rpc('save_review', { // repaso en cola de antes del cambio: a la tabla antigua
           rep: q.repertoireId, p_epd: q.card.epd, p_fsrs: q.card.fsrs ?? {}, p_due: q.card.due,

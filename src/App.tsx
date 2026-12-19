@@ -30,6 +30,7 @@ import { useAutoUpdate } from './lib/useAutoUpdate';
 import { resumeGamesReview, startGamesReview, startPositionsBackfill, useGamesReviewProgress } from './lib/gamesStore';
 import { RepasoProgreso } from './components/RepasoProgreso';
 import { useStudySettings } from './lib/useStudySettings';
+import { speedLabel } from './lib/games';
 
 interface Open {
   id: string;
@@ -279,6 +280,19 @@ function GamesReviewToggle() {
         {' '}{t('ajustes.partidasRepaso')}
       </label>
       <p className="muted" style={{ margin: 0 }}>{t('ajustes.partidasRepasoNota')}</p>
+      {study.gamesCountAsReview && (
+        <fieldset>
+          <legend>{t('ajustes.ritmosCuentan')}</legend>
+          {(['bullet', 'blitz', 'rapid', 'classical', 'correspondence'] as const).map((sp) => (
+            <label key={sp}>
+              <input type="checkbox" checked={study.countedSpeeds.includes(sp)}
+                onChange={(e) => update({ countedSpeeds: e.target.checked ? [...study.countedSpeeds, sp] : study.countedSpeeds.filter((x) => x !== sp) })} />
+              {' '}{speedLabel(sp)}
+            </label>
+          ))}
+          <p className="muted" style={{ margin: 0 }}>{t('ajustes.ritmosCuentanNota')}</p>
+        </fieldset>
+      )}
       {study.gamesCountAsReview && <RepasoProgreso review={review} />}
       {study.gamesCountAsReview && !!review.pending && review.error && <p className="muted" style={{ margin: 0 }}>{t('ajustes.repasoError')}</p>}
     </section>

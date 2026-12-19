@@ -3,10 +3,10 @@ import { gamePositions } from './games';
 import { importPgn } from './repertoire';
 import { cardKey, grade, isLearned, LEARNED_DAYS, type CardRow } from './srs';
 
-const saved: { repId: string; card: CardRow; at?: Date; correct: boolean; source: string; id?: string }[] = [];
+const saved: { repId: string; card: CardRow; at?: Date; correct: boolean; source: string; id?: string; gameSpeed?: string | null }[] = [];
 vi.mock('./store', async (orig) => ({
   ...(await orig<typeof import('./store')>()),
-  saveReview: vi.fn(async (repId: string, card: CardRow, r: { at?: Date; correct: boolean; source: string; id?: string }) => { saved.push({ repId, card, ...r }); }),
+  saveReview: vi.fn(async (repId: string, card: CardRow, r: { at?: Date; correct: boolean; source: string; id?: string; gameSpeed?: string | null }) => { saved.push({ repId, card, ...r }); }),
 }));
 const { applyGameReview, gameFailId } = await import('./gamesStore');
 
@@ -158,8 +158,16 @@ describe('aplicar una partida como repaso', () => {
     expect(saved[0].id).toBe(await gameFailId('1. d4 d5 *', 'a', to));
   });
 
-  it('en bullet el fallo no cuenta', async () => {
-    expect(await applyGameReview(game('1. d4 d5 *', day(10), { speed: 'bullet' }), [book], studied(), day(20))).toBe(0);
+  it('en bullet el fallo se guarda también, con su ritmo para filtrar al contar', async () => {
+    expect(await applyGameReview(game('1. d4 d5 *', day(10), { speed: 'bullet' }), [book], studied(), day(20))).toBe(1);
+    expect(saved[0].correct).toBe(false);
+    expect(saved[0].gameSpeed).toBe('bullet');
+  });
+
+  it('los aciertos también llevan el ritmo de la partida', async () => {
+    await applyGameReview(game(FULL, day(10), { speed: 'rapid' }), [book], studied(), day(20));
+    expect(saved.length).toBe(5);
+    expect(saved.every((s) => s.gameSpeed === 'rapid')).toBe(true);
   });
 
   it('sin fecha de partida no se hace nada', async () => {
