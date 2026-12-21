@@ -23,14 +23,17 @@ dist-ssr
 *.sln
 *.sw?
 
-# Entorno
+# Environment
 .env
 .env.*
 !.env.example
 
-# Supabase local
+# Local Supabase
 supabase/.temp
 
-# Pruebas en el navegador
+# Browser test output
 test-results/
 playwright-report/
+
+# Local tool settings
+.claude/

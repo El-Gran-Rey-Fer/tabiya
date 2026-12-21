@@ -1,6 +1,5 @@
-// Pruebas de humo: lo básico de cada pantalla sigue funcionando. Se pasan solas
-// en cada vista previa (ver .github/workflows/pruebas.yml). Usan la cuenta de
-// prueba de la base de datos de pruebas, que tiene al menos un repertorio.
+// Smoke tests: the basics of every screen still work. They run on every preview deployment
+// (see .github/workflows/pruebas.yml). They use the test account, which has at least one repertoire.
 import { test, expect, type Page } from '@playwright/test';
 
 /** Errores de JavaScript de la página: cualquiera hace fallar la prueba. */
@@ -111,6 +110,9 @@ async function expectStatsWork(page: Page, root: string, errors: string[], conso
   expect(part, `Partidas no termina de cargar. Se ve: «${(await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ')}»`).toBe(true);
   const trimestre = sec.getByRole('button', { name: 'Trimestre', exact: true });
   if (await trimestre.count()) await trimestre.click();
+  // El árbol de calor se pide al entrar en pantalla: hay que bajar hasta él para que termine de cargar.
+  const arbol = sec.locator('#h-tree');
+  if (await arbol.count()) await arbol.scrollIntoViewIfNeeded();
   await expect(sec.locator('[aria-busy="true"], .sk')).toHaveCount(0, { timeout: 30_000 });
   const avisos = await sec.locator('p.error').allInnerTexts();
   expect(avisos, `Estadísticas enseña un error: «${avisos.join(' | ')}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toEqual([]);

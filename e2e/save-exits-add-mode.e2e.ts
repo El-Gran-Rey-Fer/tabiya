@@ -1,5 +1,4 @@
-// Al guardar las jugadas nuevas, la app sale sola del modo Introducir.
-// Datos simulados: no se toca la cuenta de prueba.
+// When new moves are saved, the app leaves "Add moves" mode on its own. Mocked data: the test account is not touched.
 import { test, expect, type Page, type Route } from '@playwright/test';
 
 async function mockData(page: Page) {

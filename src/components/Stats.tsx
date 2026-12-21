@@ -10,7 +10,7 @@ import { Seg } from './estx/Primitives';
 import type { PracticeItem, PracticeMode } from './Today';
 
 type Tab = 'estudio' | 'partidas';
-const TABS: Tab[] = ['estudio', 'partidas'];
+const TABS: Tab[] = ['partidas', 'estudio'];
 
 /**
  * Estadísticas, en dos pantallas: Estudio (lo que dominas y retienes) y Partidas (cómo salen tus partidas de

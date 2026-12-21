@@ -1,4 +1,5 @@
-// Botón flotante del móvil que salta entre el tablero y el árbol. Los datos se simulan en el navegador.
+// Mobile floating button that switches between the board and the repertoire tree.
+// Repertoire data is mocked in the browser.
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';

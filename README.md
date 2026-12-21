@@ -1,43 +1,34 @@
 # Tabiya
 
-Entrenador de repertorio de aperturas que aprende de tus partidas. Es una app web instalable (PWA) que funciona sin conexión, con repetición espaciada, y que detecta dónde te desvías tú del libro y dónde se desvía tu rival.
+Tabiya is a chess opening trainer for players who want to know their repertoire well and recall it under pressure.
 
-Un proyecto de Mate en Dos.
+Build your repertoire, review it with spaced repetition, and learn from the games you actually play. Tabiya shows where you leave your repertoire, where your opponents do, and where your preparation runs out. It is a web app that can be installed on your device and keeps working offline. The interface is currently available in Spanish.
 
-## Estado
+Website: [www.tabiyachess.org](https://www.tabiyachess.org)
 
-Fase 0 (cimientos):
+## Tech stack
 
-- [x] PWA instalable y funcionando sin conexión
-- [x] Tablero de Lichess (chessground) y reglas (chessops)
-- [x] Importar un repertorio PGN a un grafo de posiciones, transposiciones incluidas
-- [x] Detectar desviaciones en una partida: me desvié yo, hueco en el libro o fin de línea
-- [x] Esquema de Supabase con seguridad por fila (RLS), roles y permisos de partidas
-- [x] Login por email (enlace mágico)
-- [ ] Guardar repertorios en Supabase y en el dispositivo
-- [ ] Repaso con FSRS
+- **Language:** TypeScript 7
+- **UI:** React 19, with i18next 27 and react-i18next 18 for translations
+- **Build:** Vite 8, @vitejs/plugin-react 6, and vite-plugin-pwa 2 for the installable, offline-capable web app
+- **Backend:** Supabase (PostgreSQL database and authentication), through @supabase/supabase-js 2
+- **Local storage:** IndexedDB, through idb 8
+- **Chess:** chessground 10 for the board, chessops 0.15 for the rules and PGN handling
+- **Spaced repetition:** ts-fsrs 5 (FSRS algorithm)
+- **Fonts:** Inter and Bitter, through @fontsource 5
+- **Testing:** Vitest 5, fake-indexeddb 6, and Playwright 1 for browser tests
+- **Linting:** oxlint 1
+- **Continuous integration:** GitHub Actions, on Node.js 22
+- **Hosting:** Vercel, with a preview deployment for each pull request
 
-## Desarrollo
+To run it locally: `npm install`, then `npm run dev`.
 
-```bash
-npm install
-cp .env.example .env.local   # rellena con los datos de Supabase
-npm run dev                  # http://localhost:5173
-npm test                     # tests de la lógica de repertorio
-npm run build
-```
+Tabiya is a project by Mate en Dos.
 
-Sin `.env.local` la app funciona en modo local, sin login.
+## License
 
-## Base de datos
+The source code is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later). The license covers the code only. It does not grant any rights to the Mate en Dos name or logo.
 
-Las migraciones están en `supabase/migrations`. Para aplicarlas:
+## Credits
 
-1. Supabase > SQL Editor, pega el contenido de la migración y ejecútalo; o bien
-2. Con la CLI: `npx supabase link --project-ref <ref>` y `npx supabase db push`.
-
-Todas las tablas tienen RLS activado. El rol anónimo no tiene acceso a nada.
-
-## Licencia
-
-[AGPL-3.0-or-later](LICENSE). Usa [chessground](https://github.com/lichess-org/chessground) y [chessops](https://github.com/niklasf/chessops), ambas GPL-3.0. Los nombres de las aperturas vienen de [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0); se regeneran con `node tools/build-openings.mjs <carpeta>`.
+Third-party libraries, fonts, and other resources are listed in [NOTICE.md](NOTICE.md).

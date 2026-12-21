@@ -1,6 +1,5 @@
-// Notas del plan en el estudio: tras responder se ven el texto y las formas; antes, nada.
-// Los datos del repertorio se sustituyen en el navegador (page.route) por una línea fija
-// con notas, y los repasos no se suben: no se toca la cuenta de prueba.
+// Plan notes in study mode: after answering, the note text and the arrows show; before that, nothing.
+// Repertoire data is replaced in the browser (page.route) with a fixed line that has notes. Reviews are not saved, so the test account is not touched.
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
