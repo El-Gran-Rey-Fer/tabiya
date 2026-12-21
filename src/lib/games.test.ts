@@ -7,8 +7,8 @@ import { classifySpeed, gameLine, gamePositions, moveSquares, outcome, parseGame
 
 const two = `[Event "Liga de rápidas"]
 [Date "2025.03.15"]
-[White "Barbas, Fernando"]
-[Black "García, Ana"]
+[White "Player One"]
+[Black "Player Two"]
 [WhiteElo "1650"]
 [BlackElo "1702"]
 [Result "1-0"]
@@ -21,7 +21,7 @@ const two = `[Event "Liga de rápidas"]
 [UTCDate "2026.11.10"]
 [UTCTime "20:15:03"]
 [White "rival123"]
-[Black "fer_lichess"]
+[Black "black_player"]
 [Result "1/2-1/2"]
 [TimeControl "180+2"]
 
@@ -32,7 +32,7 @@ describe('partidas', () => {
   it('separa un PGN y lee sus datos', () => {
     const g = parseGames(two);
     expect(g).toHaveLength(2);
-    expect(g[0]).toMatchObject({ white: 'Barbas, Fernando', whiteElo: 1650, date: '2025-03-15', speed: 'rapid', result: '1-0' });
+    expect(g[0]).toMatchObject({ white: 'Player One', whiteElo: 1650, date: '2025-03-15', speed: 'rapid', result: '1-0' });
     expect(g[1]).toMatchObject({ lichessId: 'AbCdEf12', playedAt: '2026-11-10T20:15:03Z', speed: 'blitz' });
     expect(playerNames(g)[0].count).toBe(1);
   });
@@ -50,8 +50,8 @@ describe('partidas', () => {
 
   it('sabe con qué color jugaste y el resultado desde tu lado', () => {
     const [a, b] = parseGames(two);
-    expect(userColor(a, ['barbas, fernando'])).toBe('white');
-    expect(userColor(b, ['FER_LICHESS'])).toBe('black');
+    expect(userColor(a, ['player one'])).toBe('white');
+    expect(userColor(b, ['BLACK_PLAYER'])).toBe('black');
     expect(userColor(b, ['otro'])).toBeUndefined();
     expect(outcome('0-1', 'black')).toBe('win');
     expect(outcome('1-0', 'black')).toBe('loss');

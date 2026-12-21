@@ -1,3 +1,4 @@
+// Oxlint rules for the React code (hooks and component export checks).
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "typescript", "oxc"],
