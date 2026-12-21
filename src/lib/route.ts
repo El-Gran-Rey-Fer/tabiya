@@ -45,7 +45,7 @@ export function pathFor(route: Route): string {
   }
 }
 
-const EVENT = 'tabiya:navigate';
+export const EVENT = 'tabiya:navigate';
 
 /** Va a otra dirección sin recargar. `replace` no añade entrada al historial (Atrás se salta esta pantalla). */
 export function navigate(path: string, replace = false) {
