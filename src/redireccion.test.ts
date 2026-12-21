@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import vercel from '../vercel.json';
 
@@ -17,4 +18,19 @@ describe('redirección del dominio antiguo', () => {
       expect(regla?.permanent).toBe(true);
     },
   );
+});
+
+describe('redirección por script para la caché del service worker', () => {
+  const html = readFileSync('index.html', 'utf8');
+
+  it.each(['tabiya-chess.vercel.app', 'tabiya-rey-fer.vercel.app'])(
+    'index.html redirige %s a www.tabiyachess.org conservando ruta, query y hash',
+    (host) => {
+      expect(html).toContain(`h === '${host}'`);
+    },
+  );
+
+  it('el script de redirección usa location.replace con ruta, query y hash', () => {
+    expect(html).toContain("location.replace('https://www.tabiyachess.org' + location.pathname + location.search + location.hash)");
+  });
 });

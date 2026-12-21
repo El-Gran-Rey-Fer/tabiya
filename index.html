@@ -7,6 +7,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3ecd4" />
     <script>
+      // Dominios antiguos: si el service worker sirve la app desde su caché, la redirección del servidor (vercel.json) no llega. Esto la cubre.
+      (function () {
+        var h = location.hostname;
+        if (h === 'tabiya-chess.vercel.app' || h === 'tabiya-rey-fer.vercel.app') location.replace('https://www.tabiyachess.org' + location.pathname + location.search + location.hash);
+      })();
+    </script>
+    <script>
       // Tema antes de pintar nada, para que no parpadee al abrir.
       (function () {
         var t = null;
