@@ -88,7 +88,7 @@ a { color: var(--link); }
 .shell { display: flex; min-height: 100vh; }
 .sidebar { width: 236px; flex-shrink: 0; box-sizing: border-box; padding: 22px 14px 18px; display: flex; flex-direction: column; gap: 22px;
   background: var(--surface); border-right: 1px solid var(--line); position: sticky; top: 0; height: 100vh; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; text-decoration: none; color: inherit; }
 .brand img { width: 38px; height: 38px; }
 .brand span { font-family: var(--font-title); font-weight: 700; font-size: 1.4rem; color: var(--title); }
 .side-nav { display: flex; flex-direction: column; gap: 4px; }
