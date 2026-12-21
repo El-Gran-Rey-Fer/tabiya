@@ -1,5 +1,6 @@
+// Domain redirect: checks that vercel.json has exactly two redirect rules, one for each old domain.
 import { describe, expect, it } from 'vitest';
-import vercel from '../vercel.json';
+import vercel from '../../vercel.json';
 
 describe('redirección del dominio antiguo', () => {
   it('solo hay dos reglas, una por cada dominio antiguo', () => {
