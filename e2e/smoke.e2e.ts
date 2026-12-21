@@ -1,6 +1,5 @@
-// Pruebas de humo: lo básico de cada pantalla sigue funcionando. Se pasan solas
-// en cada vista previa (ver .github/workflows/pruebas.yml). Usan la cuenta de
-// prueba de la base de datos de pruebas, que tiene al menos un repertorio.
+// Smoke tests: the basics of every screen still work. They run on every preview deployment
+// (see .github/workflows/pruebas.yml). They use the test account, which has at least one repertoire.
 import { test, expect, type Page } from '@playwright/test';
 
 /** Errores de JavaScript de la página: cualquiera hace fallar la prueba. */

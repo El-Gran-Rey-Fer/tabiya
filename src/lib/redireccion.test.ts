@@ -1,6 +1,7 @@
+// Domain redirect: checks that vercel.json and index.html send the two old domains to www.tabiyachess.org.
 import { describe, expect, it } from 'vitest';
-import vercel from '../vercel.json';
-import indexHtml from '../index.html?raw';
+import vercel from '../../vercel.json';
+import indexHtml from '../../index.html?raw';
 
 describe('redirección del dominio antiguo', () => {
   it('solo hay dos reglas, una por cada dominio antiguo', () => {
