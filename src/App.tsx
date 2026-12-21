@@ -15,6 +15,7 @@ import { Explorer } from './components/Explorer';
 import { Study } from './components/Study';
 import { buildTree, lineText } from './lib/tree';
 import { Library } from './components/Library';
+import { Skeleton } from './components/Skeleton';
 import type { PracticeItem, PracticeMode } from './components/Today';
 import { Practice } from './components/Practice';
 import { Cuentas } from './components/Cuentas';
@@ -26,6 +27,7 @@ import { importPgn, type Color, type Repertoire } from './lib/repertoire';
 import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote, saveBranchName, rememberRepertoire, onRefreshing, refreshingCount, CARDS_WAIT_MS } from './lib/store';
 import { withAdded, withBranchName, withMark, withNote, withoutMoves, withPriorities } from './lib/edit';
 import { useSession } from './lib/useSession';
+import { goUp, HOME_PATH, navigate, pathFor, useRoute } from './lib/route';
 import { useAutoUpdate } from './lib/useAutoUpdate';
 import { resumeGamesReview, startGamesReview, startPositionsBackfill, useGamesReviewProgress } from './lib/gamesStore';
 import { RepasoProgreso } from './components/RepasoProgreso';
@@ -34,8 +36,6 @@ import { speedLabel } from './lib/games';
 
 interface Open {
   id: string;
-  /** Abrir directamente en modo estudio o en estadísticas */
-  mode?: 'study' | 'stats';
   /** Abrir el árbol en esta posición (EPD), p. ej. donde se salió una partida */
   startAt?: string;
   name: string;
@@ -46,19 +46,22 @@ export default function App() {
   useNotation(); // al cambiar la notación se vuelve a pintar todo
   const { t } = useTranslation();
   const session = useSession();
+  // Cada pantalla tiene su dirección: la pantalla se deduce de la URL (Atrás, Adelante, recargar y enlaces).
+  const { route, path } = useRoute();
   const [open, setOpen] = useState<Open | null>(null);
   // Estudiando (práctica, o el estudio dentro de un repertorio): no se recarga la app por una versión nueva.
   const [studyingInside, setStudyingInside] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [local, setLocal] = useState(false);
-  const [view, setView] = useState<View>('reps'); // se abre en Mis repertorios: Inicio solo carga si se entra en él
+  const view: View = route.name === 'stats' ? 'stats' : route.name === 'settings' ? 'settings' : 'reps';
   const [practice, setPractice] = useState<{ mode: PracticeMode; queue: PracticeItem[]; newQueue?: PracticeItem[] } | null>(null);
   const [feedback, setFeedback] = useState(false);
   const [stale, setStale] = useState<string | null>(null);
   useEffect(() => onStale((reason) => setStale(t('errores.copiaLocal', { error: reason }))), [t]);
   // Las partidas importadas antes de guardar sus posiciones se rellenan solas, una vez por sesión de la app.
   const online = useOnline();
-  useAutoUpdate({ studying: !!practice || open?.mode === 'study' || studyingInside });
+  const routeStudy = route.name === 'rep' && route.mode === 'study';
+  useAutoUpdate({ studying: !!practice || routeStudy || studyingInside });
   const uid = session?.user.id;
   useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid).catch(() => undefined).then(() => startGamesReview()); }, [uid, online]);
   // El reprocesado de partidas se reanuda al volver a la pestaña (la conexión ya lo hace el efecto de arriba).
@@ -72,7 +75,11 @@ export default function App() {
   const openRef = useRef<Open | null>(null);
   openRef.current = open;
   const studyingRef = useRef(false);
-  studyingRef.current = !!practice || open?.mode === 'study' || studyingInside;
+  studyingRef.current = !!practice || routeStudy || studyingInside;
+  const practiceRef = useRef(practice);
+  practiceRef.current = practice;
+  /** Repertorio que se está descargando para abrirlo: si la URL cambia antes de acabar, se descarta. */
+  const loadingRef = useRef<string | null>(null);
   const edits = useRef(0);
   const waiting = useRef<{ id: string; name: string; repertoire: Repertoire } | null>(null);
   const refreshing = useSyncExternalStore(onRefreshing, refreshingCount);
@@ -105,24 +112,47 @@ export default function App() {
    */
   async function openRepertoire(id: string, mode?: 'study' | 'stats', startAt?: string, fresh = false) {
     setError(null);
+    loadingRef.current = id;
+    if (!fresh) navigate(pathFor({ name: 'rep', id, mode }));
     try {
       const started = edits.current;
       const { name, repertoire } = await loadRepertoire(id, fresh ? {} : mode === 'study' ? { waitMs: CARDS_WAIT_MS } : {
         onFresh: (f) => { const full = { id, ...f }; if (studyingRef.current) waiting.current = full; else setFresh(full); },
         stillValid: () => edits.current === started,
       });
-      setOpen({ id, name, repertoire, mode, startAt });
+      if (loadingRef.current !== id) return; // se fue a otra pantalla mientras cargaba
+      loadingRef.current = null;
+      setOpen({ id, name, repertoire, startAt });
     } catch (e) {
+      if (loadingRef.current !== id) return;
+      loadingRef.current = null;
       setError(e instanceof Error ? e.message : String(e));
+      if (!openRef.current) navigate(HOME_PATH, true);
     }
   }
+
+  // La URL manda: al cambiar de dirección (Atrás, Adelante, enlace o recarga) se ajusta lo que hay abierto.
+  useEffect(() => {
+    if (route.name === 'unknown') { navigate(HOME_PATH + location.search + location.hash, true); return; }
+    if (!session) return; // sin sesión se ve el acceso en esta misma dirección; al entrar se sigue en ella
+    if (route.name !== 'rep') { loadingRef.current = null; setOpen((o) => (o ? null : o)); }
+    if (route.name !== 'practice') setPractice((p) => (p ? null : p));
+    else if (!practiceRef.current) navigate(HOME_PATH, true); // la cola de repaso no se puede reconstruir al recargar
+    if (route.name === 'rep' && openRef.current?.id !== route.id && loadingRef.current !== route.id) void openRepertoire(route.id, route.mode);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, !!session]);
+
+  const startPractice = (mode: PracticeMode, queue: PracticeItem[], newQueue?: PracticeItem[]) => {
+    setPractice({ mode, queue, newQueue });
+    navigate(pathFor({ name: 'practice', mode }));
+  };
 
   if (session === null && supabase && !local) return <Login onTryLocal={() => setLocal(true)} />;
   if (!session)
     return (
       <div className="app">
         <header>
-          <div className="brand"><img src="/logo.png" alt="" /><span>Tabiya</span></div>
+          <Brand />
           {supabase && <button onClick={() => setLocal(false)}>{t('comun.entrar')}</button>}
           {!supabase && <span className="muted">{t('local.sinServidor')}</span>}
         </header>
@@ -130,13 +160,15 @@ export default function App() {
       </div>
     );
 
-  const go = (v: View) => { setOpen(null); setPractice(null); setView(v); };
-  const active = practice ? 'reps' : open ? 'reps' : view;
-  const screen = practice ? `practica:${practice.mode}` : open ? `repertorio:${open.mode ?? 'arbol'}` : view;
+  const go = (v: View) => navigate(SECTION_PATH[v]); // lo abierto se cierra solo al cambiar la dirección
+  const active = view;
+  const screen = route.name === 'practice' ? `practica:${route.mode}` : route.name === 'rep' ? `repertorio:${route.mode ?? 'arbol'}` : view;
+  const showPractice = route.name === 'practice' && !!practice;
+  const showOpen = route.name === 'rep' && open?.id === route.id;
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand"><img src="/logo.png" alt="" /><span>Tabiya</span></div>
+        <Brand />
         <nav className="side-nav" aria-label={t('nav.principal')}>
           {SECTIONS.map((s) => (
             <button key={s.view} className={active === s.view ? 'active' : ''} aria-current={active === s.view ? 'page' : undefined} onClick={() => go(s.view)}>
@@ -157,7 +189,7 @@ export default function App() {
       </aside>
       <div className="content">
         <div className="topbar">
-          <div className="brand"><img src="/logo.png" alt="" /><span>Tabiya</span></div>
+          <Brand />
           <span style={{ flex: 1 }} />
           <OfflineStatus />
           {supabase && <button className="icon" title={t('comentarios.boton')} aria-label={t('comentarios.boton')} onClick={() => setFeedback(true)}><Icon name="message" /></button>}
@@ -166,26 +198,28 @@ export default function App() {
           {refreshing > 0 && <div className="refreshing-bar" role="status" aria-label={t('comun.actualizando')} title={t('comun.actualizando')} />}
           {error && <p className="error">{error}</p>}
           {stale && <p className="error stale">{stale} <button className="link" onClick={() => setStale(null)}>{t('comun.cerrar')}</button></p>}
-          <ErrorBoundary key={view + (open?.id ?? '') + (practice ? practice.mode : '')} message={t('errores.pantalla')} action={t('errores.volverInicio')} onReset={() => go('reps')}>
-          {practice && (
+          <ErrorBoundary key={route.name + (route.name === 'rep' ? route.id : '') + (route.name === 'practice' ? route.mode : '')} message={t('errores.pantalla')} action={t('errores.volverInicio')} onReset={() => go('reps')}>
+          {showPractice && practice && (
             <Practice key={practice.mode + practice.queue.map((q) => q.id).join()} mode={practice.mode} queue={practice.queue}
-              onExit={() => go('reps')}
-              onLearnNew={practice.newQueue?.length ? () => setPractice({ mode: 'new', queue: practice.newQueue! }) : undefined} />
+              onExit={() => goUp(HOME_PATH)}
+              onLearnNew={practice.newQueue?.length ? () => { setPractice({ mode: 'new', queue: practice.newQueue! }); navigate(pathFor({ name: 'practice', mode: 'new' }), true); } : undefined} />
           )}
-          {!practice && !open && view === 'reps' && <Library onOpen={openRepertoire} onPractice={(mode, queue, newQueue) => setPractice({ mode, queue, newQueue })} />}
-          {!practice && !open && view === 'stats' && <Stats onTrainAt={(id, epd) => { setView('reps'); openRepertoire(id, 'study', epd); }}
-            onPractice={(mode, queue, newQueue) => setPractice({ mode, queue, newQueue })}
+          {route.name === 'reps' && <Library onOpen={openRepertoire} onPractice={startPractice} />}
+          {route.name === 'stats' && <Stats onTrainAt={(id, epd) => { void openRepertoire(id, 'study', epd); }}
+            onPractice={startPractice}
             onGoReps={() => go('reps')} onGoSettings={() => go('settings')} />}
-          {!practice && !open && view === 'settings' && <Settings session={session} onFeedback={() => setFeedback(true)} />}
-          {!practice && open && (
+          {route.name === 'settings' && <Settings session={session} onFeedback={() => setFeedback(true)} />}
+          {route.name === 'rep' && !showOpen && <Skeleton kind="cards" />}
+          {showOpen && open && (
             <OpenRepertoire
               key={open.id + (open.startAt ?? '')}
               open={open}
-              onBack={() => setOpen(null)}
+              routeMode={route.name === 'rep' ? route.mode : undefined}
+              onBack={() => goUp(HOME_PATH)}
               onStudying={setStudyingInside}
               onReload={() => openRepertoire(open.id, undefined, undefined, true)}
               onPatch={patchOpen}
-              onOpenOther={(id, at) => openRepertoire(id, undefined, at)}
+              onOpenOther={(id, at) => { void openRepertoire(id, undefined, at); }}
             />
           )}
           </ErrorBoundary>
@@ -204,6 +238,7 @@ export default function App() {
 }
 
 type View = 'reps' | 'stats' | 'settings';
+const SECTION_PATH: Record<View, string> = { reps: HOME_PATH, stats: pathFor({ name: 'stats' }), settings: pathFor({ name: 'settings' }) };
 const SECTIONS: { view: View; label: 'nav.repertorios' | 'nav.estadisticas' | 'nav.ajustes'; icon: IconName }[] = [
   { view: 'reps', label: 'nav.repertorios', icon: 'book' },
   { view: 'stats', label: 'nav.estadisticas', icon: 'chart' },
@@ -215,6 +250,17 @@ const THEMES: { value: ThemePref; label: 'tema.claro' | 'tema.oscuro' | 'tema.au
   { value: 'dark', label: 'tema.oscuro' },
   { value: 'auto', label: 'tema.auto' },
 ];
+
+/** Logo y nombre: llevan a Mis repertorios (la página inicial, cuando exista). Enlace de verdad: se puede abrir en otra pestaña. */
+function Brand() {
+  return (
+    <a className="brand" href={HOME_PATH} onClick={(e) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      navigate(HOME_PATH);
+    }}><img src="/logo.png" alt="" /><span>Tabiya</span></a>
+  );
+}
 
 /** Claro, oscuro o el del sistema. */
 function ThemePicker() {
@@ -340,24 +386,26 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
   );
 }
 
-function OpenRepertoire({ open, onBack, onReload, onPatch, onStudying, onOpenOther }: {
-  open: Open; onBack: () => void; onReload: () => Promise<void>; onPatch: (fn: (r: Repertoire) => Repertoire) => void; onStudying: (studying: boolean) => void;
+function OpenRepertoire({ open, routeMode, onBack, onReload, onPatch, onStudying, onOpenOther }: {
+  open: Open; routeMode?: 'study' | 'stats'; onBack: () => void; onReload: () => Promise<void>; onPatch: (fn: (r: Repertoire) => Repertoire) => void; onStudying: (studying: boolean) => void;
   onOpenOther: (repertoireId: string, epd: string) => void;
 }) {
   const { t } = useTranslation();
   const [modal, setModal] = useState<'props' | 'add' | 'delete' | null>(null);
-  // false = explorando; { branch } = estudiando (sin branch, todo el repertorio)
+  // Qué se estudia (sin branch, todo el repertorio). Que se esté estudiando o viendo estadísticas lo dice la URL (routeMode).
   // Estudiar desde una posición (p. ej. "Entrenar esta posición" en una partida): la rama que empieza ahí.
-  const [studying, setStudying] = useState<false | { branch?: string; onlyImportant?: boolean }>(() => {
-    if (open.mode !== 'study') return false;
+  const [studyOpts, setStudyOpts] = useState<{ branch?: string; onlyImportant?: boolean }>(() => {
     const branch = open.startAt ? buildTree(open.repertoire).canonical.get(open.startAt) : undefined;
     return branch ? { branch } : {};
   });
+  const studying = routeMode === 'study' ? studyOpts : false;
+  const stats = routeMode === 'stats';
+  const treePath = pathFor({ name: 'rep', id: open.id });
+  const setStudying = (o: { branch?: string; onlyImportant?: boolean }) => { setStudyOpts(o); navigate(pathFor({ name: 'rep', id: open.id, mode: 'study' })); };
   // Se avisa a quien está arriba de si se está estudiando: con una versión nueva, no se recarga en pleno estudio.
   const isStudying = !!studying;
   useEffect(() => { onStudying(isStudying); return () => onStudying(false); }, [isStudying, onStudying]);
   const hasImportant = useMemo(() => [...open.repertoire.moves.values()].some((l) => l.some((m) => m.important)), [open.repertoire]);
-  const [stats, setStats] = useState(open.mode === 'stats');
   const [startAt] = useState(open.startAt);
   const [branchTarget, setBranchTarget] = useState<string | null>(null);
   const online = useOnline();
@@ -368,7 +416,7 @@ function OpenRepertoire({ open, onBack, onReload, onPatch, onStudying, onOpenOth
       <Study key={(studying.branch ?? '') + (studying.onlyImportant ? '*' : '')} repertoireId={open.id} rep={open.repertoire} branch={studying.branch} onlyImportant={studying.onlyImportant}
         title={studying.branch ? t('repertorio.entrenarRama') : studying.onlyImportant ? t('repertorio.estudiarImportante') : t('repertorio.estudiar')}
         subtitle={studying.branch ? `${open.name}: ${lineText(buildTree(open.repertoire), studying.branch)}` : open.name}
-        onExit={() => setStudying(false)} onShowTree={() => setStudying(false)}
+        onExit={() => goUp(treePath)} onShowTree={() => goUp(treePath)}
         onSaveNote={async (epd, note) => { await saveNote(open.id, epd, note); onPatch((r) => withNote(r, epd, note)); }} />
     );
 
@@ -377,11 +425,11 @@ function OpenRepertoire({ open, onBack, onReload, onPatch, onStudying, onOpenOth
       <>
         <div className="rep-header">
           <button className="with-ico" onClick={onBack}><Icon name="back" />{t('repertorio.misRepertorios')}</button>
-          <button className="with-ico" onClick={() => setStats(false)} title={t('repertorio.volverArbol', { name: open.name })}><Icon name="tree" />{t('repertorio.verArbol')}</button>
+          <button className="with-ico" onClick={() => goUp(treePath)} title={t('repertorio.volverArbol', { name: open.name })}><Icon name="tree" />{t('repertorio.verArbol')}</button>
           <h2>{t('repertorio.estadisticas')}</h2>
         </div>
         <Stats repertoire={{ id: open.id, rep: open.repertoire }}
-          onTrainAt={(_id, epd) => { const branch = buildTree(open.repertoire).canonical.get(epd); setStats(false); setStudying(branch ? { branch } : {}); }} />
+          onTrainAt={(_id, epd) => { const branch = buildTree(open.repertoire).canonical.get(epd); setStudying(branch ? { branch } : {}); }} />
       </>
     );
 
@@ -390,7 +438,7 @@ function OpenRepertoire({ open, onBack, onReload, onPatch, onStudying, onOpenOth
       <div className="rep-header">
         <button className="with-ico" onClick={onBack}><Icon name="back" />{t('repertorio.misRepertorios')}</button>
         <h2>{open.name}</h2>
-        <button className="with-ico" onClick={() => setStats(true)}><Icon name="chart" />{t('repertorio.estadisticas')}</button>
+        <button className="with-ico" onClick={() => navigate(pathFor({ name: 'rep', id: open.id, mode: 'stats' }))}><Icon name="chart" />{t('repertorio.estadisticas')}</button>
         {hasImportant && <button className="with-ico" disabled={!cards} title={t('repertorio.estudiarImportanteTitulo')} onClick={() => setStudying({ onlyImportant: true })}><Icon name="star" />{t('repertorio.importante')}</button>}
         {branchTarget && <button className="train-branch with-ico" disabled={!cards} onClick={() => setStudying({ branch: branchTarget })}><Icon name="play" />{t('explorador.entrenarRama')}</button>}
         <button className="primary with-ico" disabled={!cards} onClick={() => setStudying({})}><Icon name="play" />{t('repertorio.estudiar')}</button>
