@@ -1,3 +1,4 @@
+// Playwright end-to-end test settings: tests in e2e/, run against a Vercel preview or localhost.
 import { defineConfig, devices } from '@playwright/test';
 
 // Pruebas de humo contra una vista previa de Vercel (base de datos de pruebas,
