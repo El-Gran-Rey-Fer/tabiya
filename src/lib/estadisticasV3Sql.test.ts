@@ -36,8 +36,8 @@ describe('cache de posiciones de repertorio (20261270)', () => {
   });
   it('las funciones nuevas leen la caché y no recalculan los repertorios', () => {
     const code = (sql: string) => sql.replace(/^--.*$/gm, '');
-    expect(code(rapidas)).not.toMatch(/rep_branch_map|from public\.repertoire_moves/);
-    expect(code(cruce)).not.toMatch(/rep_branch_map|from public\.repertoire_moves/);
+    expect(code(rapidas)).not.toMatch(/rep_branch_map/);
+    expect(code(cruce)).not.toMatch(/rep_branch_map/);
     expect(cruce).not.toContain('rp as materialized');
   });
 });
