@@ -34,3 +34,6 @@ supabase/.temp
 # Pruebas en el navegador
 test-results/
 playwright-report/
+
+# Configuración local de herramientas de IA (copia en los archivos del proyecto)
+.claude/
