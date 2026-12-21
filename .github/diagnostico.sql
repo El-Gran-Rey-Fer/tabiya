@@ -8,8 +8,8 @@ select count(*) as filas_cache from public.rep_position_cache;
 select count(distinct repertoire_id) as repertorios_en_cache from public.rep_position_cache;
 
 -- Usuario con más repertorios: solo para medir, no se muestra.
-select user_id::text as uid from public.repertoires group by user_id order by count(*) desc limit 1 \gset
-select id::text as rep from public.repertoires where user_id = :'uid'::uuid limit 1 \gset
+select owner_id::text as uid from public.repertoires group by owner_id order by count(*) desc limit 1 \gset
+select id::text as rep from public.repertoires where owner_id = :'uid'::uuid limit 1 \gset
 
 select set_config('request.jwt.claims', json_build_object('sub', :'uid', 'role', 'authenticated')::text, true);
 select set_config('request.jwt.claim.sub', :'uid', true);
