@@ -1,35 +1,35 @@
-# Avisos y atribuciones
+# Notices and Attributions
 
-Tabiya usa trabajo de otros proyectos. Esta lista recoge las atribuciones principales.
+Tabiya uses work from other projects. This list contains the main attributions.
 
-## Tablero y reglas de ajedrez
+## Chessboard and chess rules
 
-- **chessground** (@lichess-org/chessground), GPL-3.0-or-later. Tablero interactivo. https://github.com/lichess-org/chessground
-- **chessops**, GPL-3.0-or-later. Reglas de ajedrez y lectura de PGN. https://github.com/niklasf/chessops
-- **Piezas cburnett**, de Colin M. L. Burnett, empaquetadas en chessground (`chessground.cburnett.css`). La licencia original no se ha podido verificar desde el paquete; la fuente de referencia es Wikimedia Commons.
+- **chessground** (@lichess-org/chessground), GPL-3.0-or-later. Interactive chessboard. https://github.com/lichess-org/chessground
+- **chessops**, GPL-3.0-or-later. Chess rules and PGN parsing. https://github.com/niklasf/chessops
+- **cburnett chess pieces**, by Colin M. L. Burnett, bundled with chessground (`chessground.cburnett.css`). The original license could not be verified from the package. The reference source is Wikimedia Commons.
 
-## Nombres de aperturas
+## Opening names
 
-- **lichess-org/chess-openings**, CC0 (dominio público). Nombres de las aperturas en `src/data/openings.json`, generados con `tools/build-openings.mjs`. https://github.com/lichess-org/chess-openings
+- **lichess-org/chess-openings**, CC0 (public domain). Opening names in `src/data/openings.json`, generated with `tools/build-openings.mjs`. https://github.com/lichess-org/chess-openings
 
-## Sonidos
+## Sounds
 
-- Sonidos de jugada, captura y enroque tomados de **PyChess**, GPL-3.0. Detalle y archivos originales en [public/sounds/CREDITOS.md](public/sounds/CREDITOS.md). https://github.com/pychess/pychess
+- Move, capture, and castling sounds taken from **PyChess**, GPL-3.0. Details and original files in [public/sounds/CREDITOS.md](public/sounds/CREDITOS.md). https://github.com/pychess/pychess
 
-## Tipografías
+## Fonts
 
-- **Inter**, de Rasmus Andersson, licencia SIL OFL 1.1, vía @fontsource/inter.
-- **Bitter**, de Sol Matas, licencia SIL OFL 1.1, vía @fontsource/bitter.
+- **Inter**, by Rasmus Andersson, SIL Open Font License 1.1, through @fontsource/inter.
+- **Bitter**, by Sol Matas, SIL Open Font License 1.1, through @fontsource/bitter.
 
-## Librerías
+## Libraries
 
-- **React** y **react-dom**, MIT.
-- **react-i18next** e **i18next**, MIT.
+- **React** and **react-dom**, MIT.
+- **i18next** and **react-i18next**, MIT.
 - **@supabase/supabase-js**, MIT.
-- **ts-fsrs**, MIT. Algoritmo FSRS de repaso espaciado.
+- **ts-fsrs**, MIT. FSRS spaced repetition algorithm.
 - **idb**, ISC.
-- **tslib**, 0BSD (dependencia de Supabase).
+- **tslib**, 0BSD (dependency of Supabase).
 
-## Marca
+## Brand
 
-El logo y la marca Mate en Dos son de Mate en Dos. Todos los derechos reservados. La licencia AGPL del código no cubre el nombre ni el logo.
+The Mate en Dos logo and brand belong to Mate en Dos. All rights reserved. The AGPL license for the code does not cover the name or the logo.

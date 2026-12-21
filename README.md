@@ -1,31 +1,34 @@
 # Tabiya
 
-Entrenador de repertorio de aperturas de ajedrez. Es una aplicación web instalable (PWA) que funciona sin conexión.
+Tabiya is a chess opening trainer for players who want to know their repertoire well and recall it under pressure.
 
-Web: [www.tabiyachess.org](https://www.tabiyachess.org)
+Build your repertoire, review it with spaced repetition, and learn from the games you actually play. Tabiya shows where you leave your repertoire, where your opponents do, and where your preparation runs out. It is a web app that can be installed on your device and keeps working offline. The interface is currently available in Spanish.
 
-## Qué hace
+Website: [www.tabiyachess.org](https://www.tabiyachess.org)
 
-- Importa tu repertorio desde un PGN y lo organiza como un árbol de posiciones, con sus transposiciones.
-- Repaso espaciado con el algoritmo FSRS.
-- Importa tus partidas de Lichess y detecta dónde te sales del libro, dónde se sale tu rival y dónde acaba tu repertorio.
-- Estadísticas de aciertos y fallos.
-- Funciona sin conexión.
+## Tech stack
 
-## Tecnología
+- **Language:** TypeScript 7
+- **UI:** React 19, with i18next 27 and react-i18next 18 for translations
+- **Build:** Vite 8, @vitejs/plugin-react 6, and vite-plugin-pwa 2 for the installable, offline-capable web app
+- **Backend:** Supabase (PostgreSQL database and authentication), through @supabase/supabase-js 2
+- **Local storage:** IndexedDB, through idb 8
+- **Chess:** chessground 10 for the board, chessops 0.15 for the rules and PGN handling
+- **Spaced repetition:** ts-fsrs 5 (FSRS algorithm)
+- **Fonts:** Inter and Bitter, through @fontsource 5
+- **Testing:** Vitest 5, fake-indexeddb 6, and Playwright 1 for browser tests
+- **Linting:** oxlint 1
+- **Continuous integration:** GitHub Actions, on Node.js 22
+- **Hosting:** Vercel, with a preview deployment for each pull request
 
-React, Vite, Supabase, chessground y chessops.
+To run it locally: `npm install`, then `npm run dev`.
 
-Para ejecutarla en local: `npm install` y después `npm run dev`.
+Tabiya is a project by Mate en Dos.
 
-Hecho por Fer con ayuda de Claude Code.
+## License
 
-Un proyecto de Mate en Dos.
+The source code is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later). The license covers the code only. It does not grant any rights to the Mate en Dos name or logo.
 
-## Licencia
+## Credits
 
-Código bajo [AGPL-3.0-or-later](LICENSE). El nombre y el logo de Mate en Dos no entran en esa licencia.
-
-## Créditos
-
-Las librerías, fuentes y recursos de terceros están en [NOTICE.md](NOTICE.md).
+Third-party libraries, fonts, and other resources are listed in [NOTICE.md](NOTICE.md).
