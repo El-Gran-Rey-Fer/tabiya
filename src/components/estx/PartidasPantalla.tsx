@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { numero } from '../../i18n';
 import { Hueco, Nada, Pocos, Seg, SinDatos, Sw, Vacio } from './Primitives';
@@ -9,6 +9,7 @@ import {
   type GapRow, type Period,
 } from '../../lib/estadisticasApi';
 import { useLoad } from '../../lib/useLoad';
+import { loadWithRetry } from '../../lib/loadRetry';
 import { useTrees, type TreeEntry } from '../../lib/useTrees';
 import { heatMax, heatTree } from '../../lib/heatTree';
 import { gapMove } from '../../lib/gapMove';
@@ -23,6 +24,17 @@ const DEPTH_MAX_MIN = 8;
 type Item =
   | { type: 'mine' | 'gap'; rep: string; repName: string; epd: string; ply: number; san: string; cost: number }
   | { type: 'study'; rep: string; repName: string; epd: string; ply: undefined; san: string; cost: number };
+
+/** Un bloque que no ha cargado: dice que falló y ofrece reintentar solo ese bloque. */
+function BloqueError({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="card empty" role="alert" style={{ padding: '20px 16px' }}>
+      <span className="muted">{t('est.noCargaBloque')}</span>
+      <button type="button" className="btn alt" onClick={onRetry}>{t('est.reintentar')}</button>
+    </div>
+  );
+}
 
 /**
  * Pantalla de partidas (Estadísticas): aciertos en libro, cobertura de lo que te juegan y hasta dónde llegas;
@@ -40,23 +52,43 @@ export function PartidasPantalla({ fixed, onTrainAt, onGoSettings, onBookChanged
 }) {
   const { t } = useTranslation();
   const fixedId = fixed?.id;
-  const over = useLoad('par-over', gamesOverview, exitsTick);
+  // Las cargas van de una en una: primero el resumen; cada bloque sigue cuando termina el anterior.
+  // El árbol de calor solo se pide cuando su bloque entra en pantalla.
+  const over = useLoad('par-over', () => loadWithRetry(gamesOverview), exitsTick);
   const [side, setSide] = useState<Color>('white');
   const [period, setPeriod] = useState<Period>('month');
   const [sel, setSel] = useState('global');
   const [treeRep, setTreeRep] = useState<string | undefined>();
+  // Sin IntersectionObserver (navegadores muy antiguos) el árbol se pide al instante.
+  const [treeSeen, setTreeSeen] = useState(() => typeof IntersectionObserver === 'undefined');
+  const treeRef = useRef<HTMLElement>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [addError, setAddError] = useState<string | null>(null);
   const fixedRep = fixedId ? over.data?.reps.find((r) => r.id === fixedId) : undefined;
-  const sideNow: Color = fixedRep?.color ?? side;
+  const sideNow: Color = fixedRep?.color ?? fixed?.rep.color ?? side;
   const reps = useMemo(() => (over.data?.reps ?? []).filter((r) => (fixedId ? r.id === fixedId : r.color === sideNow)), [over.data, fixedId, sideNow]);
   const heatRep = fixedId ?? (reps.some((r) => r.id === treeRep) ? treeRep : [...reps].sort((a, b) => b.games - a.games)[0]?.id);
 
-  const evo = useLoad(`par-evo:${period}`, () => gamesEvolution(period), exitsTick);
-  const study = useLoad(`par-est:${sideNow}:${fixedId ?? ''}`, () => gamesToStudy(sideNow, fixedId), exitsTick);
-  const gaps = useLoad(`par-gap:${sideNow}:${fixedId ?? ''}`, () => gamesGaps(sideNow, fixedId), exitsTick);
-  const heat = useLoad(`par-heat:${heatRep ?? ''}`, () => gamesHeat(heatRep!), exitsTick, !!heatRep);
-  const branches = useLoad(`par-br:${sideNow}`, () => gamesByBranch(sideNow), exitsTick);
+  const turn1 = !over.loading;
+  const evo = useLoad(`par-evo:${period}`, () => loadWithRetry(() => gamesEvolution(period)), exitsTick, turn1);
+  const turn2 = turn1 && !evo.loading;
+  const study = useLoad(`par-est:${sideNow}:${fixedId ?? ''}`, () => loadWithRetry(() => gamesToStudy(sideNow, fixedId)), exitsTick, turn2);
+  const turn3 = turn2 && !study.loading;
+  const gaps = useLoad(`par-gap:${sideNow}:${fixedId ?? ''}`, () => loadWithRetry(() => gamesGaps(sideNow, fixedId)), exitsTick, turn3);
+  const turn4 = turn3 && !gaps.loading;
+  const branches = useLoad(`par-br:${sideNow}`, () => loadWithRetry(() => gamesByBranch(sideNow)), exitsTick, turn4);
+  const heat = useLoad(`par-heat:${heatRep ?? ''}`, () => loadWithRetry(() => gamesHeat(heatRep!)), exitsTick, !!heatRep && treeSeen);
+
+  useEffect(() => {
+    if (treeSeen) return;
+    const el = treeRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { setTreeSeen(true); io.disconnect(); }
+    }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [treeSeen]);
 
   const ids = useMemo(() => [...new Set([
     ...(study.data?.games ?? []).map((x) => x.rep), ...(study.data?.study ?? []).map((x) => x.rep), ...(gaps.data ?? []).map((x) => x.rep), ...(heatRep ? [heatRep] : []),
@@ -84,12 +116,10 @@ export function PartidasPantalla({ fixed, onTrainAt, onGoSettings, onBookChanged
     }
   };
 
-  if (over.loading) return <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}><Hueco h={110} /><Hueco h={240} /><Hueco h={420} /></div>;
-  if (over.error || !over.data) return <SinDatos onRetry={over.retry} />;
-  if (over.data.total_games === 0) return <Vacio title={t('est.sinPartidas')} action={t('est.importarPartidas')} onAction={onGoSettings} />;
+  if (over.data && over.data.total_games === 0) return <Vacio title={t('est.sinPartidas')} action={t('est.importarPartidas')} onAction={onGoSettings} />;
 
-  const head = fixedRep ?? over.data.global;
-  const few = head.games < MIN_PARTIDAS_PANTALLA;
+  const head = over.data ? (fixedRep ?? over.data.global) : undefined;
+  const few = (head?.games ?? 0) < MIN_PARTIDAS_PANTALLA;
   const val = (v: number | null, suffix = '') => (v === null ? '–' : `${numero(v)}${suffix}`);
   const lleFmt = (v: number | null) => (v === null ? '–' : numero(Math.round(v)));
 
@@ -121,12 +151,16 @@ export function PartidasPantalla({ fixed, onTrainAt, onGoSettings, onBookChanged
   return (
     <>
       <section aria-label={t('est.resumen')}>
-        <div className="kpis">
-          <div className="card kpi main"><span className="num">{val(head.ac_pct, '%')}</span><span className="lab">{t('est.aciertos')}</span></div>
-          <div className="card kpi"><span className="num">{val(head.cob_pct, '%')}</span><span className="lab">{t('est.cobertura')}</span></div>
-          <div className="card kpi"><span className="num">{lleFmt(head.lle)}</span><span className="lab">{t('est.hastaDonde')}</span><span className="muted small">{t('est.jugadaMedia')}</span></div>
-        </div>
-        {few && <span className="chip" style={{ alignSelf: 'flex-start', margin: 0 }}>{t('est.nPartidas', { count: head.games })}</span>}
+        {over.loading ? <Hueco h={110} /> : !head ? <SinDatos onRetry={over.retry} /> : (
+          <>
+            <div className="kpis">
+              <div className="card kpi main"><span className="num">{val(head.ac_pct, '%')}</span><span className="lab">{t('est.aciertos')}</span></div>
+              <div className="card kpi"><span className="num">{val(head.cob_pct, '%')}</span><span className="lab">{t('est.cobertura')}</span></div>
+              <div className="card kpi"><span className="num">{lleFmt(head.lle)}</span><span className="lab">{t('est.hastaDonde')}</span><span className="muted small">{t('est.jugadaMedia')}</span></div>
+            </div>
+            {few && <span className="chip" style={{ alignSelf: 'flex-start', margin: 0 }}>{t('est.nPartidas', { count: head.games })}</span>}
+          </>
+        )}
       </section>
 
       {!fixedId && (
@@ -150,7 +184,7 @@ export function PartidasPantalla({ fixed, onTrainAt, onGoSettings, onBookChanged
         </section>
       )}
 
-      {evo.loading ? <Hueco h={420} /> : evo.error || !evo.data ? <SinDatos onRetry={evo.retry} /> : !enough ? (
+      {evo.loading ? <Hueco h={420} /> : evo.error || !evo.data ? <BloqueError onRetry={evo.retry} /> : !enough ? (
         <section aria-labelledby="h-ss">
           <div className="head"><h2 id="h-ss">{t('est.tuEvolucion')}</h2></div>
           <Pocos text={t('est.faltanDatos')} done={evoGames} of={MIN_PARTIDAS_EVOLUCION} count={t('est.dePartidas', { done: evoGames, of: MIN_PARTIDAS_EVOLUCION })} />
@@ -183,7 +217,7 @@ export function PartidasPantalla({ fixed, onTrainAt, onGoSettings, onBookChanged
 
       <section aria-labelledby="h-fug">
         <h2 id="h-fug">{t('est.paraEstudiar')}</h2>
-        {study.loading ? <Hueco h={150} /> : study.error || !study.data ? <SinDatos onRetry={study.retry} /> : items.length === 0 ? <Nada text={t('est.nadaQueEstudiar')} /> : (
+        {study.loading ? <Hueco h={150} /> : study.error || !study.data ? <BloqueError onRetry={study.retry} /> : items.length === 0 ? <Nada text={t('est.nadaQueEstudiar')} /> : (
           <div className="list">
             {items.map((it, i) => {
               const key = `${it.rep}|${it.epd}|${it.san}`;
@@ -212,7 +246,7 @@ export function PartidasPantalla({ fixed, onTrainAt, onGoSettings, onBookChanged
 
       <section aria-labelledby="h-gap">
         <h2 id="h-gap">{t('est.sinCubrir')}</h2>
-        {gaps.loading ? <Hueco h={150} /> : gaps.error || !gaps.data ? <SinDatos onRetry={gaps.retry} /> : gaps.data.length === 0 ? <Nada text={t('est.sinHuecos')} /> : (
+        {gaps.loading ? <Hueco h={150} /> : gaps.error || !gaps.data ? <BloqueError onRetry={gaps.retry} /> : gaps.data.length === 0 ? <Nada text={t('est.sinHuecos')} /> : (
           <div className="list">
             {gaps.data.map((g) => {
               const key = gapKey(g);
@@ -239,7 +273,7 @@ export function PartidasPantalla({ fixed, onTrainAt, onGoSettings, onBookChanged
         {addError && <p className="error" role="alert">{addError}</p>}
       </section>
 
-      <section aria-labelledby="h-tree">
+      <section aria-labelledby="h-tree" ref={treeRef}>
         <div className="head">
           <h2 id="h-tree">{t('est.arbol')}</h2>
           {!fixedId && reps.length > 1 && (
@@ -249,7 +283,7 @@ export function PartidasPantalla({ fixed, onTrainAt, onGoSettings, onBookChanged
           )}
         </div>
         <div className="scale"><span>{t('est.fallasPoco')}</span><span className="g" aria-hidden="true" /><span>{t('est.fallasMucho')}</span></div>
-        {!heatRep ? <Nada text={t('est.sinRepertorios')} /> : heat.loading || (!tree && !heat.error) ? <Hueco h={220} /> : heat.error || !heat.data ? <SinDatos onRetry={heat.retry} /> : (
+        {!heatRep ? <Nada text={t('est.sinRepertorios')} /> : heat.loading || (!tree && !heat.error) ? <Hueco h={220} /> : heat.error || !heat.data ? <BloqueError onRetry={heat.retry} /> : (
           <div className="card" style={{ padding: 8 }}>
             <div className="muted small" style={{ padding: '2px 6px 6px' }}>{treeLabel(heatRep) || fixed?.id}</div>
             {heatNodes.length === 0 ? <p className="muted small" style={{ padding: '6px' }}>{t('est.arbolVacio')}</p> : <HeatTreeView nodes={heatNodes} max={heatMax(heatNodes)} />}
@@ -259,7 +293,7 @@ export function PartidasPantalla({ fixed, onTrainAt, onGoSettings, onBookChanged
 
       <section aria-labelledby="h-ape">
         <h2 id="h-ape">{t('est.porRama')}</h2>
-        {branches.loading ? <Hueco h={200} /> : branches.error || !branches.data ? <SinDatos onRetry={branches.retry} /> : (() => {
+        {branches.loading ? <Hueco h={200} /> : branches.error || !branches.data ? <BloqueError onRetry={branches.retry} /> : (() => {
           const rows = branches.data.filter((b) => (fixedId ? b.rep === fixedId : true));
           return rows.length === 0 ? <Nada text={t('est.sinRamasPartidas')} /> : (
             <div className="card list" style={{ gap: 14 }}>
