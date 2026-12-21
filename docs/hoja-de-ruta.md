@@ -235,20 +235,29 @@ Puede llegar a tener dominio propio y ser "otro bebé", como el podcast.
 
 Está en `docs/bandeja.md`, para apuntar ideas sin cargar este documento.
 
-### Candidatas al próximo sprint (limpiado el 14 dic; plan por sprints aprobado el 14 dic y sprint 1 ampliado, detalle en `docs/sprints.md`)
+### Reparto por sprints (21 dic)
 
-Lo pendiente, por orden de recomendación. Lo hecho sale de aquí y pasa a "Hecho"; lo que entra en un sprint queda apuntado en `docs/sprints.md`.
+Lo pendiente, repartido por sprints; el detalle y los criterios están en `docs/sprints.md`. Lo hecho sale de aquí.
 
-| Tarea | Prioridad | Estado |
-|---|---|---|
-| Móvil: ir rápido entre árbol y tablero (10 dic). Al estar profundo en una línea y subir al tablero, no te encuentras al volver al árbol. Opción A: botón flotante que salta entre tablero y árbol y centra el árbol en la jugada actual | Alta | Hecho (PR 121) |
-| Móvil: plegar solas las ramas donde no estás (opción C, con opción de abrirlas a mano), para que el árbol sea corto y se encuentre la línea actual | Alta | Hecho (PR 122) |
-| Estadísticas, feedback de Fer tras probar la #113 (12 dic). Idea de fondo: todo debe ser relativo a su repertorio (quién se sale del libro, tú o el rival, y qué pasa después), no estadísticas que ya da Lichess; esto aplica también a la parte de arriba. Puntos: (1) "¿Mejoras?" por trimestre, temporada y año no sirve: temporada y año son casi lo mismo y año es muy largo; decidir entre mes, trimestre y año, o solo trimestre. (2) "Todas las salidas" no se entiende (y el nombre suena mal): renombrar o replantear. (3) El gráfico "Por apertura" no se entiende: qué queremos decir con él. (4) En "Lo importante" no queda claro si te sales tú o se sale el rival y qué pasa: decirlo explícito (quién, en qué posición de tu repertorio y qué ocurre después). (5) Los nombres de aperturas de Lichess no gustan: referirlos a nuestros repertorios (nombre del repertorio o de la rama), hay que pensar cómo  Se le suma el feedback de un betatester (13 dic): más estadísticas a la vista sin filtrar, al estilo Lichess (cómo te va con cada apertura, bajo Blancas y Negras); coincide en que arriba debe salir algo útil sin filtros, pero relativo a los repertorios (cómo te va en cada repertorio o rama). Incluye también la antigua "Vista global de todos los repertorios" (qué repasar más, rendimiento según Elo, salidas y huecos) y, en la pestaña Estudio, la racha de estudio (guardada en el servidor y visible en la pestaña Estudio desde la #119, 14 dic; falta integrarla en el diseño de Estadísticas v2) | Alta | Diseño cerrado el 15 dic (sección de abajo, "Estadísticas v2"); construcción en los sprints 1 a 3 (E1 a E6) |
-| Ordenador: la vista del repertorio aprovecha poco el espacio lateral (11 dic; en el móvil, tras la #100, va bien) | Media | Sprint 3 (PR 9) |
-| Subpáginas con dirección propia (por ejemplo `/estadisticas`, `/repertorio/<id>/estadisticas`): al refrescar no te lleva a la principal y se puede abrir una pantalla directamente (1 dic). No acelera por sí sola | Media | Sprint 3 (PR 10) |
-| Prueba de CLS de Estadísticas (e2e/estadisticas.e2e.ts): puede ser más tolerante, porque Estadísticas se va a rehacer (11 dic) | Baja | Sprint 2, dentro de la PR 6 |
-| Futuro Inicio de verdad (decidido 12 dic), cosa de final de producto y solo si es rápido: hiperresumen de la semana (repertorios y líneas aprendidas, racha, partidas jugadas y salidas del libro), rachas, logros, avatar, amigos, clases y novedades de la app | Baja | Más adelante (final de producto) |
-| Elo de los rivales de Lichess: 3 o 4 tramos de Elo sin ritmos, quizá elegido según el Elo de tus rivales (24 nov). El ritmo se descartó | Baja | Idea sin fecha |
+| Sprint | Tarea | Tamaño | Estado |
+|---|---|---|---|
+| 2 | A1 repo público: revisión de secretos y datos, licencia GPL-3, proteger main, borrar ramas viejas | S | Pendiente |
+| 2 | A2 subpáginas con dirección propia; Atrás dentro de Tabiya; logo a Mis repertorios | L | Pendiente |
+| 2 | A3 cursos de Andrés con dirección propia (sustituye al repertorio de regalo) | L | Pendiente, tras A2; necesita enlaces y ok de Andrés |
+| 2 | A4 privacidad y aviso legal (RGPD, pantalla de Google) | S | Pendiente |
+| 2 | A5 visitas por página con Vercel Analytics, sin cookies | S | Pendiente, tras A2 |
+| 2 | A6 página inicial | M | Solo si da tiempo |
+| 2 | B1 dominio antiguo sin redirección | S | Pendiente |
+| 2 | B2 el árbol no enseña los fallos de partida | M | Pendiente; antes Fer confirma la ficha de Ab4 |
+| 2 | B3 texto de Ajustes "en bullet no hay fallos" | S | Pendiente |
+| 3 | Tu evolución, fugas de puntos (E6), "Lo que no cubres" con transposiciones, aligerar Estadísticas | | Pendiente |
+| 3 | Filtros de ritmo con varias casillas, apagar un ritmo del repaso sin reprocesos, Ajustes con subpestañas | | Pendiente |
+| 4 | Atajos y rueda, límite de jugadas nuevas, lateral en ordenador | | Pendiente |
+| 4 | Versión de la app legible, panel de uso privado | | Pendiente |
+| 5 | Diseño Mate en Dos, inglés, descarga sola de partidas de Lichess, correo propio | | Pendiente |
+| 6 y 7 | Compartir (reglas de miembros, invitación con roles) y clases (el profesor ve el progreso) | | Pendiente |
+
+Hecho en el sprint 1 (no se repite aquí): timeout (#130), fechas (#133), Ac4 (#134), partidas como repaso (#148 y #149), bullet activable (#149, menos el texto), comprobación de refresh_game_exits, un solo CI a la vez (regla) y separar el CI (con el repo público ya no hace falta).
 
 Descartado el 14 dic: "Inicio: al pulsar un repertorio se pierde un clic" (Inicio ya no está) y la opción B del árbol en el móvil (tablero fijo y árbol en panel propio).
 

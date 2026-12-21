@@ -2,15 +2,20 @@
 
 Un sprint por semana. El lunes se escriben el objetivo y el plan; al cerrar la semana, qué salió, qué no y por qué, en tres líneas. Sirve para ver si planificamos de más o de menos. Lo más nuevo, arriba.
 
-## Plan hasta finales de enero (aprobado por Fer el 14 dic; ese mismo día el sprint 1 se amplía con nombre a ramas y racha, y todo se adelanta una semana)
+## Plan hasta finales de enero (reescrito el 21 dic)
 
-Orden: primero lo que Fer usa cada día (árbol en el móvil); después Estadísticas v2, lo que más diferencia, que antes necesita diseño y dos piezas de datos (nombre de ramas y racha); luego cerrar la Meta 1 con la comodidad de ChessTempo; después la imagen para más betatesters; y al final compartir y clases, lo más grande y delicado. Es flexible: si vamos más rápido o más lento, se adapta al cerrar cada sprint. Tamaños: P (horas), M (un día), G (varios días).
+Orden: primero que la app se pueda abrir al público y que Andrés pueda recomendarla (sprint 2), luego mejorar lo que hay, después el nivel de ChessTempo, la imagen para más betatesters, y al final compartir y clases, lo más grande y delicado. Es flexible: se adapta al cerrar cada sprint. Tamaños: S (horas), M (un día), L (varios días).
 
-- **Sprint 2 (21 a 27 dic): lo que no quepa de Estadísticas v2.** Fer pidió (15 dic) meter E0 a E6 en el sprint 1; si algo no llega, pasa aquí en el mismo orden. Detalle y criterios en `docs/hoja-de-ruta.md`, sección "Estadísticas v2". Fer: probarlas con sus partidas.
-- **Sprint 3 (28 dic a 3 ene): nivel ChessTempo.** PR 7: atajos de teclado y rueda (P, Haiku). PR 8: límite de jugadas nuevas al día (M, Sonnet). PR 9: espacio lateral en el ordenador (M, Sonnet). PR 10: dirección propia por pantalla (M, Sonnet). Fer: qué va en el lateral y el límite por defecto; al cerrar, ver si la Meta 1 está cumplida.
-- **Sprint 4 (4 a 10 ene): listos para más betatesters.** PR 11: diseño del front con la marca Mate en Dos (logo, entrada, repaso visual, animación al descargar partidas) (G, Sonnet). PR 12: inglés (M, Haiku). PR 13: descargar solas las partidas nuevas de Lichess (M, Sonnet). PR 14: repertorio de regalo de Andrés (P, Haiku). Fer: colores y logo, permiso de Andrés.
-- **Sprints 5 y 6 (11 a 24 ene): compartir y clases.** PR 15: reglas de miembros (M, Sonnet, revisor). PR 16: compartir por invitación con roles (G, Sonnet, revisor). PR 17: el profesor ve progreso y partidas del alumno con permiso (G, Sonnet, revisor). PR 18: política de privacidad (P, Haiku). Fer: permisos de cada rol y probarlo con Andrés.
-- **Más adelante:** antes de abrir al público, dominio, marca en Google, email con contraseña y correo propio, página de presentación con README y visitas. Final de producto: Inicio de verdad con rachas y logros, preparar partida contra un rival. Sin fecha: tramos de Elo de Lichess, colores en el árbol, login con Lichess, Chess.com, importar o exportar cursos, espacio en la base y licencia.
+- **Sprint 2 (21 a 27 dic): que gente que Fer no conoce pueda entrar desde la web de Andrés, en español.** Dos líneas en paralelo, una rama abierta de cada una a la vez; un CI a la vez; nunca dos migraciones mergeadas a la vez.
+  - Línea A, abrir al público: (1) repo público: revisión solo de lectura de secretos y datos privados, licencia GPL-3 (la piden Chessground y chessops), proteger main sin force-push ni borrado, borrar ramas viejas (incluidas diagnostico y diagnostico-e4) y cerrar la PR 105 (S, Haiku). (2) Subpáginas con dirección propia por pantalla; Atrás vuelve dentro de Tabiya; el logo lleva a Mis repertorios mientras no haya página principal; cuidado con el modo sin conexión (L, Sonnet). (3) Cursos de Andrés, cada uno con su dirección (estudios de Lichess, autoría, enlaces a su web y a su YouTube); sustituye al repertorio de regalo; necesita enlaces y el ok de Andrés (L, Sonnet, tras el 2). (4) Privacidad y aviso legal: RGPD, y la pantalla de Google la pide (S, Haiku). (5) Ver qué usa la gente con Vercel Analytics, sin cookies (S, Haiku, tras el 2). (6) Página inicial, solo si da tiempo (M, Haiku).
+  - Línea B, fallos: (1) el dominio antiguo tabiya-chess.vercel.app no redirige tras la #150 (S, Haiku). (2) El árbol no enseña los fallos de partida; antes Fer confirma que la ficha de Ab4 sale bien tras la #149 (M, Haiku). (3) El texto de Ajustes "en bullet no hay fallos" quedó viejo tras la #149 (S, Haiku). (4) Lo que vaya saliendo.
+  - Tareas de Fer: entrar con Google en www.tabiyachess.org; pasar los enlaces de estudios y el ok de Andrés; comprobar la ficha de Ab4.
+- **Sprint 3 (28 dic a 3 ene): mejorar lo que hay.** Tu evolución, fugas de puntos (E6), "Lo que no cubres" con transposiciones a otros repertorios, aligerar consultas de Estadísticas, filtros de ritmo con varias casillas (con migración), cómo apagar un ritmo del repaso sin reprocesos, Ajustes con subpestañas.
+- **Sprint 4 (4 a 10 ene): nivel ChessTempo.** Atajos de teclado y rueda, límite de jugadas nuevas al día, espacio lateral en el ordenador, versión de la app legible, panel de uso privado para Fer (no es una pantalla de la app).
+- **Sprint 5 (11 a 17 ene): más usuarios.** Diseño con la marca Mate en Dos, inglés, descarga sola de partidas nuevas de Lichess, correo propio.
+- **Sprints 6 y 7: compartir y clases.** Reglas de miembros, invitación con roles, profesor que ve el progreso del alumno con permiso.
+- **Consejo:** ninguna migración el día antes de irse de vacaciones.
+- **Más adelante:** antes de abrir al público del todo, dominio, marca en Google, email con contraseña y correo propio, página de presentación con README y visitas. Final de producto: Inicio de verdad con rachas y logros, preparar partida contra un rival. Sin fecha: tramos de Elo de Lichess, colores en el árbol, login con Lichess, Chess.com, importar o exportar cursos, espacio en la base y licencia.
 
 ## Sprint 1: 14 a 20 dic
 
@@ -27,6 +32,12 @@ Orden: primero lo que Fer usa cada día (árbol en el móvil); después Estadís
 8. (HECHO 15 dic, #133) Fechas de la ficha tras la #129: (a) que la app enseñe cuánto falta del reprocesado de partidas (5.246 de 9.596 pendientes en la medición) y lo reanude si se corta; (b) que un "Próximo repaso" ya vencido diga "ahora" o "pendiente" y no "el año pasado" (`relative` en `src/lib/format.ts`, `PositionStats.tsx`). Una PR (M, Sonnet; la parte (b) sola sería Haiku). Antes, ver por qué se paró el reprocesado.
 
 **Tareas de Fer:** decidir dónde va el botón y qué ramas se pliegan; nombrar sus ramas principales; cerrar el diseño de Estadísticas; probar en producción las notas del plan, Estadísticas (#113), "Entrenar esta rama" (#110) y "Ordenar por frecuencia"; oír el enroque en el móvil.
+
+**Cierre (21 dic):**
+- Salió: árbol en el móvil (botón y plegar ramas, #121 y #122), nombres de las ramas (#120), racha (#119), Estadísticas completas con Para estudiar y árbol de calor (#147), partidas como repaso (#125, #138, #139, #146, #148 y #149), arreglo del timeout (#123 y #130), fechas de la ficha (#133), transposición de Ac4 (#134) y dominio tabiyachess.org (#150).
+- No salió: fugas de puntos (E6) y repensar "Tu evolución".
+- Por qué: Estadísticas se hizo tres veces (la #127 se rechazó), unos 8 errores con las migraciones y el consumo al límite desde el primer día.
+- Lección: cada sprint empieza cerrando el anterior y colocando cada punto de la bandeja.
 
 ## Sprint corto del 11 al 13 dic
 
