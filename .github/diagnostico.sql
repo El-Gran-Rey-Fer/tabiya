@@ -338,24 +338,26 @@ grant execute on function public.zz_games_heat(uuid) to authenticated;
 select 'zz caché filas', count(*), count(*) filter (where is_pos), count(*) filter (where depth is not null), count(*) filter (where is_leaf) from public.zz_rpc;
 select set_config('request.jwt.claims', json_build_object('sub', (select user_id from public.games group by user_id order by count(*) desc limit 1))::text, true);
 set local role authenticated;
-select 'EQ rep_positions', (select count(*) from (select * from public.rep_positions() except select * from public.zz_rep_positions()) a) as solo_viejo,
-                          (select count(*) from (select * from public.zz_rep_positions() except select * from public.rep_positions()) b) as solo_nuevo;
-select 'EQ overview', public.games_overview() = public.zz_games_overview();
-select 'EQ evolution month', public.games_evolution('month') = public.zz_games_evolution('month');
-select 'EQ evolution quarter', public.games_evolution('quarter') = public.zz_games_evolution('quarter');
-select 'EQ branch white', public.games_by_branch('white') = public.zz_games_by_branch('white');
-select 'EQ branch black', public.games_by_branch('black') = public.zz_games_by_branch('black');
-select 'EQ study white', public.games_to_study('white', null) = public.zz_games_to_study('white', null);
-select 'EQ study black', public.games_to_study('black', null) = public.zz_games_to_study('black', null);
-select 'EQ gaps white', public.games_gaps('white', null) = public.zz_games_gaps('white', null);
-select 'EQ gaps black', public.games_gaps('black', null) = public.zz_games_gaps('black', null);
-select 'T nuevo overview', length(public.zz_games_overview()::text);
-select 'T nuevo evolution', length(public.zz_games_evolution('month')::text);
-select 'T nuevo branch white', length(public.zz_games_by_branch('white')::text);
-select 'T nuevo branch black', length(public.zz_games_by_branch('black')::text);
-select 'T nuevo study white', length(public.zz_games_to_study('white', null)::text);
-select 'T nuevo gaps white', length(public.zz_games_gaps('white', null)::text);
-select 'T nuevo heat', length(public.zz_games_heat(r.id)::text), r.name from (select id, name from public.repertoires order by name limit 3) r;
-select 'EQ heat', r.name, public.games_heat(r.id) = public.zz_games_heat(r.id) from (select id, name from public.repertoires order by name limit 3) r;
-select 'T nuevo heat todos', sum(length(public.zz_games_heat(r.id)::text)), count(*) from public.repertoires r;
+
+explain (analyze, buffers, timing off, costs off)
+with gr as materialized (
+    select * from public.games_book_rows() where user_color = 'white' and kind = 'gap' and played is not null
+  ), rp as materialized (
+    select c.repertoire_id as rep_id, c.epd
+      from public.zz_rpc c join public.repertoires r on r.id = c.repertoire_id
+     where c.is_pos and r.color = 'white'
+  ), s as (
+    select gr.epd, gr.played, max(gr.ply) as ply, count(*) as games
+      from gr where gr.epd in (select epd from rp)
+     group by gr.epd, gr.played
+    having count(*) >= 2
+     order by count(*) desc, gr.epd, gr.played
+     limit 4
+  ) select * from s;
+explain (analyze, buffers, timing off, costs off)
+select * from public.games_book_rows() where user_color = 'white' and kind = 'gap' and played is not null;
+explain (analyze, buffers, timing off, costs off)
+select count(*) from public.my_games();
+explain (analyze, buffers, timing off, costs off)
+select count(*) from public.cached_exits();
 rollback;
