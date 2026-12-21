@@ -110,6 +110,9 @@ async function expectStatsWork(page: Page, root: string, errors: string[], conso
   expect(part, `Partidas no termina de cargar. Se ve: «${(await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ')}»`).toBe(true);
   const trimestre = sec.getByRole('button', { name: 'Trimestre', exact: true });
   if (await trimestre.count()) await trimestre.click();
+  // El árbol de calor se pide al entrar en pantalla: hay que bajar hasta él para que termine de cargar.
+  const arbol = sec.locator('#h-tree');
+  if (await arbol.count()) await arbol.scrollIntoViewIfNeeded();
   await expect(sec.locator('[aria-busy="true"], .sk')).toHaveCount(0, { timeout: 30_000 });
   const avisos = await sec.locator('p.error').allInnerTexts();
   expect(avisos, `Estadísticas enseña un error: «${avisos.join(' | ')}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toEqual([]);
