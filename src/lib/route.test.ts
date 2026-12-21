@@ -4,14 +4,14 @@ import { HOME_PATH, parseRoute, pathFor, type Route } from './route';
 
 describe('rutas de la app', () => {
   const casos: [string, Route][] = [
-    ['/repertorios', { name: 'reps' }],
-    ['/repertorios/abc-123', { name: 'rep', id: 'abc-123' }],
-    ['/repertorios/abc-123/estudio', { name: 'rep', id: 'abc-123', mode: 'study' }],
-    ['/repertorios/abc-123/estadisticas', { name: 'rep', id: 'abc-123', mode: 'stats' }],
-    ['/estadisticas', { name: 'stats' }],
-    ['/ajustes', { name: 'settings' }],
-    ['/practica/due', { name: 'practice', mode: 'due' }],
-    ['/practica/new', { name: 'practice', mode: 'new' }],
+    ['/repertoires', { name: 'reps' }],
+    ['/repertoires/abc-123', { name: 'rep', id: 'abc-123' }],
+    ['/repertoires/abc-123/study', { name: 'rep', id: 'abc-123', mode: 'study' }],
+    ['/repertoires/abc-123/stats', { name: 'rep', id: 'abc-123', mode: 'stats' }],
+    ['/stats', { name: 'stats' }],
+    ['/settings', { name: 'settings' }],
+    ['/practice/due', { name: 'practice', mode: 'due' }],
+    ['/practice/new', { name: 'practice', mode: 'new' }],
   ];
 
   it.each(casos)('%s es una pantalla y vuelve a su dirección', (path, route) => {
@@ -20,12 +20,12 @@ describe('rutas de la app', () => {
   });
 
   it('tolera la barra final', () => {
-    expect(parseRoute('/repertorios/')).toEqual({ name: 'reps' });
-    expect(parseRoute('/repertorios/abc/estudio/')).toEqual({ name: 'rep', id: 'abc', mode: 'study' });
+    expect(parseRoute('/repertoires/')).toEqual({ name: 'reps' });
+    expect(parseRoute('/repertoires/abc/study/')).toEqual({ name: 'rep', id: 'abc', mode: 'study' });
   });
 
   it('la raíz y lo desconocido no son pantalla', () => {
-    for (const p of ['/', '/nada', '/repertorios/abc/otra', '/repertorios/abc/estudio/x', '/practica/otra', '/ajustes/x', '/repertorios/%E0%A4%A'])
+    for (const p of ['/', '/nada', '/repertoires/abc/otra', '/repertoires/abc/study/x', '/practice/otra', '/settings/x', '/repertoires/%E0%A4%A'])
       expect(parseRoute(p)).toEqual({ name: 'unknown' });
   });
 
@@ -36,7 +36,7 @@ describe('rutas de la app', () => {
 
   it('la pantalla de entrada es Mis repertorios', () => {
     expect(pathFor({ name: 'unknown' })).toBe(HOME_PATH);
-    expect(HOME_PATH).toBe('/repertorios');
+    expect(HOME_PATH).toBe('/repertoires');
   });
 });
 
@@ -46,6 +46,6 @@ describe('vercel.json: cualquier ruta de la app sirve index.html', () => {
     expect(vercel.rewrites).toHaveLength(1);
     expect(vercel.rewrites[0].destination).toBe('/index.html');
   });
-  it.each(['/repertorios', '/repertorios/abc/estudio', '/ajustes', '/practica/due'])('%s entra', (p) => expect(regla.test(p)).toBe(true));
+  it.each(['/repertoires', '/repertoires/abc/study', '/settings', '/practice/due'])('%s entra', (p) => expect(regla.test(p)).toBe(true));
   it.each(['/sw.js', '/manifest.webmanifest', '/assets/index-abc.js', '/logo.png', '/version.json'])('%s no entra (archivos con punto)', (p) => expect(regla.test(p)).toBe(false));
 });
