@@ -23,17 +23,17 @@ dist-ssr
 *.sln
 *.sw?
 
-# Entorno
+# Environment
 .env
 .env.*
 !.env.example
 
-# Supabase local
+# Local Supabase
 supabase/.temp
 
-# Pruebas en el navegador
+# Browser test output
 test-results/
 playwright-report/
 
-# Configuración local de herramientas de IA (copia en los archivos del proyecto)
+# Local tool settings
 .claude/
