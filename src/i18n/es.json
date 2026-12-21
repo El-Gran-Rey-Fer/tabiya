@@ -695,6 +695,7 @@
     },
     "sinDatos": "Sin datos",
     "reintentar": "Reintentar",
+    "noCargaBloque": "Este bloque no se ha podido cargar.",
     "resumen": "Resumen",
     "dominado": "Dominado",
     "dominadoMin": "dominado",
