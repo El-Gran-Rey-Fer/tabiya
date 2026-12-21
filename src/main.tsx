@@ -10,6 +10,7 @@ import '@fontsource/bitter/latin-700.css'
 import './index.css'
 import './estx.css'
 import { applyTheme } from './lib/useTheme'
+import { iniciarAnalitica } from './lib/analitica'
 import './i18n'
 import App from './App.tsx'
 
@@ -18,6 +19,7 @@ import App from './App.tsx'
 // Sin comprobaciones periódicas: la versión publicada se mira al arrancar y al volver a la app (useAutoUpdate).
 registerSW({ immediate: true })
 applyTheme()
+iniciarAnalitica()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
