@@ -1,3 +1,4 @@
+// Vite build settings: React plugin, installable offline app (PWA) and the version label shown in Settings.
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
