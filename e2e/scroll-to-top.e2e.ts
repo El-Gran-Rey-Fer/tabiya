@@ -1,5 +1,5 @@
-// Al entrar a un repertorio la página empieza arriba, no donde estaba la pantalla anterior.
-// Reutiliza el árbol simulado de movil-ancho (mismos datos en el navegador).
+// Opening a repertoire starts the page at the top, not where the previous screen was.
+// Reuses the mocked tree from wide-tree-mobile (same data in the browser).
 import { test, expect, type Page, type Route } from '@playwright/test';
 
 async function mockData(page: Page) {

@@ -1,5 +1,5 @@
-// Ficha de la jugada: con el ajuste de partidas encendido sale "Aciertos en partidas" (solo en jugadas tuyas).
-// Los datos se sustituyen en el navegador (page.route) y lo que se sube no llega a la cuenta de prueba.
+// Move card: with the "game hits" setting on, the "Hits in games" counter appears (only on moves you play).
+// Data is replaced in the browser (page.route), so nothing reaches the test account.
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';

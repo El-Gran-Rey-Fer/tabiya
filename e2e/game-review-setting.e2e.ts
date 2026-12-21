@@ -1,4 +1,5 @@
-// Ajustes: el interruptor "Que mis partidas cuenten como repaso" está encendido por defecto, se apaga y se vuelve a encender. Los ajustes no se suben a la cuenta de prueba y no hay partidas por aplicar.
+// Settings: the "Count my games as review" switch is on by default, turns off, and back on.
+// Settings are not saved to the test account, and there are no games to apply.
 import { test, expect, type Page } from '@playwright/test';
 
 // Esta prueba parte de cero: sin ajustes guardados, para ver el valor por defecto.

@@ -1,5 +1,5 @@
-// Árbol muy ancho en el móvil: la página no se desplaza en horizontal (el tablero se queda fijo)
-// y solo se desplaza el árbol dentro de su caja. Los datos del repertorio se simulan en el navegador.
+// Very wide tree on mobile: the page does not scroll sideways (the board stays fixed),
+// and only the tree scrolls inside its box. Repertoire data is mocked in the browser.
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';

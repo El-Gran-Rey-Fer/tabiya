@@ -2,7 +2,7 @@
 # - En cada PR y en main: tipos, tests y lint.
 # - En cada PR, cuando su vista previa de Vercel está publicada: pruebas de
 #   humo en un navegador de verdad (ordenador y móvil) contra la base de datos
-#   de pruebas (e2e/humo.e2e.ts). Si alguna falla, la PR lo enseña.
+#   de pruebas (e2e/smoke.e2e.ts). Si alguna falla, la PR lo enseña.
 name: Pruebas
 
 on:

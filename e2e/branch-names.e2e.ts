@@ -1,5 +1,5 @@
-// Nombres de ramas: poner, cambiar y quitar con el clic derecho del árbol; sin edición no hay opción.
-// Los datos se sustituyen en el navegador (page.route) y lo que se sube no llega a la cuenta de prueba.
+// Branch names: set, change and remove them with the right-click menu on the tree. Without edit rights there is no option.
+// Data is replaced in the browser (page.route), so nothing reaches the test account.
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';

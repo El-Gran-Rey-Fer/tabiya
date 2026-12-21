@@ -1,5 +1,5 @@
-// Estadísticas v3: las pantallas Estudio y Partidas. Las RPC se simulan (la cuenta de prueba puede no tener
-// datos) y se mira en un móvil de 375 px: cifras, selector de color, periodo, estados vacío y de error.
+// Statistics screens: the Study and Games tabs. The RPC calls are mocked (the test account may have no data).
+// Checks the numbers, the color selector, the period, and the empty and error states on a 375 px phone.
 import { test, expect, type Page } from '@playwright/test';
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
