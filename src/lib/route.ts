@@ -7,6 +7,7 @@ export type Route =
   | { name: 'reps' }
   | { name: 'stats' }
   | { name: 'settings' }
+  | { name: 'get-more' }
   | { name: 'rep'; id: string; mode?: 'study' | 'stats' }
   | { name: 'practice'; mode: PracticeRouteMode }
   | { name: 'unknown' };
@@ -30,6 +31,7 @@ export function parseRoute(pathname: string): Route {
   }
   if (parts.length === 1 && a === 'stats') return { name: 'stats' };
   if (parts.length === 1 && a === 'settings') return { name: 'settings' };
+  if (parts.length === 1 && a === 'get-more') return { name: 'get-more' };
   if (parts.length === 2 && a === 'practice' && (b === 'due' || b === 'new')) return { name: 'practice', mode: b };
   return { name: 'unknown' };
 }
@@ -39,6 +41,7 @@ export function pathFor(route: Route): string {
   switch (route.name) {
     case 'stats': return '/stats';
     case 'settings': return '/settings';
+    case 'get-more': return '/get-more';
     case 'practice': return `/practice/${route.mode}`;
     case 'rep': return `${HOME_PATH}/${encodeURIComponent(route.id)}${route.mode === 'study' ? '/study' : route.mode === 'stats' ? '/stats' : ''}`;
     default: return HOME_PATH;

@@ -684,3 +684,12 @@ p.small, span.small { font-size: 0.85rem; }
 .offline-progreso .repaso-barra { display: block; min-width: 96px; margin-top: 2px; }
 .offline-progreso .repaso-barra > span { display: block; height: 100%; background: currentColor; opacity: 1; border-radius: 2px; }
 .offline-por-subir { display: block; font-size: 0.7rem; opacity: 0.8; }
+
+/* Conseguir más repertorios */
+.get-more { display: grid; gap: 16px; }
+.get-more h2, .get-more h3, .get-more p { margin: 0; }
+.get-more .today-section { display: grid; gap: 12px; }
+.get-more-links { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.get-more-promo { background: var(--surface-2); }
+.get-more-promo p { color: var(--ink); font-weight: 600; }
+.get-more-links a { font-weight: 700; }

@@ -20,6 +20,7 @@ import type { PracticeItem, PracticeMode } from './components/Today';
 import { Practice } from './components/Practice';
 import { Cuentas } from './components/Cuentas';
 import { Stats } from './components/Stats';
+import { GetMore } from './components/GetMore';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
@@ -53,7 +54,7 @@ export default function App() {
   const [studyingInside, setStudyingInside] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [local, setLocal] = useState(false);
-  const view: View = route.name === 'stats' ? 'stats' : route.name === 'settings' ? 'settings' : 'reps';
+  const view: View = route.name === 'stats' ? 'stats' : route.name === 'settings' ? 'settings' : route.name === 'get-more' ? 'more' : 'reps';
   const [practice, setPractice] = useState<{ mode: PracticeMode; queue: PracticeItem[]; newQueue?: PracticeItem[] } | null>(null);
   const [feedback, setFeedback] = useState(false);
   const [stale, setStale] = useState<string | null>(null);
@@ -208,6 +209,7 @@ export default function App() {
           {route.name === 'stats' && <Stats onTrainAt={(id, epd) => { void openRepertoire(id, 'study', epd); }}
             onPractice={startPractice}
             onGoReps={() => go('reps')} onGoSettings={() => go('settings')} />}
+          {route.name === 'get-more' && <GetMore />}
           {route.name === 'settings' && <Settings session={session} onFeedback={() => setFeedback(true)} />}
           {route.name === 'rep' && !showOpen && <Skeleton kind="cards" />}
           {showOpen && open && (
@@ -237,11 +239,12 @@ export default function App() {
   );
 }
 
-type View = 'reps' | 'stats' | 'settings';
-const SECTION_PATH: Record<View, string> = { reps: HOME_PATH, stats: pathFor({ name: 'stats' }), settings: pathFor({ name: 'settings' }) };
-const SECTIONS: { view: View; label: 'nav.repertorios' | 'nav.estadisticas' | 'nav.ajustes'; icon: IconName }[] = [
+type View = 'reps' | 'stats' | 'more' | 'settings';
+const SECTION_PATH: Record<View, string> = { reps: HOME_PATH, stats: pathFor({ name: 'stats' }), more: pathFor({ name: 'get-more' }), settings: pathFor({ name: 'settings' }) };
+const SECTIONS: { view: View; label: 'nav.repertorios' | 'nav.estadisticas' | 'nav.conseguir' | 'nav.ajustes'; icon: IconName }[] = [
   { view: 'reps', label: 'nav.repertorios', icon: 'book' },
   { view: 'stats', label: 'nav.estadisticas', icon: 'chart' },
+  { view: 'more', label: 'nav.conseguir', icon: 'download' },
   { view: 'settings', label: 'nav.ajustes', icon: 'gear' },
 ];
 
