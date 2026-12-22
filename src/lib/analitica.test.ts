@@ -11,6 +11,8 @@ describe('ruta enviada a la analítica', () => {
     ['/repertoires/Mi%20repertorio%20secreto', '/repertoires/:id'],
     ['/stats', '/stats'],
     ['/settings', '/settings'],
+    ['/privacidad', '/privacidad'],
+    ['/aviso-legal', '/aviso-legal'],
     ['/practice/due', '/practice/due'],
     ['/practice/new', '/practice/new'],
     ['/', '/desconocida'],

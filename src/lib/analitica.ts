@@ -10,6 +10,8 @@ export function rutaParaAnalitica(pathname: string): string {
     case 'reps': return '/repertoires';
     case 'stats': return '/stats';
     case 'settings': return '/settings';
+    case 'privacy': return '/privacidad';
+    case 'legal': return '/aviso-legal';
     case 'practice': return `/practice/${r.mode}`;
     case 'rep': return r.mode ? `/repertoires/:id/${r.mode}` : '/repertoires/:id';
     default: return '/desconocida';
