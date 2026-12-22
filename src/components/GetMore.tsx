@@ -120,6 +120,7 @@ export function GetMore() {
             <Avatar name={p.name} photo={p.photo} size="sm" decorative />{p.brand}
             {featured && <span className="get-more-dest">{t('conseguir.destacado')}</span>}
           </p>
+          <span className={`badge ${c.color}`}>{t(c.color === 'white' ? 'conseguir.blancas' : 'conseguir.negras')}</span>
           {c.curso && <p className="get-more-curso">{t('conseguir.delCurso', { curso: c.curso, autor: p.name.split(' ')[0] })}</p>}
           <h3><Icon name="book" />{c.title}</h3>
           <p>{c.description}</p>
