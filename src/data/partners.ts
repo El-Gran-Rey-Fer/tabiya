@@ -26,6 +26,9 @@ export interface PartnerLink {
 
 export interface Partner {
   id: string;
+  /** Marca con la que se ve en la pantalla (canal o academia). Es también el nombre del filtro */
+  brand: string;
+  /** Persona que da los cursos */
   name: string;
   /** Foto (ruta o URL https). Sin foto se muestran las iniciales */
   photo?: string;
@@ -38,11 +41,15 @@ export interface Partner {
 
 export const LICHESS_STUDY_URL = 'https://lichess.org/study';
 
+/** Fuente de los estudios de Lichess (no es un partner: es el buscador, en su propia tarjeta) */
+export const LICHESS_SOURCE = 'lichess';
+
 export const studyUrl = (study: string) => `${LICHESS_STUDY_URL}/${study}`;
 
 export const PARTNERS: Partner[] = [
   {
     id: 'andres-guerrero',
+    brand: 'Ajedrez Guerrero',
     name: 'Andrés Guerrero',
     photo: '/andres-guerrero.jpg',
     freeTitle: 'Repertorios gratuitos',

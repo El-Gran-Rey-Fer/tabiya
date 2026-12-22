@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseFen } from 'chessops/fen';
-import { PARTNERS } from './partners';
+import { LICHESS_SOURCE, PARTNERS } from './partners';
 
 const courses = PARTNERS.flatMap((p) => p.courses);
 
@@ -32,6 +32,11 @@ describe('partners', () => {
       expect(c.fen, c.title).toBeDefined();
       expect(parseFen(c.fen!).isOk, c.title).toBe(true);
     }
+  });
+
+  it('cada partner tiene marca y no choca con la fuente de Lichess', () => {
+    for (const p of PARTNERS) expect(p.brand.trim().length, p.id).toBeGreaterThan(0);
+    expect(PARTNERS.some((p) => p.id === LICHESS_SOURCE)).toBe(false);
   });
 
   it('la partida de la India de Rey no está', () => {

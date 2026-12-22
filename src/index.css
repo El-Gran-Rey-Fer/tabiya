@@ -705,3 +705,10 @@ p.small, span.small { font-size: 0.85rem; }
 .get-more-curso { font-size: 0.85rem; color: var(--muted); }
 .get-more-group { display: grid; gap: 10px; }
 .get-more-group h4 { margin: 0; font-size: 0.95rem; color: var(--muted); }
+.get-more { max-width: 1040px; width: 100%; margin: 0 auto; gap: 20px; }
+.get-more-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.get-more-chip { min-height: 36px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--ink); font-weight: 600; font-size: 0.9rem; }
+.get-more-chip[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); }
+.get-more-avatar.sm { width: 24px; height: 24px; font-size: 0.65rem; }
+.get-more-by { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+@media (min-width: 900px) { .get-more-group .welcome-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
