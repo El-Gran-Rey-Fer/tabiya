@@ -6,14 +6,15 @@ import { LICHESS_SOURCE, LICHESS_STUDY_URL, PARTNERS, studyUrl, type Partner, ty
 import { fetchLichessStudy } from '../lib/gamesStore';
 import { alreadyImported, planStudyImport } from '../lib/partnerImport';
 import {
-  APERTURAS, EMPTY_FILTER, aperturaActiva, countWith, featuredPartnerId, filterCourses, hasFilters, isDisabled,
-  onlyLichess, showLichessCard, toggleApertura, toggleColor, toggleCreator, type FilterState,
+  APERTURAS, EMPTY_FILTER, aperturaActiva, countWith, featuredPartnerId, filterCourses, isDisabled,
+  onlyLichess, showLichessCard, toggleApertura, toggleColor, type FilterState,
 } from '../lib/getMoreFilter';
 import { listRepertoires, saveRepertoire } from '../lib/store';
 import { needsOnline, useOnline } from '../lib/useOnline';
 
-/** Creadores del desplegable: un botón por partner y otro para Lichess (que no es un curso). */
-const CREADORES = [...PARTNERS.map((p) => ({ id: p.id, label: p.brand })), { id: LICHESS_SOURCE, label: 'Lichess' }];
+/** Pestaña "Todos": ningún creador marcado. El resto son un partner o Lichess (que no es un curso). */
+const TODOS = 'todos';
+const LICHESS_LOGO = '/lichess-logo.png';
 
 /** Texto de cada opción de Apertura */
 const APERTURA_TEXTO = {
@@ -37,6 +38,26 @@ function Avatar({ name, photo, size, decorative }: { name: string; photo?: strin
   );
 }
 
+/** Cabecera de un creador: foto, nombre y sus enlaces grandes (academia, cursos). */
+function CabeceraCreador({ p }: { p: Partner }) {
+  return (
+    <header className="welcome-card get-more-cabecera">
+      <div className="get-more-author">
+        <Avatar name={p.name} photo={p.photo} size="lg" decorative />
+        <div>
+          <p className="get-more-name">{p.brand}</p>
+          <h3>{p.name}</h3>
+        </div>
+      </div>
+      <div className="get-more-botones">
+        {p.promo.links.map((l) => (
+          <a key={l.url} className="get-more-boton" href={l.url} target="_blank" rel="noopener noreferrer">{l.label} →</a>
+        ))}
+      </div>
+    </header>
+  );
+}
+
 /** Conseguir repertorios: un catálogo con filtros de búsqueda, color, apertura y creador. Estudios a un toque. */
 export function GetMore() {
   const { t } = useTranslation();
@@ -46,7 +67,7 @@ export function GetMore() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ study: string; message: string } | null>(null);
   const [filter, setFilter] = useState<FilterState>(EMPTY_FILTER);
-  const [panel, setPanel] = useState<'apertura' | 'creador' | null>(null);
+  const [panel, setPanel] = useState<'apertura' | null>(null);
 
   const refresh = useCallback(() => {
     listRepertoires({ onFresh: (l) => setNames(l.map((r) => r.name)) }).then((l) => setNames(l.map((r) => r.name))).catch(() => undefined);
@@ -73,9 +94,21 @@ export function GetMore() {
   const hits = filterCourses(PARTNERS, filter);
   const destacado = featuredPartnerId(PARTNERS, filter, hits);
   const set = (patch: Partial<FilterState>) => setFilter((s) => ({ ...s, ...patch }));
-  const togglePanel = (p: 'apertura' | 'creador') => setPanel(panel === p ? null : p);
-  const conPartner = PARTNERS.filter((p) => hits.some((h) => h.partner.id === p.id));
+  const togglePanel = () => setPanel(panel === 'apertura' ? null : 'apertura');
+
+  // Un solo creador a la vez: la pestaña elegida. Sin elegir, la cabecera destacada si tiene resultados.
+  const creadorElegido = filter.creators.length === 1 ? filter.creators[0] : null;
+  const partnerId = creadorElegido ?? destacado;
+  const cabecera = partnerId && partnerId !== LICHESS_SOURCE ? PARTNERS.find((p) => p.id === partnerId) : undefined;
+  const elegirCreador = (id: string) => setFilter((s) => ({ ...s, creators: id === TODOS ? [] : [id] }));
+  const otrosFiltros = filter.query.trim() !== '' || filter.color !== null || filter.firstMove !== null;
   const fmTexto = (fm: NonNullable<FilterState['firstMove']>) => (fm === 'e4' ? '1.e4' : fm === 'd4' ? '1.d4' : t('conseguir.apOtras'));
+
+  const pestanas = [
+    { id: TODOS, label: t('conseguir.todos'), photo: undefined, count: undefined },
+    ...PARTNERS.map((p) => ({ id: p.id, label: p.brand, photo: p.photo, count: countWith(PARTNERS, filter, { creators: [p.id] }) })),
+    { id: LICHESS_SOURCE, label: 'Lichess', photo: LICHESS_LOGO, count: undefined },
+  ];
 
   function courseCard(p: Partner, c: PartnerCourse, featured: boolean) {
     const have = alreadyImported(c.title, names);
@@ -125,11 +158,8 @@ export function GetMore() {
             </button>
           );
         })}
-        <button type="button" className="get-more-chip" aria-expanded={panel === 'apertura'} aria-controls="get-more-apertura" onClick={() => togglePanel('apertura')}>
+        <button type="button" className="get-more-chip" aria-expanded={panel === 'apertura'} aria-controls="get-more-apertura" onClick={togglePanel}>
           {t('conseguir.apertura')} <span aria-hidden="true">▾</span>
-        </button>
-        <button type="button" className="get-more-chip" aria-expanded={panel === 'creador'} aria-controls="get-more-creador" onClick={() => togglePanel('creador')}>
-          {t('conseguir.creador')} <span aria-hidden="true">▾</span>
         </button>
       </div>
       {panel === 'apertura' && (
@@ -146,28 +176,7 @@ export function GetMore() {
           })}
         </div>
       )}
-      {panel === 'creador' && (
-        <div id="get-more-creador" className="get-more-panel" role="group" aria-label={t('conseguir.creador')}>
-          {CREADORES.map((c) => {
-            const active = filter.creators.includes(c.id);
-            if (c.id === LICHESS_SOURCE) {
-              return (
-                <button key={c.id} type="button" className="get-more-option" aria-pressed={active} onClick={() => setFilter((s) => toggleCreator(s, c.id))}>
-                  {c.label}
-                </button>
-              );
-            }
-            const count = countWith(PARTNERS, filter, { creators: [c.id] });
-            return (
-              <button key={c.id} type="button" className="get-more-option" aria-pressed={active} disabled={isDisabled(count, active)}
-                onClick={() => setFilter((s) => toggleCreator(s, c.id))}>
-                {c.label} <span className="get-more-n">{count}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {hasFilters(filter) && (
+      {otrosFiltros && (
         <div className="get-more-activos" aria-label={t('conseguir.filtrosActivos')}>
           {filter.query.trim() !== '' && (
             <button type="button" className="get-more-chip activo" onClick={() => set({ query: '' })}>“{filter.query.trim()}” <span aria-hidden="true">✕</span></button>
@@ -180,50 +189,57 @@ export function GetMore() {
           {filter.firstMove && (
             <button type="button" className="get-more-chip activo" onClick={() => set({ firstMove: null })}>{fmTexto(filter.firstMove)} <span aria-hidden="true">✕</span></button>
           )}
-          {filter.creators.map((id) => (
-            <button key={id} type="button" className="get-more-chip activo" onClick={() => set({ creators: filter.creators.filter((x) => x !== id) })}>
-              {CREADORES.find((c) => c.id === id)?.label ?? id} <span aria-hidden="true">✕</span>
-            </button>
-          ))}
-          <button type="button" className="get-more-borrar" onClick={() => setFilter(EMPTY_FILTER)}>{t('conseguir.borrarFiltros')}</button>
+          <button type="button" className="get-more-borrar" onClick={() => set({ query: '', color: null, firstMove: null })}>{t('conseguir.borrarFiltros')}</button>
         </div>
       )}
       <p className="get-more-count" aria-live="polite">{t('conseguir.resultados', { count: hits.length })}</p>
-      {hits.length > 0 && (
-        <div className="get-more-list">{hits.map((h) => courseCard(h.partner, h.course, destacado === h.partner.id))}</div>
-      )}
-      {hits.length === 0 && !onlyLichess(filter) && (
-        <div className="welcome-card get-more-vacio">
-          <p>{t('conseguir.sinResultados')}</p>
-          <p className="get-more-links">
-            <button type="button" onClick={() => setFilter(EMPTY_FILTER)}>{t('conseguir.borrarFiltros')}</button>
-            {!showLichessCard(filter) && <a href={LICHESS_STUDY_URL} target="_blank" rel="noopener noreferrer">{t('conseguir.masEnlace')}</a>}
-          </p>
+      <div className="get-more-cuerpo">
+        <div className="get-more-creadores" role="group" aria-label={t('conseguir.creador')}>
+          {pestanas.map((c) => {
+            const active = c.id === TODOS ? filter.creators.length === 0 : filter.creators.includes(c.id);
+            return (
+              <button key={c.id} type="button" className="get-more-creador" aria-pressed={active}
+                disabled={c.count !== undefined && isDisabled(c.count, active)} onClick={() => elegirCreador(c.id)}>
+                {c.photo && <Avatar name={c.label} photo={c.photo} size="sm" decorative />}
+                <span>{c.label}</span>
+                {c.count !== undefined && <span className="get-more-n">{c.count}</span>}
+              </button>
+            );
+          })}
         </div>
-      )}
-      {conPartner.map((p) => (
-        <div key={p.id} className="welcome-card get-more-promo">
-          <p>{p.promo.text}</p>
-          <span className="get-more-links">
-            {p.promo.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
-          </span>
-        </div>
-      ))}
-      {showLichessCard(filter) && (
-        <section className="get-more-fuente" aria-labelledby="lichess-fuente">
-          <header className="get-more-author">
-            <Avatar name="Lichess" size="lg" decorative />
-            <div>
-              <p className="get-more-name">Lichess</p>
-              <h3 id="lichess-fuente">{t('conseguir.masTitulo')}</h3>
+        <div className="get-more-principal">
+          {cabecera && <CabeceraCreador p={cabecera} />}
+          {hits.length > 0 && (
+            <div className="get-more-list">{hits.map((h) => courseCard(h.partner, h.course, destacado === h.partner.id))}</div>
+          )}
+          {hits.length === 0 && !onlyLichess(filter) && (
+            <div className="welcome-card get-more-vacio">
+              <p>{t('conseguir.sinResultados')}</p>
+              <p className="get-more-links">
+                <button type="button" onClick={() => setFilter(EMPTY_FILTER)}>{t('conseguir.borrarFiltros')}</button>
+                {!showLichessCard(filter) && <a href={LICHESS_STUDY_URL} target="_blank" rel="noopener noreferrer">{t('conseguir.masEnlace')}</a>}
+              </p>
             </div>
-          </header>
-          <div className="welcome-card">
-            <p className="muted">{t('conseguir.masTexto')}</p>
-            <p><a href={LICHESS_STUDY_URL} target="_blank" rel="noopener noreferrer">{t('conseguir.masEnlace')}</a></p>
-          </div>
-        </section>
-      )}
+          )}
+          {showLichessCard(filter) && (
+            <section className="get-more-fuente" aria-labelledby="lichess-fuente">
+              <header className="welcome-card get-more-cabecera">
+                <div className="get-more-author">
+                  <Avatar name="Lichess" photo={LICHESS_LOGO} size="lg" decorative />
+                  <div>
+                    <p className="get-more-name">Lichess</p>
+                    <h3 id="lichess-fuente">{t('conseguir.masTitulo')}</h3>
+                  </div>
+                </div>
+                <div className="get-more-botones">
+                  <a className="get-more-boton" href={LICHESS_STUDY_URL} target="_blank" rel="noopener noreferrer">{t('conseguir.buscarLichess')}</a>
+                </div>
+              </header>
+              <p className="muted">{t('conseguir.masTexto')}</p>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

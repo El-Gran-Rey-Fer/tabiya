@@ -1,16 +1,34 @@
-// Conseguir más repertorios: tiene su dirección, sale en la navegación, enseña los 6 estudios de Andrés y sus filtros.
+// Conseguir más repertorios: tiene su dirección, sale en la navegación, enseña los 6 estudios de Andrés, sus pestañas de creador y sus filtros.
 import { test, expect, type Page } from '@playwright/test';
 
 const cards = (page: Page) => page.getByTestId('curso');
 const boton = (page: Page, nombre: string) => page.getByRole('button', { name: nombre, exact: false }).first();
 
-test('/get-more enseña las 6 tarjetas de Andrés, su promoción y el enlace a Lichess', async ({ page }) => {
+test('/get-more enseña las 6 tarjetas de Andrés, su cabecera con los enlaces grandes', async ({ page }) => {
   await page.goto('/get-more');
   await expect(page.getByRole('heading', { name: 'Conseguir repertorios' })).toBeVisible();
   await expect(cards(page)).toHaveCount(6);
   const links = page.locator('a[href="https://www.ajedrezguerrero.com/academia"], a[href="https://www.ajedrezguerrero.com/cursos"]');
   await expect(links).toHaveCount(2);
-  await expect(page.locator('a[href="https://lichess.org/study"]')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Academia →' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Cursos →' })).toBeVisible();
+});
+
+test('la pestaña Lichess enseña su bloque y el enlace a Lichess', async ({ page }) => {
+  await page.goto('/get-more');
+  await page.getByRole('button', { name: 'Lichess', exact: true }).click();
+  await expect(cards(page)).toHaveCount(0);
+  await expect(page.locator('a[href="https://lichess.org/study"]').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Buscar en Lichess →' })).toBeVisible();
+  await page.getByRole('button', { name: 'Todos', exact: true }).click();
+  await expect(cards(page)).toHaveCount(6);
+});
+
+test('la pestaña de Ajedrez Guerrero deja solo sus tarjetas', async ({ page }) => {
+  await page.goto('/get-more');
+  await page.getByRole('button', { name: 'Ajedrez Guerrero' }).click();
+  await expect(cards(page)).toHaveCount(6);
+  await expect(page.getByRole('heading', { name: 'Andrés Guerrero' })).toBeVisible();
 });
 
 test('la navegación lleva a /get-more', async ({ page }) => {
@@ -36,14 +54,10 @@ test('la búsqueda sin tildes encuentra la Española', async ({ page }) => {
   await expect(page.getByText('Cómo enfrentar la Apertura Española')).toBeVisible();
 });
 
-test('solo Lichess quita tarjetas y destacado, y Borrar filtros vuelve a 6', async ({ page }) => {
+test('en 360 px la página no tiene scroll horizontal', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/get-more');
-  await expect(page.getByText('Destacado').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Creador' }).click();
-  await page.getByRole('button', { name: 'Lichess' }).click();
-  await expect(cards(page)).toHaveCount(0);
-  await expect(page.getByText('Destacado')).toHaveCount(0);
-  await expect(page.locator('a[href="https://lichess.org/study"]')).toBeVisible();
-  await page.getByRole('button', { name: 'Borrar filtros' }).first().click();
   await expect(cards(page)).toHaveCount(6);
+  const ancho = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(ancho).toBeLessThanOrEqual(360);
 });

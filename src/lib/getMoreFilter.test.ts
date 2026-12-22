@@ -112,7 +112,7 @@ describe('filtros de Conseguir repertorios', () => {
     expect(showLichessCard(s)).toBe(true);
     expect(onlyLichess(s)).toBe(true);
     expect(showLichessCard(toggleCreator(EMPTY_FILTER, ANDRES))).toBe(false);
-    expect(showLichessCard(EMPTY_FILTER)).toBe(true);
+    expect(showLichessCard(EMPTY_FILTER)).toBe(false);
   });
 });
 

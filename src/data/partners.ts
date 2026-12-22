@@ -68,8 +68,8 @@ export const PARTNERS: Partner[] = [
     promo: {
       text: '¿Más cursos de Andrés?',
       links: [
-        { label: 'Academia de Andrés', url: 'https://www.ajedrezguerrero.com/academia' },
-        { label: 'Cursos de Andrés', url: 'https://www.ajedrezguerrero.com/cursos' },
+        { label: 'Academia', url: 'https://www.ajedrezguerrero.com/academia' },
+        { label: 'Cursos', url: 'https://www.ajedrezguerrero.com/cursos' },
       ],
     },
     courses: [

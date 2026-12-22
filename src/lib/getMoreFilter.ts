@@ -105,8 +105,8 @@ export function featuredPartnerId(partners: Partner[], s: FilterState, hits: Hit
   return hits.some((h) => h.partner.id === id) ? id : null;
 }
 
-/** La tarjeta de Lichess sale si no hay creadores marcados o si Lichess está marcado */
-export const showLichessCard = (s: FilterState) => s.creators.length === 0 || s.creators.includes(LICHESS_SOURCE);
+/** El bloque de Lichess sale solo en su pestaña (en Todos ya está la columna de creadores) */
+export const showLichessCard = (s: FilterState) => s.creators.includes(LICHESS_SOURCE);
 
 /** Solo Lichess marcado: sin cursos y sin aviso de vacío */
 export const onlyLichess = (s: FilterState) => s.creators.length > 0 && s.creators.every((id) => id === LICHESS_SOURCE);
