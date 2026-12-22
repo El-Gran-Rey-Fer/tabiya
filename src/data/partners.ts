@@ -44,6 +44,7 @@ export const PARTNERS: Partner[] = [
   {
     id: 'andres-guerrero',
     name: 'Andrés Guerrero',
+    photo: '/andres-guerrero.jpg',
     freeTitle: 'Repertorios gratuitos',
     promo: {
       text: '¿Más cursos de Andrés?',
