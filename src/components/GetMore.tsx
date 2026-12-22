@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from './Icon';
+import { StaticBoard } from './MiniBoard';
 import { LICHESS_STUDY_URL, PARTNERS, studyUrl, type PartnerCourse } from '../data/partners';
 import { fetchLichessStudy } from '../lib/gamesStore';
 import { alreadyImported, planStudyImport } from '../lib/partnerImport';
 import { listRepertoires, saveRepertoire } from '../lib/store';
 import { needsOnline, useOnline } from '../lib/useOnline';
 
-/** Conseguir más repertorios: estudios gratuitos de partners que se añaden con un toque, y dónde buscar más. */
+/** Iniciales para el círculo de la cabecera cuando no hay foto. */
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+/** Conseguir repertorios: estudios gratuitos de partners que se añaden con un toque, y dónde buscar más. */
 export function GetMore() {
   const { t } = useTranslation();
   const online = useOnline();
@@ -44,7 +48,15 @@ export function GetMore() {
       <p className="muted">{t('conseguir.intro')}</p>
       {PARTNERS.map((p) => (
         <section key={p.id} className="today-section" aria-labelledby={`partner-${p.id}`}>
-          <h3 id={`partner-${p.id}`}>{p.freeTitle}</h3>
+          <header className="get-more-author">
+            <span className="get-more-avatar" aria-hidden={p.photo ? undefined : true}>
+              {p.photo ? <img src={p.photo} alt={p.name} /> : initials(p.name)}
+            </span>
+            <div>
+              <p className="get-more-name">{p.name}</p>
+              <h3 id={`partner-${p.id}`}>{p.freeTitle}</h3>
+            </div>
+          </header>
           <div className="welcome-card get-more-promo">
             <p>{p.promo.text}</p>
             <span className="get-more-links">
@@ -56,6 +68,9 @@ export function GetMore() {
               const have = alreadyImported(c.title, names);
               return (
                 <div key={c.study} className="welcome-card" data-testid="curso">
+                  {c.fen && <div className="get-more-board"><StaticBoard fen={c.fen} orientation={c.color === 'black' ? 'black' : 'white'} /></div>}
+                  {c.color && <span className={`badge ${c.color}`}>{t(c.color === 'black' ? 'conseguir.negras' : 'conseguir.blancas')}</span>}
+                  {c.curso && <p className="get-more-curso">{t('conseguir.delCurso', { curso: c.curso, autor: p.name.split(' ')[0] })}</p>}
                   <h3><Icon name="book" />{c.title}</h3>
                   <p>{c.description}</p>
                   <p><a href={studyUrl(c.study)} target="_blank" rel="noopener noreferrer">{t('conseguir.verEstudio')}</a></p>

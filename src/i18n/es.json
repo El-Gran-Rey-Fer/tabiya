@@ -18,11 +18,14 @@
     "hoy": "Hoy",
     "repertorios": "Repertorios",
     "estadisticas": "Estadísticas",
-    "conseguir": "Conseguir más",
+    "conseguir": "Conseguir repertorios",
     "ajustes": "Ajustes"
   },
   "conseguir": {
-    "titulo": "Conseguir más repertorios",
+    "titulo": "Conseguir repertorios",
+    "blancas": "Blancas",
+    "negras": "Negras",
+    "delCurso": "Del curso {{curso}} de {{autor}}",
     "intro": "Repertorios listos para añadir a los tuyos con un toque.",
     "anadir": "Añadir a mis repertorios",
     "anadiendo": "Añadiendo…",

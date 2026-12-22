@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseFen } from 'chessops/fen';
 import { PARTNERS } from './partners';
 
 const courses = PARTNERS.flatMap((p) => p.courses);
@@ -23,6 +24,14 @@ describe('partners', () => {
       for (const l of p.promo.links) expect(l.url).toMatch(/^https:\/\//);
     }
     expect(JSON.stringify(PARTNERS).includes('—')).toBe(false);
+  });
+
+  it('cada curso tiene color y una posición (FEN) válida para su mini tablero', () => {
+    for (const c of courses) {
+      expect(c.color, c.title).toBeDefined();
+      expect(c.fen, c.title).toBeDefined();
+      expect(parseFen(c.fen!).isOk, c.title).toBe(true);
+    }
   });
 
   it('la partida de la India de Rey no está', () => {
