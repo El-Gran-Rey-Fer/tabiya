@@ -26,16 +26,18 @@
     "blancas": "Blancas",
     "negras": "Negras",
     "delCurso": "Del curso {{curso}} de {{autor}}",
-    "intro": "Repertorios listos para añadir a los tuyos con un toque.",
-    "anadir": "Añadir a mis repertorios",
+    "intro": "Añádelos a tus repertorios con un toque.",
+    "conBlancas": "Con blancas",
+    "conNegras": "Con negras",
+    "anadir": "Añadir",
     "anadiendo": "Añadiendo…",
     "yaLo": "Ya lo tienes",
-    "verEstudio": "Ver estudio en Lichess",
+    "verEstudio": "Ver en Lichess →",
     "sinColor": "No se ha podido saber el color de este estudio. Añádelo desde Mis repertorios con su enlace.",
     "vacio": "Este estudio no tiene jugadas que se puedan añadir.",
     "masTitulo": "¿No te convencen?",
-    "masTexto": "Busca más en estudios de Lichess.",
-    "masEnlace": "Ir a estudios de Lichess"
+    "masTexto": "Más estudios en Lichess.",
+    "masEnlace": "Estudios en Lichess →"
   },
   "estadisticas": {
     "titulo": "Estadísticas",

@@ -63,13 +63,18 @@ export function GetMore() {
               {p.promo.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
             </span>
           </div>
+          {(['white', 'black'] as const).map((color) => {
+            const courses = p.courses.filter((c) => (c.color ?? 'white') === color);
+            if (courses.length === 0) return null;
+            return (
+          <div key={color} className="get-more-group">
+            <h4>{t(color === 'white' ? 'conseguir.conBlancas' : 'conseguir.conNegras')}</h4>
           <div className="welcome-cards">
-            {p.courses.map((c) => {
+            {courses.map((c) => {
               const have = alreadyImported(c.title, names);
               return (
                 <div key={c.study} className="welcome-card" data-testid="curso">
                   {c.fen && <div className="get-more-board"><StaticBoard fen={c.fen} orientation={c.color === 'black' ? 'black' : 'white'} /></div>}
-                  {c.color && <span className={`badge ${c.color}`}>{t(c.color === 'black' ? 'conseguir.negras' : 'conseguir.blancas')}</span>}
                   {c.curso && <p className="get-more-curso">{t('conseguir.delCurso', { curso: c.curso, autor: p.name.split(' ')[0] })}</p>}
                   <h3><Icon name="book" />{c.title}</h3>
                   <p>{c.description}</p>
@@ -84,6 +89,9 @@ export function GetMore() {
               );
             })}
           </div>
+          </div>
+            );
+          })}
         </section>
       ))}
       <section className="today-section">
