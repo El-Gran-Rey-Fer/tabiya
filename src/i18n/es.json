@@ -88,7 +88,6 @@
     "repasoAlDia": "Al día ✓",
     "repasoError": "No se pudo seguir. Se reintentará.",
     "ritmosCuentan": "Ritmos que cuentan",
-    "ritmosCuentanNota": "Cambiarlo no vuelve a procesar nada.",
     "notacionNota": "Cómo se escriben las jugadas en toda la app. Los PGN que exportas siguen en inglés, que es el estándar. Se guarda en este dispositivo."
   },
   "repertorio": {

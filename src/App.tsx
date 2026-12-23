@@ -338,7 +338,6 @@ function GamesReviewToggle() {
               {' '}{speedLabel(sp)}
             </label>
           ))}
-          <p className="muted" style={{ margin: 0 }}>{t('ajustes.ritmosCuentanNota')}</p>
         </fieldset>
       )}
       {study.gamesCountAsReview && <RepasoProgreso review={review} />}
