@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { supabase } from './supabase';
 import { eloPair, fingerprint, gamePositions, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
 import type { Color, Repertoire } from './repertoire';
-import { cardKey, gameFail, gameHit, grade, isNew, type CardRow } from './srs';
+import { cardKey, gameFail, gameHit, grade, isNew, postponed, type CardRow } from './srs';
 import { cached, cachedFast, flushReviews, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
 import { isNetworkError, queued } from './local';
 import { gameReview } from './gameReview';
@@ -306,6 +306,23 @@ export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards:
     cards.set(k, card);
     await saveReview(h.repId, card, { correct: true, source: 'game', responseMs: 0, at, gameSpeed: g.speed, id: await stableUuid(`${g.game_id}:ok:${h.repId}:${h.to}`) });
     touched++;
+    // Vale cualquiera: se aplazan tus otras jugadas de esa posición en los repertorios que tienen la jugada.
+    for (const { rep } of reps) {
+      if (rep.color !== g.user_color) continue;
+      const ours = (rep.moves.get(h.epd) ?? []).filter((m) => m.ours);
+      if (!ours.some((m) => m.to === h.to)) continue;
+      for (const m of ours) {
+        if (m.to === h.to) continue;
+        const key = cardKey(h.epd, m.to);
+        const other = cards.get(key);
+        // Repasada o vista después de la partida: no se toca.
+        if (newer(other) || (other?.seen && new Date(other.seen) >= at)) continue;
+        const later = postponed(other, card.due!);
+        if (!later) continue;
+        cards.set(key, later);
+        await saveReview(h.repId, later, { correct: true, source: 'game', responseMs: 0, at, log: false });
+      }
+    }
   }
   for (const f of failures) {
     const k = cardKey(f.epd, f.to);
