@@ -10,6 +10,8 @@ describe('rutas de la app', () => {
     ['/repertoires/abc-123/stats', { name: 'rep', id: 'abc-123', mode: 'stats' }],
     ['/stats', { name: 'stats' }],
     ['/settings', { name: 'settings' }],
+    ['/privacy', { name: 'privacy' }],
+    ['/legal', { name: 'legal' }],
     ['/practice/due', { name: 'practice', mode: 'due' }],
     ['/practice/new', { name: 'practice', mode: 'new' }],
   ];
@@ -25,7 +27,7 @@ describe('rutas de la app', () => {
   });
 
   it('la raíz y lo desconocido no son pantalla', () => {
-    for (const p of ['/', '/nada', '/repertoires/abc/otra', '/repertoires/abc/study/x', '/practice/otra', '/settings/x', '/repertoires/%E0%A4%A'])
+    for (const p of ['/', '/nada', '/repertoires/abc/otra', '/repertoires/abc/study/x', '/practice/otra', '/settings/x', '/privacy/x', '/legal/x', '/repertoires/%E0%A4%A'])
       expect(parseRoute(p)).toEqual({ name: 'unknown' });
   });
 

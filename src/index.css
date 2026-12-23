@@ -684,3 +684,15 @@ p.small, span.small { font-size: 0.85rem; }
 .offline-progreso .repaso-barra { display: block; min-width: 96px; margin-top: 2px; }
 .offline-progreso .repaso-barra > span { display: block; height: 100%; background: currentColor; opacity: 1; border-radius: 2px; }
 .offline-por-subir { display: block; font-size: 0.7rem; opacity: 0.8; }
+
+/* Páginas legales (privacidad y aviso legal): texto corrido, sin sesión. */
+.legal { max-width: 680px; margin: 0 auto; padding: 16px; display: grid; gap: 18px; line-height: 1.55; }
+.legal-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.legal article { display: grid; gap: 14px; }
+.legal h1 { margin: 0; font-size: 1.6rem; }
+.legal h2 { margin: 8px 0 0; font-size: 1.05rem; }
+.legal p, .legal ul { margin: 0; }
+.legal ul { padding-left: 20px; display: grid; gap: 6px; }
+.legal-otra { margin-top: 12px; }
+.legal-enlaces, .login-legal { font-size: 0.9rem; }
+.login-legal { margin: 0; }
