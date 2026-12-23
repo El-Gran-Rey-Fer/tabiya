@@ -6,12 +6,13 @@ import { useSyncExternalStore } from 'react';
 import { supabase } from './supabase';
 import { eloPair, fingerprint, gamePositions, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
 import type { Color, Repertoire } from './repertoire';
-import { cardKey, extendFromHistory, gameFail, gameHit, grade, isNew, type CardRow, type HistoryDay } from './srs';
+import { cardKey, gameFail, gameHit, grade, isNew, type CardRow } from './srs';
 import { cached, cachedFast, flushReviews, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
 import { isNetworkError, localUser, queued } from './local';
 import { gameReview } from './gameReview';
 import { readGamesCountAsReview } from './useStudySettings';
 import { EXIT_BATCH_START, isStatementTimeout, reduceExitBatch } from './exitBatch';
+import { extendFromHistory, type HistoryDay } from './srs';
 
 function db() {
   if (!supabase) throw new Error(t('errores.sinSupabase'));
