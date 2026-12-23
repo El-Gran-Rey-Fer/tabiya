@@ -1,13 +1,8 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HOME_PATH, LEGAL_PATH, navigate, PRIVACY_PATH } from '../lib/route';
 
 export type PaginaLegal = 'privacy' | 'legal';
-
-const SECCIONES: Record<PaginaLegal, string[]> = {
-  privacy: ['responsable', 'datos', 'proveedores', 'derechos'],
-  legal: ['titular', 'licencia', 'garantias', 'ley'],
-};
 
 /** Clic normal: se navega sin recargar. Con Ctrl, Shift o el botón central se deja al navegador (otra pestaña). */
 function irA(path: string) {
@@ -25,28 +20,13 @@ export function EnlaceLegal({ pagina }: { pagina: PaginaLegal }) {
   return <a href={path} onClick={irA(path)}>{t(pagina === 'privacy' ? 'legal.enlacePrivacidad' : 'legal.enlaceAviso')}</a>;
 }
 
-/** Un texto por líneas: las que empiezan por "• " forman una lista; el resto, párrafos. */
-function Parrafos({ texto }: { texto: string }) {
-  const bloques: ReactNode[] = [];
-  let lista: string[] = [];
-  const cerrarLista = () => {
-    if (lista.length) bloques.push(<ul key={bloques.length}>{lista.map((l, i) => <li key={i}>{l}</li>)}</ul>);
-    lista = [];
-  };
-  for (const linea of texto.split('\n')) {
-    if (linea.startsWith('• ')) lista.push(linea.slice(2));
-    else if (linea.trim()) { cerrarLista(); bloques.push(<p key={bloques.length}>{linea}</p>); }
-  }
-  cerrarLista();
-  return <>{bloques}</>;
-}
-
-/** Política de privacidad o aviso legal: páginas públicas, con su propia dirección. */
+/** Política de privacidad o aviso legal: páginas públicas, muy cortas, sin desplazamiento en móvil. */
 export function PaginaLegalView({ pagina }: { pagina: PaginaLegal }) {
   const { t } = useTranslation();
   const ns = pagina === 'privacy' ? 'legal.privacidad' : 'legal.aviso';
-  // Las claves se forman con la sección; el tipado de t() no lo admite, así que se rebaja a texto.
+  // Las claves se forman con la página; el tipado de t() no lo admite, así que se rebaja a texto.
   const tx = t as unknown as (clave: string) => string;
+  const parrafos = tx(`${ns}.texto`).split('\n');
   return (
     <div className="legal">
       <header className="legal-top">
@@ -54,14 +34,8 @@ export function PaginaLegalView({ pagina }: { pagina: PaginaLegal }) {
         <a href={HOME_PATH} onClick={irA(HOME_PATH)}>{t('legal.volver')}</a>
       </header>
       <article>
-        <h1>{pagina === 'privacy' ? t('legal.privacidad.titulo') : t('legal.aviso.titulo')}</h1>
-        <p className="muted">{pagina === 'privacy' ? t('legal.privacidad.fecha') : t('legal.aviso.fecha')}</p>
-        {SECCIONES[pagina].map((s) => (
-          <section key={s}>
-            <h2>{tx(`${ns}.${s}.titulo`)}</h2>
-            <Parrafos texto={tx(`${ns}.${s}.texto`)} />
-          </section>
-        ))}
+        <h1>{tx(`${ns}.titulo`)}</h1>
+        {parrafos.map((p, i) => <p key={i}>{p}</p>)}
         <p className="legal-otra">
           {pagina === 'privacy' ? <EnlaceLegal pagina="legal" /> : <EnlaceLegal pagina="privacy" />}
         </p>

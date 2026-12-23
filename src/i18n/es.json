@@ -777,43 +777,11 @@
     "enlaceAviso": "Aviso legal",
     "privacidad": {
       "titulo": "Política de privacidad",
-      "fecha": "Última actualización: 23 de diciembre de 2026",
-      "responsable": {
-        "titulo": "Responsable",
-        "texto": "El responsable es Fernando Barbas. Contacto: contact@tabiyachess.org."
-      },
-      "datos": {
-        "titulo": "Qué datos guardamos",
-        "texto": "Guardamos lo necesario para que la app funcione: tu correo, tus repertorios, tus partidas y tus ajustes, además de los comentarios que nos envías. No vendemos tus datos ni los usamos para publicidad."
-      },
-      "proveedores": {
-        "titulo": "Quién trata los datos",
-        "texto": "Supabase guarda los datos y Vercel sirve la web. Ambos pueden tratarlos en Estados Unidos y otros países fuera de Europa, con cláusulas contractuales tipo de la Comisión Europea."
-      },
-      "derechos": {
-        "titulo": "Tus derechos",
-        "texto": "Puedes pedirnos acceder a tus datos, corregirlos o borrarlos escribiendo a contact@tabiyachess.org. Si no estás conforme, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es)."
-      }
+      "texto": "Tabiya guarda tu correo de acceso, tus repertorios, tus partidas importadas y tu progreso, solo para que la app funcione.\nUsamos Supabase, Vercel y Google, que pueden tratar datos fuera de Europa.\nPara borrar tus datos o cualquier duda: contact@tabiyachess.org"
     },
     "aviso": {
       "titulo": "Aviso legal",
-      "fecha": "Última actualización: 23 de diciembre de 2026",
-      "titular": {
-        "titulo": "Titular",
-        "texto": "Tabiya es un proyecto de Fernando Barbas. Contacto: contact@tabiyachess.org."
-      },
-      "licencia": {
-        "titulo": "Código",
-        "texto": "El código es software libre, bajo la licencia AGPL-3.0-or-later, en github.com/El-Gran-Rey-Fer/tabiya."
-      },
-      "garantias": {
-        "titulo": "Sin garantías",
-        "texto": "La app se ofrece tal cual. Las jugadas y los repasos son orientativos."
-      },
-      "ley": {
-        "titulo": "Ley aplicable",
-        "texto": "Este sitio se rige por la legislación española."
-      }
+      "texto": "Tabiya es un proyecto gratuito, sin garantías.\nContacto: contact@tabiyachess.org"
     }
   }
 }

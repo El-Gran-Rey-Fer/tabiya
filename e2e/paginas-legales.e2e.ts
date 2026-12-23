@@ -36,3 +36,14 @@ test('desde Ajustes se llega a la privacidad y se vuelve a la app', async ({ pag
   await expect(page).toHaveURL(/\/repertoires$/);
   await expect(page.locator('.library').first()).toBeVisible();
 });
+
+test('las páginas legales caben en una pantalla de móvil, sin desplazamiento', async ({ page }) => {
+  await page.addInitScript((key) => sessionStorage.setItem(key, '1'), NO_AUTO);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const ruta of ['/privacy', '/legal']) {
+    await page.goto(ruta);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const desplazable = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight);
+    expect(desplazable).toBe(false);
+  }
+});
