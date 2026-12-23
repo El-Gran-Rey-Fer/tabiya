@@ -27,6 +27,15 @@ export function totalsLookup(
   return { unknown: false, totals: loaded.get(key) };
 }
 
+/** Suma de los totales de varias jugadas (de una misma posición), sin decir cuál. */
+export function sumTotals(list: Iterable<MoveTotals>): MoveTotals {
+  const sum: MoveTotals = { studyOk: 0, studyFail: 0, gameOk: 0, gameFail: 0 };
+  for (const t of list) {
+    sum.studyOk += t.studyOk; sum.studyFail += t.studyFail; sum.gameOk += t.gameOk; sum.gameFail += t.gameFail;
+  }
+  return sum;
+}
+
 /**
  * Línea de "has llegado X veces, aciertas Y %" tras responder: los mismos datos que la ficha de la jugada
  * (con partidas si están encendidas). Sin totales o sin ninguna vez, null: no se muestra nada.

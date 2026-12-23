@@ -6,7 +6,7 @@ import { GamePanel } from './GamePanel';
 import { boardMove, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
 import { cardKey, grade, previewed, type CardRow } from '../lib/srs';
 import { loadCards, loadMoveTotalsFor, saveReview } from '../lib/store';
-import { answerCountView } from '../lib/positionStatsView';
+import { answerCountView, sumTotals } from '../lib/positionStatsView';
 import { buildPlan, canonical, continueLine, counts, firstNew, marksOf, nextTarget, reachOf, reviewAhead, postponedOthers, stepDelay, STEP_NORMAL_MS, type Plan, type PlanOptions } from '../lib/study';
 import { type TreeNode, buildTree, pathTo } from '../lib/tree';
 import { MIN_SHARE_OPTIONS, useStudySettings, type StudyLimit } from '../lib/useStudySettings';
@@ -74,9 +74,8 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   const [preview, setPreview] = useState(false);
   // `plan`: posiciones cuyas notas se enseñan junto al aviso (la de la pregunta y la que sigue a la jugada correcta).
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string; plan?: { from: string; to?: string } } | null>(null);
-  // Veces que has llegado a la jugada respondida y tu % (se pide tras responder; null = no mostrar).
-  const [answerCount, setAnswerCount] = useState<{ ok: number; total: number; pct: number } | null>(null);
-  const answerSeq = useRef(0);
+  // Veces que has llegado a la posición de la pregunta y tu % (se pide al verla; null = no mostrar).
+  const [positionCount, setPositionCount] = useState<{ epd: string; ok: number; total: number; pct: number } | null>(null);
   useEffect(() => { if (feedback) play(feedback.ok ? 'correct' : 'wrong'); }, [feedback]);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0); // recoloca el tablero tras una jugada no válida
@@ -151,6 +150,18 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
 
   const node = tree.byId.get(nodeId) ?? tree.root;
   const here = canonical(tree, node);
+  const answering = phase === 'answer';
+  useEffect(() => {
+    if (!answering || !settings.showAnswerCount) return;
+    let live = true;
+    const epd = here.epd;
+    void loadMoveTotalsFor(epd).then((m) => {
+      if (!live || !m) return;
+      const view = answerCountView(sumTotals(m.values()), settings.gamesCountAsReview);
+      setPositionCount(view ? { epd, ...view } : null);
+    });
+    return () => { live = false; };
+  }, [here.epd, answering, settings.showAnswerCount, settings.gamesCountAsReview]); // eslint-disable-line react-hooks/exhaustive-deps
   // Al terminar una línea se puede avanzar y retroceder en el tablero para ver cómo sigue.
   const [browse, setBrowse] = useState<{ line: string[]; at: number } | null>(null);
   useEffect(() => { setBrowse(phase === 'end' ? { line: lineIds, at: lineIds.length - 1 } : null); }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -305,8 +316,6 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     const next = new Map(cardsRef.current).set(k, row);
     cardsRef.current = next;
     setCards(next);
-    const seq = ++answerSeq.current;
-    setAnswerCount(null);
     // Verla con la flecha no es un acierto ni va al historial, pero se guarda que la has visto:
     // a los 10 minutos (aquí o en otro dispositivo) te la pregunta sin flecha.
     if (source === 'learn') {
@@ -315,10 +324,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
       return;
     }
     setSession((s) => (correct ? { ...s, ok: s.ok + 1 } : { ...s, fail: s.fail + 1 }));
-    const epd = here.epd;
     saveReview(repertoireId, row, { correct, source, responseMs: performance.now() - startedAt.current, log: source === 'review', played })
-      .then(() => loadMoveTotalsFor(epd))
-      .then((m) => { if (seq === answerSeq.current) setAnswerCount(answerCountView(m?.get(k), settings.gamesCountAsReview)); })
       .catch((e) => setError(t('estudio.errorGuardar', { error: e instanceof Error ? e.message : String(e) })));
     if (correct) postponeOthers(move, row.due!);
   }
@@ -537,6 +543,10 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
 
       <div className="study-body">
         <div className="board-wrap">
+          {/* Siempre presente, de alto fijo: el tablero no salta al aparecer o desaparecer la línea. */}
+          <p className="muted study-count" aria-hidden={!positionCount}>
+            {answering && settings.showAnswerCount && positionCount?.epd === here.epd ? t('estudio.vecesAciertas', { total: positionCount.total, pct: positionCount.pct }) : '\u00a0'}
+          </p>
           {detourNote && (
             <div className="detour" role="status">
               <Trans i18nKey="estudio.desvio" values={{ played: detourNote.played, via: detourNote.via }} components={{ strong: <strong /> }} />
@@ -563,9 +573,6 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
               <Icon name={feedback.ok ? 'check' : 'alert'} size={24} />
               <strong>{feedback.text}</strong>
             </div>
-          )}
-          {feedback && answerCount && settings.showAnswerCount && (
-            <p className="muted study-count">{t('estudio.vecesAciertas', { total: answerCount.total, pct: answerCount.pct })}</p>
           )}
           {planTexts.length > 0 && (
             <section className="study-plan" aria-label={t('estudio.plan')}>
