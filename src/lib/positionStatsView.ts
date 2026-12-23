@@ -26,3 +26,16 @@ export function totalsLookup(
   if (!loaded) return { unknown: true, totals: undefined };
   return { unknown: false, totals: loaded.get(key) };
 }
+
+/**
+ * Línea de "has llegado X veces, aciertas Y %" tras responder: los mismos datos que la ficha de la jugada
+ * (con partidas si están encendidas). Sin totales o sin ninguna vez, null: no se muestra nada.
+ */
+export function answerCountView(totals: MoveTotals | undefined, gamesOn: boolean): { ok: number; total: number; pct: number } | null {
+  if (!totals) return null;
+  const v = positionStatsView(undefined, totals);
+  const ok = gamesOn ? v.totalOk : v.studyOk;
+  const total = gamesOn ? v.total : v.studyTotal;
+  if (!total) return null;
+  return { ok, total, pct: Math.round((ok / total) * 100) };
+}
