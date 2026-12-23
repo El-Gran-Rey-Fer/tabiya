@@ -796,7 +796,7 @@
       },
       "proveedores": {
         "titulo": "Quién trata los datos",
-        "texto": "• Supabase: guarda la base de datos de la app y gestiona el acceso.\n• Vercel: publica la web y mide las visitas con Vercel Web Analytics, sin cookies y sin datos personales.\n• Google: solo si eliges entrar con tu cuenta de Google.\n• Lichess (lichess.org): de allí se descargan las partidas que importas. Es un servicio independiente.\nAlgunos de estos proveedores pueden tratar datos fuera del Espacio Económico Europeo. [pendiente: confirmar las garantías de esas transferencias]"
+        "texto": "• Supabase: guarda la base de datos de la app y gestiona el acceso.\n• Vercel: publica la web y mide las visitas con Vercel Web Analytics, sin cookies y sin datos personales.\n• Google: solo si eliges entrar con tu cuenta de Google.\n• Lichess (lichess.org): de allí se descargan las partidas que importas. Es un servicio independiente.\nSupabase y Vercel pueden tratar datos en Estados Unidos y en otros países fuera del Espacio Económico Europeo. Esas transferencias se amparan en las cláusulas contractuales tipo aprobadas por la Comisión Europea, que forman parte de sus condiciones de tratamiento de datos."
       },
       "dispositivo": {
         "titulo": "Lo que se guarda en tu navegador",
@@ -840,7 +840,7 @@
       },
       "ley": {
         "titulo": "Ley aplicable",
-        "texto": "Este sitio se rige por la legislación española. Para cualquier conflicto, serán competentes los juzgados del domicilio del titular [pendiente: confirmar]."
+        "texto": "Este sitio se rige por la legislación española."
       }
     }
   }
