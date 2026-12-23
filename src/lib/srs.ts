@@ -180,3 +180,30 @@ export function gameFail(prev: CardRow, epd: string, to: string, at: Date, now: 
   const due = new Date(Math.min(card.fsrs!.due.getTime(), now.getTime()));
   return { ...card, due: due.toISOString(), fsrs: { ...card.fsrs!, due } };
 }
+
+/** Un día de historial de una jugada: [momento (ISO), hubo algún fallo, la última respuesta fue acierto]. */
+export type HistoryDay = [at: string, failed: boolean, endsOk: boolean];
+
+// Sin reparto al azar: repetir el recálculo da siempre lo mismo y el plazo no se va estirando solo.
+const replayScheduler = fsrs({ ...SRS_PARAMS, enable_fuzz: false });
+
+/**
+ * El plazo que le corresponde a una tarjeta si se cuenta todo su historial (estudio y partidas, por orden),
+ * incluidas las partidas anteriores a su último repaso, que en su momento no la movieron. Solo alarga:
+ * devuelve null si no hay nada que alargar (o si la tarjeta no viene de acertar). El último repaso, los
+ * contadores y la racha no cambian.
+ */
+export function extendFromHistory(card: CardRow, days: HistoryDay[]): CardRow | null {
+  if (!card.fsrs?.last_review || card.fsrs.state !== State.Review || card.streak < 1 || !days.at(-1)?.[2]) return null;
+  let replay = createEmptyCard(new Date(days[0][0]));
+  for (const [at, failed, endsOk] of days) {
+    const when = new Date(at);
+    if (failed) replay = replayScheduler.next(replay, when, Rating.Again).card;
+    if (endsOk) replay = replayScheduler.next(replay, when, Rating.Good).card;
+  }
+  if (replay.state !== State.Review) return null;
+  const due = new Date(new Date(card.fsrs.last_review).getTime() + replay.scheduled_days * DAY_MS);
+  if (due <= new Date(card.fsrs.due)) return null;
+  const next: Card = { ...card.fsrs, due, stability: Math.max(card.fsrs.stability, replay.stability), scheduled_days: replay.scheduled_days };
+  return { ...card, fsrs: next, due: due.toISOString() };
+}
