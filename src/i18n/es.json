@@ -780,7 +780,7 @@
       "fecha": "Última actualización: 22 de diciembre de 2026",
       "responsable": {
         "titulo": "Quién es responsable de tus datos",
-        "texto": "El responsable del tratamiento es Fernando Barbas, con correo de contacto contacto@tabiyachess.org."
+        "texto": "El responsable del tratamiento es Fernando Barbas, con correo de contacto contact@tabiyachess.org."
       },
       "datos": {
         "titulo": "Qué datos guardamos",
@@ -808,7 +808,7 @@
       },
       "derechos": {
         "titulo": "Tus derechos",
-        "texto": "Puedes pedirnos acceder a tus datos, corregirlos, borrarlos, limitar su uso, oponerte a su tratamiento o recibirlos en un formato portable. Para ejercerlos, escribe a contacto@tabiyachess.org. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es)."
+        "texto": "Puedes pedirnos acceder a tus datos, corregirlos, borrarlos, limitar su uso, oponerte a su tratamiento o recibirlos en un formato portable. Para ejercerlos, escribe a contact@tabiyachess.org. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es)."
       }
     },
     "aviso": {
@@ -816,7 +816,7 @@
       "fecha": "Última actualización: 22 de diciembre de 2026",
       "titular": {
         "titulo": "Titular del sitio",
-        "texto": "Tabiya, disponible en www.tabiyachess.org, es un proyecto de Fernando Barbas, con correo de contacto contacto@tabiyachess.org."
+        "texto": "Tabiya, disponible en www.tabiyachess.org, es un proyecto de Fernando Barbas, con correo de contacto contact@tabiyachess.org."
       },
       "objeto": {
         "titulo": "Objeto",
