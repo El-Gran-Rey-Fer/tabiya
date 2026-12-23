@@ -777,66 +777,38 @@
     "enlaceAviso": "Aviso legal",
     "privacidad": {
       "titulo": "Política de privacidad",
-      "fecha": "Última actualización: 22 de diciembre de 2026",
+      "fecha": "Última actualización: 23 de diciembre de 2026",
       "responsable": {
-        "titulo": "Quién es responsable de tus datos",
-        "texto": "El responsable del tratamiento es Fernando Barbas, con correo de contacto contact@tabiyachess.org."
+        "titulo": "Responsable",
+        "texto": "El responsable es Fernando Barbas. Contacto: contact@tabiyachess.org."
       },
       "datos": {
         "titulo": "Qué datos guardamos",
-        "texto": "• Tu cuenta: tu correo electrónico, con el que entras con Google o con un enlace que te llega por email.\n• Tus repertorios: nombres, jugadas, notas, nombres de ramas y el historial de tus repasos.\n• Tus partidas: si importas partidas de Lichess o un archivo PGN, guardamos las partidas tal como vienen, con los nombres de jugadores que aparecen en ellas, y los datos de repaso que se calculan a partir de ellas.\n• Las cuentas de Lichess que añades, con su nombre de usuario.\n• Tus ajustes, como la notación de las piezas o si las partidas cuentan como repaso.\n• Los comentarios que nos envías, con el texto que escribes y algunos datos técnicos: versión de la app, navegador, tamaño de la ventana, tema e idioma."
-      },
-      "usos": {
-        "titulo": "Para qué los usamos",
-        "texto": "Para que la app funcione: mostrarte tus repertorios, programar tus repasos, guardar tus ajustes y sincronizarlos entre tus dispositivos, y leer los comentarios que nos envías. No vendemos tus datos ni los usamos para publicidad."
-      },
-      "base": {
-        "titulo": "Base legal",
-        "texto": "Tratamos tus datos para prestarte el servicio que pides al crear tu cuenta y al importar partidas (artículo 6.1.b del RGPD). Cuando nos envías un comentario, lo hacemos con tu consentimiento (artículo 6.1.a)."
+        "texto": "Guardamos lo necesario para que la app funcione: tu correo, tus repertorios, tus partidas y tus ajustes, además de los comentarios que nos envías. No vendemos tus datos ni los usamos para publicidad."
       },
       "proveedores": {
         "titulo": "Quién trata los datos",
-        "texto": "• Supabase: guarda la base de datos de la app y gestiona el acceso.\n• Vercel: publica la web y mide las visitas con Vercel Web Analytics, sin cookies y sin datos personales.\n• Google: solo si eliges entrar con tu cuenta de Google.\n• Lichess (lichess.org): de allí se descargan las partidas que importas. Es un servicio independiente.\nSupabase y Vercel pueden tratar datos en Estados Unidos y en otros países fuera del Espacio Económico Europeo. Esas transferencias se amparan en las cláusulas contractuales tipo aprobadas por la Comisión Europea, que forman parte de sus condiciones de tratamiento de datos."
-      },
-      "dispositivo": {
-        "titulo": "Lo que se guarda en tu navegador",
-        "texto": "La app guarda en tu dispositivo una copia de tus repertorios y de tus repasos, para poder usarla sin conexión. Esa copia se queda en el navegador hasta que la borras, por ejemplo al borrar los datos del sitio. El navegador también guarda tu sesión y tus preferencias, como el tema, el sonido o la notación. No usamos cookies de rastreo."
-      },
-      "plazo": {
-        "titulo": "Cuánto tiempo los guardamos",
-        "texto": "Mientras tengas cuenta. Cuando nos pides que borremos tu cuenta, eliminamos tus datos. Puedes borrar antes un repertorio desde la propia app."
+        "texto": "Supabase guarda los datos y Vercel sirve la web. Ambos pueden tratarlos en Estados Unidos y otros países fuera de Europa, con cláusulas contractuales tipo de la Comisión Europea."
       },
       "derechos": {
         "titulo": "Tus derechos",
-        "texto": "Puedes pedirnos acceder a tus datos, corregirlos, borrarlos, limitar su uso, oponerte a su tratamiento o recibirlos en un formato portable. Para ejercerlos, escribe a contact@tabiyachess.org. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es)."
+        "texto": "Puedes pedirnos acceder a tus datos, corregirlos o borrarlos escribiendo a contact@tabiyachess.org. Si no estás conforme, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es)."
       }
     },
     "aviso": {
       "titulo": "Aviso legal",
-      "fecha": "Última actualización: 22 de diciembre de 2026",
+      "fecha": "Última actualización: 23 de diciembre de 2026",
       "titular": {
-        "titulo": "Titular del sitio",
-        "texto": "Tabiya, disponible en www.tabiyachess.org, es un proyecto de Fernando Barbas, con correo de contacto contact@tabiyachess.org."
-      },
-      "objeto": {
-        "titulo": "Objeto",
-        "texto": "Tabiya es una aplicación web para entrenar repertorios de aperturas de ajedrez con repetición espaciada. Usarla implica aceptar este aviso legal y la política de privacidad."
+        "titulo": "Titular",
+        "texto": "Tabiya es un proyecto de Fernando Barbas. Contacto: contact@tabiyachess.org."
       },
       "licencia": {
-        "titulo": "Código y propiedad intelectual",
-        "texto": "El código de Tabiya es software libre, publicado bajo la licencia AGPL-3.0-or-later en github.com/El-Gran-Rey-Fer/tabiya. Las marcas, el logotipo y los textos del sitio son de su titular."
-      },
-      "uso": {
-        "titulo": "Uso del servicio",
-        "texto": "Usa la app de forma lícita. No intentes acceder a datos de otras personas ni alterar el funcionamiento del servicio."
-      },
-      "lichess": {
-        "titulo": "Partidas de terceros",
-        "texto": "Las partidas que importas de Lichess pertenecen a sus jugadores y se consultan a través de los servicios públicos de Lichess. Tabiya no forma parte de Lichess."
+        "titulo": "Código",
+        "texto": "El código es software libre, bajo la licencia AGPL-3.0-or-later, en github.com/El-Gran-Rey-Fer/tabiya."
       },
       "garantias": {
         "titulo": "Sin garantías",
-        "texto": "El contenido, como las jugadas recomendadas o los repasos, es orientativo y se ofrece tal cual. No nos hacemos responsables de las decisiones que tomes en una partida a partir de él."
+        "texto": "La app se ofrece tal cual. Las jugadas y los repasos son orientativos."
       },
       "ley": {
         "titulo": "Ley aplicable",

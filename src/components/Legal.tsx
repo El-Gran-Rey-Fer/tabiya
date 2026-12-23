@@ -5,8 +5,8 @@ import { HOME_PATH, LEGAL_PATH, navigate, PRIVACY_PATH } from '../lib/route';
 export type PaginaLegal = 'privacy' | 'legal';
 
 const SECCIONES: Record<PaginaLegal, string[]> = {
-  privacy: ['responsable', 'datos', 'usos', 'base', 'proveedores', 'dispositivo', 'plazo', 'derechos'],
-  legal: ['titular', 'objeto', 'licencia', 'uso', 'lichess', 'garantias', 'ley'],
+  privacy: ['responsable', 'datos', 'proveedores', 'derechos'],
+  legal: ['titular', 'licencia', 'garantias', 'ley'],
 };
 
 /** Clic normal: se navega sin recargar. Con Ctrl, Shift o el botón central se deja al navegador (otra pestaña). */
