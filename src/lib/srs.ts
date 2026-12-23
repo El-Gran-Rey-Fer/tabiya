@@ -146,6 +146,16 @@ export function grade(prev: CardRow | undefined, epd: string, correct: boolean, 
   };
 }
 
+/**
+ * Con varias jugadas tuyas válidas en una posición vale cualquiera: al acertar una, las demás se
+ * aplazan hasta `until` (el plazo de la acertada). Solo cambia la fecha: ni aciertos ni racha.
+ * undefined = no hay nada que aplazar (nueva, o ya toca más tarde).
+ */
+export function postponed(c: CardRow | undefined, until: string): CardRow | undefined {
+  if (!c || isNew(c) || dueOf(c) >= new Date(until)) return undefined;
+  return { ...c, due: until, fsrs: c.fsrs && { ...c.fsrs, due: new Date(until) } };
+}
+
 const DAY_MS = 86400e3;
 
 /**

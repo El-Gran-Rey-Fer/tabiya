@@ -6,7 +6,7 @@ import { GamePanel } from './GamePanel';
 import { boardMove, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
 import { cardKey, grade, previewed, type CardRow } from '../lib/srs';
 import { loadCards, saveReview } from '../lib/store';
-import { buildPlan, canonical, continueLine, counts, firstNew, marksOf, nextTarget, reachOf, reviewAhead, stepDelay, STEP_NORMAL_MS, type Plan, type PlanOptions } from '../lib/study';
+import { buildPlan, canonical, continueLine, counts, firstNew, marksOf, nextTarget, reachOf, reviewAhead, postponedOthers, stepDelay, STEP_NORMAL_MS, type Plan, type PlanOptions } from '../lib/study';
 import { type TreeNode, buildTree, pathTo } from '../lib/tree';
 import { MIN_SHARE_OPTIONS, useStudySettings, type StudyLimit } from '../lib/useStudySettings';
 import { fetchMissing, loadCached, rivalPositions, type ExplorerData, type FetchStop } from '../lib/explorer';
@@ -311,6 +311,17 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     setSession((s) => (correct ? { ...s, ok: s.ok + 1 } : { ...s, fail: s.fail + 1 }));
     saveReview(repertoireId, row, { correct, source, responseMs: performance.now() - startedAt.current, log: source === 'review', played })
       .catch((e) => setError(t('estudio.errorGuardar', { error: e instanceof Error ? e.message : String(e) })));
+    if (correct) postponeOthers(move, row.due!);
+  }
+
+  /** Al acertar `move`, aplaza tus otras jugadas de la posición (ver postponedOthers). */
+  function postponeOthers(move: TreeNode, until: string) {
+    for (const card of postponedOthers(plan(), here, move, cardsRef.current, until)) {
+      cardsRef.current = new Map(cardsRef.current).set(cardKey(card.epd, card.to), card);
+      setCards(cardsRef.current);
+      saveReview(repertoireId, card, { correct: true, source: 'review', responseMs: 0, log: false })
+        .catch((e) => setError(t('estudio.errorGuardar', { error: e instanceof Error ? e.message : String(e) })));
+    }
   }
 
   /** La caja del plan se quita al seguir: no se queda durante la siguiente pregunta. */
