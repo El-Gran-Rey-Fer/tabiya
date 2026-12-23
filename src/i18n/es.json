@@ -89,7 +89,7 @@
     "repasoError": "No se pudo seguir. Se reintentará.",
     "ritmosCuentan": "Ritmos que cuentan",
     "ritmosCuentanNota": "Se descargan y procesan todas las partidas. Aquí eliges cuáles suman en aciertos y fallos; cambiarlo no vuelve a procesar nada.",
-    "partidasRepasoNota": "Las jugadas de tu libro que aciertas en tus partidas se dan por repasadas, con la fecha de la partida. Si te sales con una jugada que no está en tu libro, esa posición vuelve antes a la cola, sin castigarla. Solo cuentan las jugadas que ya has estudiado, y en bullet no hay fallos.",
+    "partidasRepasoNota": "Las jugadas de tu libro que aciertas en tus partidas se dan por repasadas, con la fecha de la partida. Si te sales con una jugada que no está en tu libro, esa posición vuelve antes a la cola, sin castigarla. Solo cuentan las jugadas que ya has estudiado, y el bullet solo suma si lo activas en Ritmos que cuentan.",
     "notacionNota": "Cómo se escriben las jugadas en toda la app. Los PGN que exportas siguen en inglés, que es el estándar. Se guarda en este dispositivo."
   },
   "repertorio": {
