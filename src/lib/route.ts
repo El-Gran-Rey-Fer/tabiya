@@ -8,12 +8,17 @@ export type Route =
   | { name: 'stats' }
   | { name: 'settings' }
   | { name: 'get-more' }
+  | { name: 'privacy' }
+  | { name: 'legal' }
   | { name: 'rep'; id: string; mode?: 'study' | 'stats' }
   | { name: 'practice'; mode: PracticeRouteMode }
   | { name: 'unknown' };
 
 /** Dirección de la pantalla de entrada: Mis repertorios. */
 export const HOME_PATH = '/repertoires';
+/** Páginas legales: se ven sin iniciar sesión. */
+export const PRIVACY_PATH = '/privacy';
+export const LEGAL_PATH = '/legal';
 
 /** De una dirección a la pantalla. Tolera barra final; lo demás es 'unknown'. */
 export function parseRoute(pathname: string): Route {
@@ -32,6 +37,8 @@ export function parseRoute(pathname: string): Route {
   if (parts.length === 1 && a === 'stats') return { name: 'stats' };
   if (parts.length === 1 && a === 'settings') return { name: 'settings' };
   if (parts.length === 1 && a === 'get-more') return { name: 'get-more' };
+  if (parts.length === 1 && a === 'privacy') return { name: 'privacy' };
+  if (parts.length === 1 && a === 'legal') return { name: 'legal' };
   if (parts.length === 2 && a === 'practice' && (b === 'due' || b === 'new')) return { name: 'practice', mode: b };
   return { name: 'unknown' };
 }
@@ -42,6 +49,8 @@ export function pathFor(route: Route): string {
     case 'stats': return '/stats';
     case 'settings': return '/settings';
     case 'get-more': return '/get-more';
+    case 'privacy': return PRIVACY_PATH;
+    case 'legal': return LEGAL_PATH;
     case 'practice': return `/practice/${route.mode}`;
     case 'rep': return `${HOME_PATH}/${encodeURIComponent(route.id)}${route.mode === 'study' ? '/study' : route.mode === 'stats' ? '/stats' : ''}`;
     default: return HOME_PATH;

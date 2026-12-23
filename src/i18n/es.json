@@ -805,5 +805,18 @@
     "arbolVeces_other": "{{count}} partidas",
     "arbolVacio": "Aún no hay partidas que se salgan de este repertorio.",
     "sinRepertorios": "Aún no tienes repertorios"
+  },
+  "legal": {
+    "volver": "Volver a Tabiya",
+    "enlacePrivacidad": "Privacidad",
+    "enlaceAviso": "Aviso legal",
+    "privacidad": {
+      "titulo": "Política de privacidad",
+      "texto": "Tabiya guarda tu correo de acceso, tus repertorios, tus partidas importadas y tu progreso, solo para que la app funcione.\nUsamos Supabase, Vercel y Google, que pueden tratar datos fuera de Europa.\nPara borrar tus datos o cualquier duda: contact@tabiyachess.org"
+    },
+    "aviso": {
+      "titulo": "Aviso legal",
+      "texto": "Tabiya es un proyecto gratuito, sin garantías.\nContacto: contact@tabiyachess.org"
+    }
   }
 }

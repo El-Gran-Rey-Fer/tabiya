@@ -10,10 +10,18 @@ export function rutaParaAnalitica(pathname: string): string {
     case 'reps': return '/repertoires';
     case 'stats': return '/stats';
     case 'settings': return '/settings';
+    case 'privacy': return '/privacy';
+    case 'legal': return '/legal';
     case 'practice': return `/practice/${r.mode}`;
     case 'rep': return r.mode ? `/repertoires/:id/${r.mode}` : '/repertoires/:id';
     default: return '/desconocida';
   }
+}
+
+/** URL absoluta (origen + ruta normalizada) que exige el endpoint de Vercel: debe empezar por http(s)://. */
+export function urlParaAnalitica(url: string, origin: string): string {
+  const { pathname } = new URL(url, origin);
+  return new URL(rutaParaAnalitica(pathname), origin).href;
 }
 
 let ultimaDireccion: string | null = null;
@@ -36,7 +44,7 @@ export function iniciarAnalitica() {
     mode: 'production',
     // El router propio usa pushState y replaceState: las vistas se envían a mano, ya normalizadas.
     disableAutoTrack: true,
-    beforeSend: (e) => ({ ...e, url: rutaParaAnalitica(new URL(e.url, location.origin).pathname) }),
+    beforeSend: (e) => ({ ...e, url: urlParaAnalitica(e.url, location.origin) }),
   });
   enviarVista();
   window.addEventListener('popstate', enviarVista);

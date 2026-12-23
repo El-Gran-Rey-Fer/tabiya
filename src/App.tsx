@@ -34,6 +34,7 @@ import { resumeGamesReview, startGamesReview, startPositionsBackfill, useGamesRe
 import { RepasoProgreso } from './components/RepasoProgreso';
 import { useStudySettings } from './lib/useStudySettings';
 import { speedLabel } from './lib/games';
+import { EnlaceLegal, PaginaLegalView } from './components/Legal';
 
 interface Open {
   id: string;
@@ -148,6 +149,8 @@ export default function App() {
     navigate(pathFor({ name: 'practice', mode }));
   };
 
+  // Las páginas legales se ven sin sesión: van antes de la pantalla de entrada.
+  if (route.name === 'privacy' || route.name === 'legal') return <PaginaLegalView pagina={route.name} />;
   if (session === null && supabase && !local) return <Login onTryLocal={() => setLocal(true)} />;
   if (!session)
     return (
@@ -379,6 +382,10 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
           <button className="with-ico" style={{ justifySelf: 'start' }} onClick={onFeedback}><Icon name="message" />{t('comentarios.boton')}</button>
         </section>
       )}
+      <section>
+        <h3>{t('legal.enlacePrivacidad')}</h3>
+        <p className="legal-enlaces"><EnlaceLegal pagina="privacy" /> · <EnlaceLegal pagina="legal" /></p>
+      </section>
       <section>
         <h3>{t('ajustes.cuenta')}</h3>
         <span>{session.user.email}</span>

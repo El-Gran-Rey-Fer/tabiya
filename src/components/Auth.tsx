@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { NO_AUTO } from '../lib/useSession';
+import { EnlaceLegal } from './Legal';
 
 /** Email de la sesión y botón Salir, en la cabecera. */
 /** Cerrar sesión (y no volver a entrar solo con la cuenta de prueba). */
@@ -86,6 +87,7 @@ export function Login({ onTryLocal }: { onTryLocal: () => void }) {
         {error && <p className="error">{error}</p>}
       </div>
       <button className="link login-local" onClick={onTryLocal}>{t('login.probar')}</button>
+      <p className="muted login-legal"><EnlaceLegal pagina="privacy" /> · <EnlaceLegal pagina="legal" /></p>
     </div>
   );
 }
