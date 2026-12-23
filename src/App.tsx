@@ -328,7 +328,6 @@ function GamesReviewToggle() {
           onChange={(e) => { update({ gamesCountAsReview: e.target.checked }); if (e.target.checked) void startGamesReview(); }} />
         {' '}{t('ajustes.partidasRepaso')}
       </label>
-      <p className="muted" style={{ margin: 0 }}>{t('ajustes.partidasRepasoNota')}</p>
       {study.gamesCountAsReview && (
         <fieldset>
           <legend>{t('ajustes.ritmosCuentan')}</legend>
@@ -339,7 +338,6 @@ function GamesReviewToggle() {
               {' '}{speedLabel(sp)}
             </label>
           ))}
-          <p className="muted" style={{ margin: 0 }}>{t('ajustes.ritmosCuentanNota')}</p>
         </fieldset>
       )}
       {study.gamesCountAsReview && <RepasoProgreso review={review} />}
