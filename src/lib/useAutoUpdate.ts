@@ -27,8 +27,14 @@ export function useAutoUpdate({ studying }: { studying: boolean }) {
       if (!pending) return;
       const idleMs = Date.now() - lastTouch;
       if (shouldReload({ pendingSha: pending, triedSha: read(), touched, idleMs, studying: studyingRef.current })) {
-        write(pending);
-        void reloadFresh();
+        const sha = pending;
+        write(sha); // marcada ya, para no lanzar dos a la vez
+        void reloadFresh().then((ok) => {
+          if (ok) return;
+          // No se pudo instalar: se olvida el intento y se vuelve a mirar en la próxima vuelta a la app.
+          write('');
+          pending = null;
+        });
       }
     };
     // Con una versión pendiente, se vuelve a mirar cuando se cumplan los 60 s sin tocar nada.
