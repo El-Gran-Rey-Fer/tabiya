@@ -123,6 +123,7 @@ test('las estadísticas de un repertorio se abren', async ({ page }) => {
   await page.goto('/');
   await openFirstRepertoire(page);
   await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
+  await page.locator('section.estx').getByRole('button', { name: 'Estudio', exact: true }).click();
   await expectStatsWork(page, 'section.estx', errors);
   expect(errors).toEqual([]);
 });
@@ -223,6 +224,7 @@ for (const width of [412, 360]) test(`en el móvil (${width} px), ajustes (con l
   await page.goto('/');
   await openFirstRepertoire(page);
   await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
+  await page.locator('section.estx').getByRole('button', { name: 'Estudio', exact: true }).click();
   await expect(page.locator('section.estx h2#h-erep, section.estx .empty').first()).toBeVisible({ timeout: 30_000 });
   await expectNoSideScroll(page, 'Estadísticas del repertorio, estudio');
   await page.locator('section.estx').getByRole('button', { name: 'Partidas', exact: true }).click();

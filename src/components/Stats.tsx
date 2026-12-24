@@ -25,7 +25,7 @@ export function Stats({ repertoire, onTrainAt, onPractice, onGoReps, onGoSetting
   onGoSettings?: () => void;
 }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>('estudio');
+  const [tab, setTab] = useState<Tab>('partidas');
   const tabs = useRef<HTMLDivElement>(null);
   const fixed = repertoire?.id;
   const onGames = tab === 'partidas';
