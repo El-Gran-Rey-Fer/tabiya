@@ -316,6 +316,21 @@ function NotationPicker() {
   );
 }
 
+/** Tras responder al estudiar, una línea con las veces que has llegado a la jugada y tu % de aciertos. Encendido por defecto. */
+function AnswerCountToggle() {
+  const { t } = useTranslation();
+  const [study, update] = useStudySettings();
+  return (
+    <section>
+      <label>
+        <input type="checkbox" checked={study.showAnswerCount}
+          onChange={(e) => update({ showAnswerCount: e.target.checked })} />
+        {' '}{t('ajustes.verVeces')}
+      </label>
+    </section>
+  );
+}
+
 /** Las partidas reales cuentan como repaso de las jugadas de tu libro. Apagado por defecto. */
 function GamesReviewToggle() {
   const { t } = useTranslation();
@@ -358,6 +373,7 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
       <SoundPicker />
       <NotationPicker />
       <GamesReviewToggle />
+      <AnswerCountToggle />
       <section>
         <h3>{t('partidas.titulo')}</h3>
         <Cuentas />

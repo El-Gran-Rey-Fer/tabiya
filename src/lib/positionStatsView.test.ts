@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { positionStatsView } from './positionStatsView';
+import { answerCountView, positionStatsView, sumTotals } from './positionStatsView';
 
 describe('positionStatsView', () => {
   it('sin totales del servidor usa la tarjeta como estudio', () => {
@@ -34,5 +34,29 @@ describe('totalsLookup', () => {
   it('error de carga o sin cargar: desconocido, nunca cero', () => {
     expect(totalsLookup(new Map([['e4pos', null]]), 'e4pos', 'k1').unknown).toBe(true);
     expect(totalsLookup(new Map(), 'e4pos', 'k1').unknown).toBe(true);
+  });
+});
+
+describe('sumTotals', () => {
+  it('suma las jugadas de una posición sin decir cuál', () => {
+    expect(sumTotals([{ studyOk: 1, studyFail: 2, gameOk: 0, gameFail: 1 }, { studyOk: 3, studyFail: 0, gameOk: 2, gameFail: 0 }]))
+      .toEqual({ studyOk: 4, studyFail: 2, gameOk: 2, gameFail: 1 });
+  });
+  it('sin jugadas es un cero', () => {
+    expect(sumTotals([])).toEqual({ studyOk: 0, studyFail: 0, gameOk: 0, gameFail: 0 });
+  });
+});
+
+describe('answerCountView', () => {
+  it('sin totales o sin ninguna vez no muestra nada', () => {
+    expect(answerCountView(undefined, true)).toBeNull();
+    expect(answerCountView({ studyOk: 0, studyFail: 0, gameOk: 0, gameFail: 0 }, true)).toBeNull();
+    expect(answerCountView({ studyOk: 0, studyFail: 0, gameOk: 2, gameFail: 0 }, false)).toBeNull();
+  });
+  it('solo estudio cuando las partidas están apagadas', () => {
+    expect(answerCountView({ studyOk: 2, studyFail: 1, gameOk: 3, gameFail: 1 }, false)).toEqual({ ok: 2, total: 3, pct: 67 });
+  });
+  it('con partidas encendidas cuenta también las partidas', () => {
+    expect(answerCountView({ studyOk: 2, studyFail: 1, gameOk: 3, gameFail: 1 }, true)).toEqual({ ok: 5, total: 7, pct: 71 });
   });
 });
