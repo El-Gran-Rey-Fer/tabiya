@@ -9,10 +9,11 @@ import { PositionStats } from './PositionStats';
 import { totalsLookup, type MoveTotals } from '../lib/positionStatsView';
 import { NoteEditor } from './NoteEditor';
 import { BranchName } from './BranchName';
+import { hitColor, recentPct } from '../lib/treeHits';
 import { useStudySettings } from '../lib/useStudySettings';
 import { tapSquare, type Brush, type TapState } from '../lib/noteEdit';
 import { cardKey, type CardRow } from '../lib/srs';
-import { bookMovesAt, bookPositionsAt, loadCards, loadMoveTotalsFor } from '../lib/store';
+import { bookMovesAt, bookPositionsAt, loadCards, loadMoveTotalsFor, loadRecentHits } from '../lib/store';
 import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, branchChainFor, epdAfter, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
@@ -101,6 +102,19 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   const [showNames, setShowNamesRaw] = useState(() => readSetting('tabiya-nombres-rama') !== '0');
   useEffect(() => onSettingsPulled(() => setShowNamesRaw(readSetting('tabiya-nombres-rama') !== '0')), []);
   const setShowNames = (v: boolean) => { setShowNamesRaw(v); saveSetting('tabiya-nombres-rama', v ? '1' : '0'); };
+  // Aciertos en el árbol: apagado por defecto. Los datos se piden solo al encenderlo.
+  const [showHits, setShowHitsRaw] = useState(() => readSetting('tabiya-arbol-aciertos') === '1');
+  useEffect(() => onSettingsPulled(() => setShowHitsRaw(readSetting('tabiya-arbol-aciertos') === '1')), []);
+  const setShowHits = (v: boolean) => { setShowHitsRaw(v); saveSetting('tabiya-arbol-aciertos', v ? '1' : '0'); };
+  // undefined = cargando; null = no se pudo cargar (no se colorea: no saber no es "sin datos").
+  const [hits, setHits] = useState<Map<string, number[]> | null | undefined>(undefined);
+  useEffect(() => {
+    setHits(undefined);
+    if (!showHits || !repertoireId) return;
+    let live = true;
+    void loadRecentHits(repertoireId, gamesOn).then((m) => { if (live) setHits(m); });
+    return () => { live = false; };
+  }, [showHits, repertoireId, gamesOn]);
   const [nameFor, setNameFor] = useState<{ epd: string } | null>(null);
   const [nameText, setNameText] = useState('');
   const [nameSaving, setNameSaving] = useState(false);
@@ -463,18 +477,32 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
             <input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> {t('rama.mostrar')}
           </label>
         )}
+        {repertoireId && (
+          <label className="muted small tree-share-toggle" title={t('arbol.aciertosTitulo')}>
+            <input type="checkbox" checked={showHits} onChange={(e) => setShowHits(e.target.checked)} /> {t('arbol.aciertos')}
+          </label>
+        )}
+        {showHits && hits === null && <p className="muted small">{t('arbol.aciertosError')}</p>}
         {repertoireId && onReorder && (
           <button className="tree-order-btn" disabled={!canEdit || introducing || !lichessLoaded}
             title={!canEdit ? t('comun.necesitaConexion') : !lichessLoaded ? t('arbol.ordenarEspera') : t('arbol.ordenarLichessTitulo')}
             onClick={() => { setNotice(null); setAskOrder(true); }}>{t('arbol.ordenarLichess')}</button>
         )}
         <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} menuOf={menuOf} marks={marks} hasNote={(n) => !!rep.notes?.has(n.move!.to)} nameOf={showNames ? (n) => rep.names?.get(n.move!.to) : undefined}
+          colorOf={showHits && hits ? (n) => hitColor(recentPct(hits.get(cardKey(n.move!.from, n.move!.to)))) : undefined}
           shareOf={repertoireId && showShares ? (n) => {
             // Solo donde el rival tiene varias jugadas en tu libro: ahí es donde importa.
             const parent = tree.byId.get(n.id.split(' ').slice(0, -1).join(' ')) ?? tree.root;
             if (canonicalOf(parent).children.filter((c) => !c.move!.ours).length < 2) return undefined;
             return shareOf(lichess.get(n.move!.from), n.move!.san);
           } : undefined} />
+        {showHits && hits && (
+          <div className="tree-hits-legend muted small">
+            <div className="tree-hits-scale" />
+            <div className="tree-hits-ends"><span>0 %</span><span>50 %</span><span>100 %</span></div>
+            <p>{t('arbol.aciertosLeyenda')}</p>
+          </div>
+        )}
         {editError && <p className="error small">{editError}</p>}
         {undo && (
           <div className="undo-bar" role="status">

@@ -4,6 +4,7 @@
  * Marca Mate en Dos: marrón #6d4741, crema #f3ecd4, azul #92b8be.
  */
 :root, :root[data-theme='light'] {
+  --hit-0: #e00000; --hit-25: #860e0d; --hit-50: #2b1d1a; --hit-75: #1a5622; --hit-100: #0a8f2a; --hit-none: #c3b7a8;
   color-scheme: light;
   --bg: #f3ecd4;
   --surface: #fbf7ea;
@@ -38,6 +39,7 @@
 }
 
 :root[data-theme='dark'] {
+  --hit-0: #ff5a4d; --hit-25: #f9a390; --hit-50: #f3ecd4; --hit-75: #a1e6a2; --hit-100: #4fe070; --hit-none: #7a665b;
   color-scheme: dark;
   --bg: #1c1412;
   --surface: #3a2b24;
@@ -240,6 +242,14 @@ button .ico + span, button span + .ico { margin-left: 0; }
 .tree-move.theirs { color: var(--muted); }
 .tree-move:hover { background: var(--surface-2); }
 .tree-move.current { background: var(--accent); color: var(--on-accent); }
+/* Aciertos en el árbol: el color dice cuánto aciertas, así que la jugada actual va con recuadro, sin fondo. */
+.tree.hits .tree-move.current, .tree.hits .tree-move.current:hover { background: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.tree.hits .tree-move.theirs.current { color: var(--muted); }
+.tree.hits .tree-move.pending.current { color: var(--link); }
+.tree-hits-legend { margin-top: 8px; }
+.tree-hits-scale { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--hit-0), var(--hit-25), var(--hit-50), var(--hit-75), var(--hit-100)); }
+.tree-hits-ends { display: flex; justify-content: space-between; }
+.tree-hits-legend p { margin: 2px 0 0; }
 .tree-transpose { background: none; border: none; padding: 0 4px; color: var(--link); cursor: pointer; }
 .board-wrap .nav { margin-top: 10px; align-items: center; }
 

@@ -284,6 +284,10 @@
     "errorRepasos": "No se han podido cargar tus repasos de este repertorio: {{error}}"
   },
   "arbol": {
+    "aciertos": "Aciertos",
+    "aciertosTitulo": "Colorea tus jugadas según cuánto las aciertas, contando las últimas 10 veces",
+    "aciertosLeyenda": "Tus últimas 10 veces en cada jugada. Con menos de 3, en letra desvaída: sin datos.",
+    "aciertosError": "No se han podido cargar los aciertos.",
     "irAlArbol": "Ir a la jugada en el árbol",
     "irAlTablero": "Ir al tablero",
     "vacio": "El repertorio está vacío. Pulsa Introducir y mueve en el tablero para añadir líneas.",

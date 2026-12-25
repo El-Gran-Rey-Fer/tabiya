@@ -471,6 +471,24 @@ export async function loadCards(): Promise<Map<string, CardRow>> {
 }
 
 /**
+ * Las últimas veces (1 = acierto, lo último primero) de cada jugada tuya del repertorio, por cardKey.
+ * Con error, null (no se sabe) y el fallo queda en la consola.
+ */
+export async function loadRecentHits(repertoireId: string, games: boolean): Promise<Map<string, number[]> | null> {
+  try {
+    const { data, error } = await db().rpc('repertoire_recent_hits', { p_repertoire: repertoireId, p_games: games });
+    if (error || !Array.isArray(data)) {
+      console.error('repertoire_recent_hits', error ?? 'respuesta sin lista');
+      return null;
+    }
+    return new Map((data as { epd: string; to: string; r: number[] }[]).map((x) => [cardKey(x.epd, x.to), x.r]));
+  } catch (e) {
+    console.error('repertoire_recent_hits', e);
+    return null;
+  }
+}
+
+/**
  * Aciertos y fallos de las jugadas tuyas que salen de una posición (clave cardKey), separados por origen:
  * estudio y partidas. Se pide por posición: el listado entero pasaba de 1.000 filas y la API lo cortaba.
  * Con error, null (no se sabe: no es lo mismo que cero) y el fallo queda en la consola.
