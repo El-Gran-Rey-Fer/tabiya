@@ -10,6 +10,7 @@ describe('rutas de la app', () => {
     ['/repertoires/abc-123/stats', { name: 'rep', id: 'abc-123', mode: 'stats' }],
     ['/stats', { name: 'stats' }],
     ['/settings', { name: 'settings' }],
+    ['/get-more', { name: 'get-more' }],
     ['/privacy', { name: 'privacy' }],
     ['/legal', { name: 'legal' }],
     ['/practice/due', { name: 'practice', mode: 'due' }],
