@@ -193,9 +193,32 @@ test('el nombre se pone, cambia y quita con el clic derecho del árbol', async (
   expect(writes.some((w) => w.method === 'DELETE')).toBe(true);
 });
 
+/** Guarda en memoria los nombres que se suben a branch_names, para que sigan al volver al árbol (que recarga el repertorio). */
+async function nombresEnMemoria(page: Page) {
+  const guardados = new Map<string, string>();
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  await page.route(/\/rest\/v1\/branch_names/, async (route) => {
+    const req = route.request();
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
+    if (req.method() === 'GET') {
+      const body = [...guardados].map(([epd, name]) => ({ epd, name }));
+      return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+    if (req.method() === 'POST') {
+      const fila = JSON.parse(req.postData() ?? '{}') as { epd: string; name: string };
+      guardados.set(fila.epd, fila.name);
+    }
+    if (req.method() === 'DELETE') {
+      const epd = new URL(req.url()).searchParams.get('epd') ?? '';
+      guardados.delete(epd.replace(/^eq\./, ''));
+    }
+    return route.fulfill({ status: 201, headers: cors, contentType: 'application/json', body: '' });
+  });
+}
+
 test('la casilla oculta y muestra los nombres de rama', async ({ page }) => {
   await mockData(page);
-  await captureWrites(page);
+  await nombresEnMemoria(page);
   await openRepertoire(page);
   await menu(page, 'e5');
   await poner(page).click();
