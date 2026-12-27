@@ -69,18 +69,35 @@ async function openRepertoire(page: Page) {
   await expect(page.locator('.tree')).toBeVisible();
 }
 
-test('aciertos en el árbol: apagado por defecto, se enciende, se recuerda y se apaga', async ({ page }) => {
+/** Vuelve al árbol sin recargar la página (lo puesto en la sesión se conserva). */
+async function volverArbol(page: Page) {
+  await page.locator('button:visible', { hasText: 'Repertorios' }).first().click();
+  await page.locator('.rep-item').first().click();
+  await expect(page.locator('.tree')).toBeVisible();
+}
+
+/** Va a Ajustes desde la barra. */
+async function irAjustes(page: Page) {
+  await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+}
+
+test('aciertos: apagado por defecto, se enciende en Ajustes, colorea el árbol y se recuerda', async ({ page }) => {
   await mockData(page);
   await openRepertoire(page);
-  const toggle = page.getByRole('checkbox', { name: 'Aciertos' });
   const e4 = page.locator('.tree button', { hasText: 'e4' }).first();
-  await expect(toggle).not.toBeChecked();
   await expect(e4).not.toHaveAttribute('style', /color/);
+  await irAjustes(page);
+  const toggle = page.getByRole('checkbox', { name: 'Aciertos' });
+  await expect(toggle).not.toBeChecked();
   await toggle.check();
+  await volverArbol(page);
   await expect(e4).toHaveAttribute('style', /--hit-100/);
-  await openRepertoire(page);
+  await expect(page.locator('.tree-hits-legend')).toHaveCount(1);
+  await irAjustes(page);
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
+  await volverArbol(page);
   await expect(e4).not.toHaveAttribute('style', /color/);
   await expect(page.locator('.tree-hits-legend')).toHaveCount(0);
 });

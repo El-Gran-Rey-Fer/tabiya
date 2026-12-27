@@ -5,6 +5,7 @@ import { Login, signOut } from './components/Auth';
 import { Icon, type IconName } from './components/Icon';
 import { useThemePref, type ThemePref } from './lib/useTheme';
 import { useSoundEnabled } from './lib/sound';
+import { useAjusteArbol } from './lib/arbolAjustes';
 import { NOTATIONS, sanIn, useNotation } from './lib/notation';
 import type { Session } from '@supabase/supabase-js';
 import { OfflineStatus } from './components/OfflineStatus';
@@ -361,6 +362,34 @@ function GamesReviewToggle() {
   );
 }
 
+/** Casillas del árbol del repertorio (antes junto al árbol). Se guardan con la cuenta. */
+function ArbolToggles() {
+  const { t } = useTranslation();
+  const [porcentajes, setPorcentajes] = useAjusteArbol('tabiya-porcentajes', true);
+  const [nombres, setNombres] = useAjusteArbol('tabiya-nombres-rama', true);
+  const [aciertos, setAciertos] = useAjusteArbol('tabiya-arbol-aciertos', false);
+  return (
+    <section>
+      <h3>{t('ajustes.arbol')}</h3>
+      <label>
+        <input type="checkbox" checked={porcentajes} onChange={(e) => setPorcentajes(e.target.checked)} />
+        {' '}{t('lichess.porcentajes')}
+      </label>
+      <p className="muted" style={{ margin: 0 }}>{t('lichess.porcentajesTitulo')}</p>
+      <label>
+        <input type="checkbox" checked={nombres} onChange={(e) => setNombres(e.target.checked)} />
+        {' '}{t('rama.mostrar')}
+      </label>
+      <p className="muted" style={{ margin: 0 }}>{t('rama.mostrarTitulo')}</p>
+      <label>
+        <input type="checkbox" checked={aciertos} onChange={(e) => setAciertos(e.target.checked)} />
+        {' '}{t('arbol.aciertos')}
+      </label>
+      <p className="muted" style={{ margin: 0 }}>{t('arbol.aciertosTitulo')}</p>
+    </section>
+  );
+}
+
 function Settings({ session, onFeedback }: { session: Session; onFeedback: () => void }) {
   const { t } = useTranslation();
   return (
@@ -374,6 +403,7 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
       <NotationPicker />
       <GamesReviewToggle />
       <AnswerCountToggle />
+      <ArbolToggles />
       <section>
         <h3>{t('partidas.titulo')}</h3>
         <Cuentas />

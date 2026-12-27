@@ -85,6 +85,19 @@ async function captureWrites(page: Page) {
   return writes;
 }
 
+/** Vuelve al árbol sin recargar la página (lo puesto en la sesión se conserva). */
+async function volverArbol(page: Page) {
+  await page.locator('button:visible', { hasText: 'Repertorios' }).first().click();
+  await page.locator('.rep-item').first().click();
+  await expect(page.locator('.tree')).toBeVisible();
+}
+
+/** Va a Ajustes desde la barra. */
+async function irAjustes(page: Page) {
+  await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+}
+
 async function openRepertoire(page: Page) {
   await page.goto('/');
   await page.locator('button:visible', { hasText: 'Repertorios' }).first().click();
@@ -190,11 +203,15 @@ test('la casilla oculta y muestra los nombres de rama', async ({ page }) => {
   await guardar(page);
   const label = page.locator('.tree-branch-name', { hasText: 'Abierta' });
   await expect(label).toHaveCount(1);
+  await irAjustes(page);
   const casilla = page.getByLabel('Nombres de rama', { exact: true });
   await expect(casilla).toBeChecked();
   await casilla.uncheck();
+  await volverArbol(page);
   await expect(label).toHaveCount(0);
+  await irAjustes(page);
   await casilla.check();
+  await volverArbol(page);
   await expect(label).toHaveCount(1);
 });
 
