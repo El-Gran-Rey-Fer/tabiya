@@ -22,7 +22,7 @@ import { Icon } from './Icon';
 import { boardInView } from '../lib/saltoArbol';
 import { branchStartId, buildTree, lineText, moveKey, moveLabel, type TreeNode } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
-import { onSettingsPulled, readSetting, saveSetting } from '../lib/settingsSync';
+import { useAjusteArbol } from '../lib/arbolAjustes';
 
 type Added = NonNullable<ReturnType<typeof boardMove>>;
 
@@ -96,16 +96,10 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
     });
     return () => ctrl.abort();
   }, [repertoireId, rep]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [showShares, setShowSharesRaw] = useState(() => readSetting('tabiya-porcentajes') !== '0');
-  useEffect(() => onSettingsPulled(() => setShowSharesRaw(readSetting('tabiya-porcentajes') !== '0')), []);
-  const setShowShares = (v: boolean) => { setShowSharesRaw(v); saveSetting('tabiya-porcentajes', v ? '1' : '0'); };
-  const [showNames, setShowNamesRaw] = useState(() => readSetting('tabiya-nombres-rama') !== '0');
-  useEffect(() => onSettingsPulled(() => setShowNamesRaw(readSetting('tabiya-nombres-rama') !== '0')), []);
-  const setShowNames = (v: boolean) => { setShowNamesRaw(v); saveSetting('tabiya-nombres-rama', v ? '1' : '0'); };
-  // Aciertos en el árbol: apagado por defecto. Los datos se piden solo al encenderlo.
-  const [showHits, setShowHitsRaw] = useState(() => readSetting('tabiya-arbol-aciertos') === '1');
-  useEffect(() => onSettingsPulled(() => setShowHitsRaw(readSetting('tabiya-arbol-aciertos') === '1')), []);
-  const setShowHits = (v: boolean) => { setShowHitsRaw(v); saveSetting('tabiya-arbol-aciertos', v ? '1' : '0'); };
+  // Casillas del árbol: están en Ajustes (mismos valores guardados).
+  const [showShares] = useAjusteArbol('tabiya-porcentajes', true);
+  const [showNames] = useAjusteArbol('tabiya-nombres-rama', true);
+  const [showHits] = useAjusteArbol('tabiya-arbol-aciertos', false);
   // undefined = cargando; null = no se pudo cargar (no se colorea: no saber no es "sin datos").
   const [hits, setHits] = useState<Map<string, number[]> | null | undefined>(undefined);
   useEffect(() => {
@@ -467,21 +461,6 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
       </div>
       <aside>
         {lichessState && <LichessProgress state={lichessState} />}
-        {repertoireId && lichess.size > 0 && (
-          <label className="muted small tree-share-toggle" title={t('lichess.porcentajesTitulo')}>
-            <input type="checkbox" checked={showShares} onChange={(e) => setShowShares(e.target.checked)} /> {t('lichess.porcentajes')}
-          </label>
-        )}
-        {onSaveBranchName && (
-          <label className="muted small tree-share-toggle" title={t('rama.mostrarTitulo')}>
-            <input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> {t('rama.mostrar')}
-          </label>
-        )}
-        {repertoireId && (
-          <label className="muted small tree-share-toggle" title={t('arbol.aciertosTitulo')}>
-            <input type="checkbox" checked={showHits} onChange={(e) => setShowHits(e.target.checked)} /> {t('arbol.aciertos')}
-          </label>
-        )}
         {showHits && hits === null && <p className="muted small">{t('arbol.aciertosError')}</p>}
         {repertoireId && onReorder && (
           <button className="tree-order-btn" disabled={!canEdit || introducing || !lichessLoaded}
