@@ -216,6 +216,13 @@ async function nombresEnMemoria(page: Page) {
   });
 }
 
+/** Despliega las bifurcaciones plegadas: al volver al árbol salen otra vez plegadas. */
+async function desplegarTodo(page: Page) {
+  for (let n = await page.locator('.tree-toggle[aria-label="Desplegar"]').count(); n > 0; n = await page.locator('.tree-toggle[aria-label="Desplegar"]').count()) {
+    await page.locator('.tree-toggle[aria-label="Desplegar"]').first().click();
+  }
+}
+
 test('la casilla oculta y muestra los nombres de rama', async ({ page }) => {
   await mockData(page);
   await nombresEnMemoria(page);
@@ -231,10 +238,12 @@ test('la casilla oculta y muestra los nombres de rama', async ({ page }) => {
   await expect(casilla).toBeChecked();
   await casilla.uncheck();
   await volverArbol(page);
+  await desplegarTodo(page);
   await expect(label).toHaveCount(0);
   await irAjustes(page);
   await casilla.check();
   await volverArbol(page);
+  await desplegarTodo(page);
   await expect(label).toHaveCount(1);
 });
 
