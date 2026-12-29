@@ -301,7 +301,9 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   startNextRef.current = startNext;
 
   useEffect(() => {
-    Promise.all([loadCards(), lichessReadyRef.current])
+    // Lo de Lichess no retrasa el estudio más de 2 s (con una red que no responde).
+    const lichess = Promise.race([lichessReadyRef.current, new Promise((ok) => setTimeout(ok, 2000))]);
+    Promise.all([loadCards(), lichess])
       .then(([c]) => { cardsRef.current = c; setCards(c); startNextRef.current(); })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [repertoireId]);
