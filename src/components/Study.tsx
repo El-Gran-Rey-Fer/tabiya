@@ -9,7 +9,8 @@ import { loadCards, loadMoveTotalsFor, saveReview } from '../lib/store';
 import { answerCountView, sumTotals } from '../lib/positionStatsView';
 import { buildPlan, canonical, continueLine, counts, firstNew, marksOf, nextTarget, reachOf, reviewAhead, postponedOthers, stepDelay, STEP_NORMAL_MS, type Plan, type PlanOptions } from '../lib/study';
 import { type TreeNode, buildTree, pathTo } from '../lib/tree';
-import { MIN_SHARE_OPTIONS, useStudySettings, type StudyLimit } from '../lib/useStudySettings';
+import { limitFor, useStudySettings, withRepLimit } from '../lib/useStudySettings';
+import { LimitSelect } from './LimitSelect';
 import { fetchMissing, loadCached, rivalPositions, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { play } from '../lib/sound';
 import { moveNumber } from '../lib/tree';
@@ -96,9 +97,12 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   onFinishedRef.current = onFinished;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  // Hasta dónde se estudia en este repertorio (el suyo, o el general).
+  const limit = limitFor(settings, repertoireId);
+  const limitKey = `${limit.limit} ${limit.limit === 'depth' ? limit.maxDepth : limit.limit === 'freq' ? limit.minSharePct : ''}`;
 
   // Datos de Lichess (qué juegan los rivales) si se ordena por frecuencia o se pone un mínimo.
-  const wantsLichess = settings.order === 'frequent' || settings.limit === 'freq';
+  const wantsLichess = settings.order === 'frequent' || limit.limit === 'freq';
   const [lichess, setLichess] = useState<Map<string, ExplorerData>>(new Map());
   const [lichessState, setLichessState] = useState<{ done: number; total: number; stop?: FetchStop } | null>(null);
   // La primera línea espera a lo que ya hay guardado de Lichess (rápido); lo que falta llega mientras estudias.
@@ -135,10 +139,13 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   }, [wantsLichess, rep, tree]);
   const reach = useMemo(() => (wantsLichess && lichess.size ? reachOf(tree, (epd) => lichess.get(epd)) : undefined), [wantsLichess, lichess, tree]);
   if (reach || !wantsLichess) reachRef.current = reach;
-  const planOpts = (s: typeof settings, now: Date): PlanOptions => ({
-    maxDepth: s.limit === 'depth' ? s.maxDepth : 0, now, branch, only, reach: reachRef.current, marks, onlyImportant: onlyImportant && marks.any,
-    byFrequency: s.order === 'frequent', minShare: s.limit === 'freq' ? s.minSharePct / 100 : 0,
-  });
+  const planOpts = (s: typeof settings, now: Date): PlanOptions => {
+    const l = limitFor(s, repertoireId);
+    return {
+      maxDepth: l.limit === 'depth' ? l.maxDepth : 0, now, branch, only, reach: reachRef.current, marks, onlyImportant: onlyImportant && marks.any,
+      byFrequency: s.order === 'frequent', minShare: l.limit === 'freq' ? l.minSharePct / 100 : 0,
+    };
+  };
   const planOptsRef = useRef(planOpts);
   planOptsRef.current = planOpts;
   const plan = useCallback(
@@ -305,6 +312,15 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
       .then(([c]) => { cardsRef.current = c; setCards(c); startNextRef.current(); })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [repertoireId]);
+
+  // Al cambiar el límite se empieza otra línea con él (al entrar no: eso lo hace la carga).
+  const limitSeen = useRef(limitKey);
+  useEffect(() => {
+    if (limitSeen.current === limitKey) return;
+    limitSeen.current = limitKey;
+    setDetourNote(null);
+    if (cards) startNextRef.current();
+  }, [limitKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Puntúa la tarjeta de una jugada tuya (`move`: el nodo al que lleva). `played`: lo que jugaste si fallaste. */
   function record(correct: boolean, source: 'learn' | 'review', move: TreeNode, played?: string) {
@@ -507,25 +523,6 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
 
       {showSettings && (
         <div className="study-settings">
-          <span className="study-limit">
-            <label>{t('estudio.hastaDonde')}{' '}
-              <select value={settings.limit} onChange={(e) => setSettings({ limit: e.target.value as StudyLimit })}>
-                <option value="end">{t('estudio.hastaFinal')}</option>
-                <option value="depth">{branch ? t('estudio.hastaJugadasRama') : t('estudio.hastaJugada')}</option>
-                <option value="freq">{t('estudio.hastaFrecuente')}</option>
-              </select>
-            </label>
-            {settings.limit === 'depth' && (
-              <input type="number" min={1} max={99} value={settings.maxDepth} aria-label={t('estudio.profundidad')} title={branch ? t('estudio.ramaTitulo') : undefined}
-                onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== '' && !Number.isNaN(v)) setSettings({ maxDepth: Math.max(1, Math.round(v)) }); }} />
-            )}
-            {settings.limit === 'freq' && (
-              <select value={settings.minSharePct} aria-label={t('estudio.minimo')} title={t('estudio.minimoTitulo')} onChange={(e) => setSettings({ minSharePct: Number(e.target.value) })}>
-                {MIN_SHARE_OPTIONS.map((p) => <option key={p} value={p}>{t('estudio.minimoPct', { pct: numero(p) })}</option>)}
-              </select>
-            )}
-          </span>
-          {settings.limit === 'freq' && <p className="muted small study-limit-note">{branch ? t('estudio.minimoRama') : t('estudio.minimoNota')}</p>}
           <label>{t('estudio.orden')}{' '}
             <select value={settings.order} onChange={(e) => setSettings({ order: e.target.value as 'book' | 'frequent' })}>
               <option value="book">{t('estudio.ordenLibro')}</option>
@@ -564,6 +561,10 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
           <h2>{prompt}</h2>
           {/* Siempre presente y de alto fijo en el móvil: que el tablero no se mueva al cambiar el texto. */}
           <p className="muted study-hint">{[hint, aheadNote].filter(Boolean).join(' ')}</p>
+          {only !== 'due' && (
+            <LimitSelect value={limit} general={settings.byRep[repertoireId] ? settings : undefined} branch={!!branch}
+              onChange={(own) => setSettings({ byRep: withRepLimit(settings, repertoireId, own) })} />
+          )}
         </div>
 
         <section className="study-panel">

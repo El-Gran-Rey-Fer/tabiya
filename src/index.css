@@ -316,12 +316,13 @@ button.link { background: none; border: none; padding: 0; color: var(--link); te
 .study-track { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .study-track > div { height: 100%; border-radius: 3px; background: var(--chart); transition: width .3s ease; }
 .study-settings { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; padding: 12px 16px; margin: 0 0 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
-.study-settings input[type=number] { width: 4.5em; }
 .study-body { display: grid; grid-template-columns: minmax(0, 600px) minmax(280px, 1fr); grid-template-areas: 'board ask' 'board panel'; grid-template-rows: auto 1fr; gap: 18px 32px; align-items: start; }
 .study-body > .board-wrap { grid-area: board; }
 .study-ask { grid-area: ask; display: grid; gap: 6px; }
 .study-ask h2 { font-size: 1.7rem; }
 .study-ask p { margin: 0; }
+.limit-select { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; min-width: 0; }
+.limit-select select { flex: 0 1 auto; width: auto; min-width: 0; padding-top: 6px; padding-bottom: 6px; font-weight: 600; }
 .study-chip { justify-self: start; font-size: 0.82rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--on-accent-soft); }
 .study-panel { grid-area: panel; display: grid; gap: 14px; align-content: start; min-width: 0; }
 .study-feedback { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; }
@@ -603,9 +604,6 @@ p.small, span.small { font-size: 0.85rem; }
 .lichess-moves .n { text-align: right; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Ajustes: nivel de los rivales (doble deslizador por tramos de Lichess) y ritmos */
-.study-limit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.study-settings .study-limit-note { flex-basis: 100%; margin: 0; }
-.study-limit input[type=number] { width: 4.5em; }
 
 /* Menú de cada jugada del árbol (clic derecho o mantener pulsado), como en ChessTempo */
 .move-menu-backdrop { position: fixed; inset: 0; z-index: 40; }

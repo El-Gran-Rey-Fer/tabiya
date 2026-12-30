@@ -22,12 +22,30 @@ export interface StudySettings {
   countedSpeeds: string[];
   /** Tras responder al estudiar, una línea con cuántas veces has llegado a la jugada y tu % de aciertos */
   showAnswerCount: boolean;
+  /** Límite propio de cada repertorio (por su id). El que no está usa el general (limit, maxDepth, minSharePct). */
+  byRep: Record<string, RepLimit>;
+}
+
+/** Hasta dónde se estudia. */
+export type RepLimit = Pick<StudySettings, 'limit' | 'maxDepth' | 'minSharePct'>;
+
+/** El límite que vale para un repertorio: el suyo, o el general si no tiene. */
+export function limitFor(s: StudySettings, repertoireId: string): RepLimit {
+  return s.byRep[repertoireId] ?? { limit: s.limit, maxDepth: s.maxDepth, minSharePct: s.minSharePct };
+}
+
+/** Los límites propios con el de un repertorio puesto, o quitado (null: vuelve a usar el general). */
+export function withRepLimit(s: StudySettings, repertoireId: string, own: RepLimit | null): StudySettings['byRep'] {
+  const byRep = { ...s.byRep };
+  if (own) byRep[repertoireId] = own;
+  else delete byRep[repertoireId];
+  return byRep;
 }
 
 /** Ritmos que cuentan por defecto: todos menos bullet (con prisa, salirse del libro no dice nada). */
 export const DEFAULT_COUNTED_SPEEDS = ['blitz', 'rapid', 'classical', 'correspondence'];
 
-const DEFAULTS: StudySettings = { limit: 'end', maxDepth: 12, minSharePct: 1, pauseAtEnd: true, order: 'frequent', stopOnNote: true, gamesCountAsReview: true, countedSpeeds: DEFAULT_COUNTED_SPEEDS, showAnswerCount: true };
+const DEFAULTS: StudySettings = { limit: 'end', maxDepth: 12, minSharePct: 1, pauseAtEnd: true, order: 'frequent', stopOnNote: true, gamesCountAsReview: true, countedSpeeds: DEFAULT_COUNTED_SPEEDS, showAnswerCount: true, byRep: {} };
 /** Opciones de frecuencia mínima, en %. */
 export const MIN_SHARE_OPTIONS = [0.5, 1, 2, 5, 10];
 
@@ -39,6 +57,7 @@ function read(): StudySettings {
     if (!saved.limit) s.limit = saved.maxDepth ? 'depth' : saved.minSharePct ? 'freq' : 'end';
     if (!s.maxDepth) s.maxDepth = DEFAULTS.maxDepth;
     if (!MIN_SHARE_OPTIONS.includes(s.minSharePct)) s.minSharePct = DEFAULTS.minSharePct;
+    if (!s.byRep || typeof s.byRep !== 'object') s.byRep = {};
     return s;
   } catch {
     return DEFAULTS;
