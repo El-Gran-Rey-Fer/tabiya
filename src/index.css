@@ -246,6 +246,8 @@ button .ico + span, button span + .ico { margin-left: 0; }
 .tree.hits .tree-move.current, .tree.hits .tree-move.current:hover { background: none; box-shadow: inset 0 0 0 2px var(--accent); }
 .tree.hits .tree-move.theirs.current { color: var(--muted); }
 .tree.hits .tree-move.pending.current { color: var(--link); }
+.tree-hits-scale { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--hit-0), var(--hit-25), var(--hit-50), var(--hit-75), var(--hit-100)); }
+.tree-hits-ends { display: flex; justify-content: space-between; }
 .tree-transpose { background: none; border: none; padding: 0 4px; color: var(--link); cursor: pointer; }
 .board-wrap .nav { margin-top: 10px; align-items: center; }
 
@@ -320,7 +322,9 @@ button.link { background: none; border: none; padding: 0; color: var(--link); te
 .limit-button { justify-self: start; max-width: 100%; padding: 6px 12px; font-size: 0.9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .limit-control { display: grid; gap: 10px; }
 .limit-control p { margin: 0; font-size: 0.88rem; }
-.limit-count { display: grid; gap: 4px; text-align: center; font-size: 0.95rem; }
+.limit-count { display: grid; gap: 6px; text-align: center; font-size: 0.95rem; }
+.limit-bar { height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.limit-bar > div { height: 100%; border-radius: 5px; background: var(--chart); }
 .limit-control .limit-mode { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .limit-stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .limit-stepper button { width: 64px; height: 52px; font-size: 1.6rem; line-height: 1; }

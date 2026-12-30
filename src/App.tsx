@@ -425,6 +425,10 @@ function ArbolToggles() {
         {' '}{t('arbol.aciertos')}
       </label>
       <p className="muted" style={{ margin: 0 }}>{t('arbol.aciertosTitulo')}</p>
+      <div className="tree-hits-legend muted small">
+        <div className="tree-hits-scale" />
+        <div className="tree-hits-ends"><span>0 %</span><span>50 %</span><span>100 %</span></div>
+      </div>
     </section>
   );
 }

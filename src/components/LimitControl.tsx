@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { numero } from '../i18n';
 import { loadCached, type ExplorerData } from '../lib/explorer';
 import { countWithin, type CountSource } from '../lib/limitCount';
-import { stepDepth, stepShare } from '../lib/limitSteps';
+import { shareText, stepDepth, stepShare } from '../lib/limitSteps';
 import type { LimitChoice } from '../lib/useStudySettings';
 import { Modal } from './Modal';
 
 const DEPTH_SHORTCUTS = [5, 8, 10, 15];
-const SHARE_SHORTCUTS = [0.5, 1, 2, 5, 10];
+const SHARE_SHORTCUTS = [0.1, 0.5, 1, 2, 5];
 
 /**
  * Hasta dónde se estudia cada línea (igual para todos los repertorios), sin teclado: por jugada o por frecuencia,
@@ -53,7 +53,7 @@ export function LimitControl({ value, branch, sources, partial, onChange }: {
 }
 
 function LimitCount({ value, sources, partial }: { value: LimitChoice; sources: CountSource[] | null; partial?: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const freq = value.limit === 'freq';
   // Solo lo que ya está guardado de Lichess (dispositivo o caché común): no se le pide nada nuevo.
   const [data, setData] = useState<Map<string, ExplorerData> | null>(null);
@@ -69,7 +69,12 @@ function LimitCount({ value, sources, partial }: { value: LimitChoice; sources: 
   if (count && !count.total) return null;
   return (
     <div className="limit-count" role="status">
-      <strong>{count ? t('limite.entran', { count: count.inside, total: count.total, pct: Math.round((100 * count.inside) / count.total) }) : t('comun.cargando')}</strong>
+      <strong>{count ? t('limite.entran', { count: count.inside, total: count.total, pct: shareText(count.inside, count.total, i18n.language) }) : t('comun.cargando')}</strong>
+      {count && (
+        <div className="limit-bar" aria-hidden="true">
+          <div style={{ width: `${(100 * count.inside) / count.total}%`, minWidth: count.inside ? 4 : 0 }} />
+        </div>
+      )}
       {missing && <p className="muted">{t('limite.faltanLichess')}</p>}
       {partial && <p className="muted">{t('limite.faltanRepertorios')}</p>}
     </div>

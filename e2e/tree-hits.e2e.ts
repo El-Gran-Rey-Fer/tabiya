@@ -89,6 +89,7 @@ test('aciertos: apagado por defecto, se enciende en Ajustes, colorea el árbol y
   await expect(e4).not.toHaveAttribute('style', /color/);
   await irAjustes(page);
   const toggle = page.getByRole('checkbox', { name: 'Aciertos' });
+  await expect(page.locator('.tree-hits-legend')).toBeVisible(); // la leyenda de colores está en Ajustes
   await expect(toggle).not.toBeChecked();
   await toggle.check();
   await volverArbol(page);
