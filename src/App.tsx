@@ -25,9 +25,9 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
-import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote, saveBranchName, rememberRepertoire, onRefreshing, refreshingCount, CARDS_WAIT_MS } from './lib/store';
+import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote, saveBranchName, rememberRepertoire, onRefreshing, refreshingCount, downloadAll, CARDS_WAIT_MS } from './lib/store';
 import { withAdded, withBranchName, withMark, withNote, withoutMoves, withPriorities } from './lib/edit';
-import { useSession } from './lib/useSession';
+import { isOfflineSession, useSession } from './lib/useSession';
 import { goUp, HOME_PATH, navigate, pathFor, useRoute } from './lib/route';
 import { useAutoUpdate } from './lib/useAutoUpdate';
 import { resumeGamesReview, startGamesReview, startPositionsBackfill, useGamesReviewProgress } from './lib/gamesStore';
@@ -65,7 +65,10 @@ export default function App() {
   const routeStudy = route.name === 'rep' && route.mode === 'study';
   useAutoUpdate({ studying: !!practice || routeStudy || studyingInside });
   const uid = session?.user.id;
-  useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid).catch(() => undefined).then(() => startGamesReview()); }, [uid, online]);
+  // Con la sesión confirmada (no solo la copia): lo que necesita servidor.
+  const confirmed = !!session && !isOfflineSession(session);
+  useEffect(() => { if (uid && confirmed && supabase && online) void startPositionsBackfill(uid).catch(() => undefined).then(() => startGamesReview()); }, [uid, confirmed, online]);
+  useEffect(() => { if (uid && confirmed && supabase && online) void downloadAll().catch(() => undefined); }, [uid, confirmed, online]);
   // El reprocesado de partidas se reanuda al volver a la pestaña (la conexión ya lo hace el efecto de arriba).
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === 'visible' && navigator.onLine !== false) void resumeGamesReview('visible'); };
@@ -118,7 +121,7 @@ export default function App() {
     if (!fresh) navigate(pathFor({ name: 'rep', id, mode }));
     try {
       const started = edits.current;
-      const { name, repertoire } = await loadRepertoire(id, fresh ? {} : mode === 'study' ? { waitMs: CARDS_WAIT_MS } : {
+      const { name, repertoire } = await loadRepertoire(id, fresh ? { waitMs: Infinity } : mode === 'study' ? { waitMs: CARDS_WAIT_MS } : {
         onFresh: (f) => { const full = { id, ...f }; if (studyingRef.current) waiting.current = full; else setFresh(full); },
         stillValid: () => edits.current === started,
       });
@@ -152,6 +155,7 @@ export default function App() {
   // Las páginas legales se ven sin sesión: van antes de la pantalla de entrada.
   if (route.name === 'privacy' || route.name === 'legal') return <PaginaLegalView pagina={route.name} />;
   if (session === null && supabase && !local) return <Login onTryLocal={() => setLocal(true)} />;
+  if (session === undefined) return <div className="app"><header><Brand /></header><Skeleton kind="cards" /></div>;
   if (!session)
     return (
       <div className="app">

@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { redFetch } from './red';
 
 // Se queda solo con el origen (https://xxxx.supabase.co): ignora espacios,
 // saltos de línea y rutas pegadas por error, como /rest/v1/.
@@ -18,4 +19,6 @@ const url = cleanUrl(import.meta.env.VITE_SUPABASE_URL as string | undefined);
 const key = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
 
 export const supabase: SupabaseClient | null =
-  url && key ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
+  url && key
+    ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: redFetch(key) } })
+    : null;
