@@ -475,13 +475,6 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
             if (canonicalOf(parent).children.filter((c) => !c.move!.ours).length < 2) return undefined;
             return shareOf(lichess.get(n.move!.from), n.move!.san);
           } : undefined} />
-        {showHits && hits && (
-          <div className="tree-hits-legend muted small">
-            <div className="tree-hits-scale" />
-            <div className="tree-hits-ends"><span>0 %</span><span>50 %</span><span>100 %</span></div>
-            <p>{t('arbol.aciertosLeyenda')}</p>
-          </div>
-        )}
         {editError && <p className="error small">{editError}</p>}
         {undo && (
           <div className="undo-bar" role="status">

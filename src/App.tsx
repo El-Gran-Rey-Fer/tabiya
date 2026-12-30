@@ -33,7 +33,6 @@ import { useAutoUpdate } from './lib/useAutoUpdate';
 import { resumeGamesReview, startGamesReview, startPositionsBackfill, useGamesReviewProgress } from './lib/gamesStore';
 import { RepasoProgreso } from './components/RepasoProgreso';
 import { useStudySettings } from './lib/useStudySettings';
-import { LimitSelect } from './components/LimitSelect';
 import { speedLabel } from './lib/games';
 import { EnlaceLegal, PaginaLegalView } from './components/Legal';
 
@@ -318,19 +317,6 @@ function NotationPicker() {
   );
 }
 
-/** Hasta dónde se estudia en los repertorios que no tienen su propio valor. */
-function GeneralLimit() {
-  const { t } = useTranslation();
-  const [study, update] = useStudySettings();
-  return (
-    <section>
-      <LimitSelect value={study} onChange={(l) => l && update({ limit: l.limit, maxDepth: l.maxDepth, minSharePct: l.minSharePct })} />
-      <p className="muted" style={{ margin: 0 }}>{t('ajustes.estudiasNota')}</p>
-      {study.limit === 'freq' && <p className="muted" style={{ margin: 0 }}>{t('estudio.minimoNota')}</p>}
-    </section>
-  );
-}
-
 /** Tras responder al estudiar, una línea con las veces que has llegado a la jugada y tu % de aciertos. Encendido por defecto. */
 function AnswerCountToggle() {
   const { t } = useTranslation();
@@ -415,7 +401,6 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
       </section>
       <SoundPicker />
       <NotationPicker />
-      <GeneralLimit />
       <GamesReviewToggle />
       <AnswerCountToggle />
       <ArbolToggles />

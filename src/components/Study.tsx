@@ -562,7 +562,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
           {/* Siempre presente y de alto fijo en el móvil: que el tablero no se mueva al cambiar el texto. */}
           <p className="muted study-hint">{[hint, aheadNote].filter(Boolean).join(' ')}</p>
           {only !== 'due' && (
-            <LimitSelect value={limit} general={settings.byRep[repertoireId] ? settings : undefined} branch={!!branch}
+            <LimitSelect value={limit} branch={!!branch}
               onChange={(own) => setSettings({ byRep: withRepLimit(settings, repertoireId, own) })} />
           )}
         </div>

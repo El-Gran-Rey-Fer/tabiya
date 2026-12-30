@@ -246,10 +246,6 @@ button .ico + span, button span + .ico { margin-left: 0; }
 .tree.hits .tree-move.current, .tree.hits .tree-move.current:hover { background: none; box-shadow: inset 0 0 0 2px var(--accent); }
 .tree.hits .tree-move.theirs.current { color: var(--muted); }
 .tree.hits .tree-move.pending.current { color: var(--link); }
-.tree-hits-legend { margin-top: 8px; }
-.tree-hits-scale { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--hit-0), var(--hit-25), var(--hit-50), var(--hit-75), var(--hit-100)); }
-.tree-hits-ends { display: flex; justify-content: space-between; }
-.tree-hits-legend p { margin: 2px 0 0; }
 .tree-transpose { background: none; border: none; padding: 0 4px; color: var(--link); cursor: pointer; }
 .board-wrap .nav { margin-top: 10px; align-items: center; }
 
@@ -321,8 +317,12 @@ button.link { background: none; border: none; padding: 0; color: var(--link); te
 .study-ask { grid-area: ask; display: grid; gap: 6px; }
 .study-ask h2 { font-size: 1.7rem; }
 .study-ask p { margin: 0; }
-.limit-select { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; min-width: 0; }
+.limit-select { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.9rem; min-width: 0; }
+.limit-share { display: inline-flex; align-items: center; gap: 6px; }
+.limit-select label { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .limit-select select { flex: 0 1 auto; width: auto; min-width: 0; padding-top: 6px; padding-bottom: 6px; font-weight: 600; }
+.limit-select input { box-sizing: border-box; width: 3.6em; min-width: 0; padding: 6px 4px; text-align: center; font-weight: 600; }
+.study-ask .limit-select p { flex-basis: 100%; margin: 0; font-size: 0.8rem; }
 .study-chip { justify-self: start; font-size: 0.82rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--on-accent-soft); }
 .study-panel { grid-area: panel; display: grid; gap: 14px; align-content: start; min-width: 0; }
 .study-feedback { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; }

@@ -1,4 +1,4 @@
-// Estudiar: "Estudias hasta…" se ve y se cambia ahí mismo, cada repertorio guarda lo suyo y Ajustes tiene el general.
+// Estudiar: hasta dónde se estudia (jugada o frecuencia) se ve y se cambia ahí mismo y cada repertorio lo recuerda.
 // El repertorio es el primero de la cuenta de prueba; ni los ajustes ni los repasos se suben.
 import { test, expect, type Page } from '@playwright/test';
 
@@ -19,19 +19,22 @@ async function openStudy(page: Page) {
   await page.getByRole('button', { name: 'Estudiar', exact: true }).first().click();
 }
 
-test('el valor general sale al estudiar y el de un repertorio se guarda aparte', async ({ page }) => {
+test('se elige al estudiar, por jugada o por frecuencia con valor libre, y se recuerda', async ({ page }) => {
   await stub(page);
-  await page.goto('/');
-  await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
-  await page.getByLabel('Estudias').selectOption('depth:8');
-
   await openStudy(page);
   const select = page.getByLabel('Estudias');
-  await expect(select).toHaveValue('depth:8');
-  await select.selectOption('depth:4');
+  await select.selectOption('depth');
+  const depth = page.getByRole('textbox', { name: 'Jugada' });
+  await depth.fill('7');
+  await depth.press('Enter');
 
   await page.reload();
-  await expect(page.getByLabel('Estudias')).toHaveValue('depth:4');
-  await page.getByLabel('Estudias').selectOption('general');
-  await expect(page.getByLabel('Estudias')).toHaveValue('depth:8');
+  await expect(page.getByLabel('Estudias')).toHaveValue('depth');
+  await expect(depth).toHaveValue('7');
+
+  await page.getByLabel('Estudias').selectOption('freq');
+  const share = page.getByRole('textbox', { name: 'Frecuencia mínima en %' });
+  await share.fill('1,5');
+  await share.press('Enter');
+  await expect(share).toHaveValue('1,5');
 });
