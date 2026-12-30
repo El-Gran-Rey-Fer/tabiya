@@ -317,12 +317,17 @@ button.link { background: none; border: none; padding: 0; color: var(--link); te
 .study-ask { grid-area: ask; display: grid; gap: 6px; }
 .study-ask h2 { font-size: 1.7rem; }
 .study-ask p { margin: 0; }
-.limit-select { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.9rem; min-width: 0; }
-.limit-share { display: inline-flex; align-items: center; gap: 6px; }
-.limit-select label { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.limit-select select { flex: 0 1 auto; width: auto; min-width: 0; padding-top: 6px; padding-bottom: 6px; font-weight: 600; }
-.limit-select input { box-sizing: border-box; width: 3.6em; min-width: 0; padding: 6px 4px; text-align: center; font-weight: 600; }
-.study-ask .limit-select p { flex-basis: 100%; margin: 0; font-size: 0.8rem; }
+.limit-button { justify-self: start; max-width: 100%; padding: 6px 12px; font-size: 0.9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.limit-control { display: grid; gap: 10px; }
+.limit-control p { margin: 0; font-size: 0.88rem; }
+.limit-count { display: grid; gap: 4px; text-align: center; font-size: 0.95rem; }
+.limit-control .limit-mode { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.limit-stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.limit-stepper button { width: 64px; height: 52px; font-size: 1.6rem; line-height: 1; }
+.limit-stepper output { flex: 1; text-align: center; font-size: 1.8rem; font-weight: 700; }
+.limit-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; }
+.limit-shortcuts button { flex: 1 0 auto; min-height: 40px; padding: 0 8px; }
+.limit-shortcuts button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .study-chip { justify-self: start; font-size: 0.82rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--on-accent-soft); }
 .study-panel { grid-area: panel; display: grid; gap: 14px; align-content: start; min-width: 0; }
 .study-feedback { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; }

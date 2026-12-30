@@ -1,4 +1,4 @@
-// Estudiar: hasta dónde se estudia (jugada o frecuencia) se ve y se cambia ahí mismo y cada repertorio lo recuerda.
+// Estudiar: hasta dónde se estudia (jugada o frecuencia) es un solo valor, visible en Ajustes y al estudiar, sin teclado.
 // El repertorio es el primero de la cuenta de prueba; ni los ajustes ni los repasos se suben.
 import { test, expect, type Page } from '@playwright/test';
 
@@ -19,22 +19,25 @@ async function openStudy(page: Page) {
   await page.getByRole('button', { name: 'Estudiar', exact: true }).first().click();
 }
 
-test('se elige al estudiar, por jugada o por frecuencia con valor libre, y se recuerda', async ({ page }) => {
+test('el mismo valor en Ajustes y al estudiar, por jugada o por frecuencia, sin teclado', async ({ page }) => {
   await stub(page);
+  await page.goto('/');
+  await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
+  await page.getByRole('button', { name: '8', exact: true }).click();
+  await page.getByRole('button', { name: 'Menos' }).click();
+  await expect(page.locator('.limit-control output')).toHaveText('7');
+  await expect(page.locator('.limit-count')).toContainText(/Entran? \d+ de \d+ jugadas tuyas \(\d+ %\)/);
+
   await openStudy(page);
-  const select = page.getByLabel('Estudias');
-  await select.selectOption('depth');
-  const depth = page.getByRole('textbox', { name: 'Jugada' });
-  await depth.fill('7');
-  await depth.press('Enter');
+  await page.getByRole('button', { name: 'Estudias hasta la jugada 7' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('radio', { name: 'Por frecuencia' }).click();
+  await dialog.getByRole('button', { name: '1 %', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Más' }).click();
+  await dialog.getByRole('button', { name: 'Listo' }).click();
+  await expect(page.getByRole('button', { name: 'Estudias lo que sale en el 1,5 % o más' })).toBeVisible();
 
-  await page.reload();
-  await expect(page.getByLabel('Estudias')).toHaveValue('depth');
-  await expect(depth).toHaveValue('7');
-
-  await page.getByLabel('Estudias').selectOption('freq');
-  const share = page.getByRole('textbox', { name: 'Frecuencia mínima en %' });
-  await share.fill('1,5');
-  await share.press('Enter');
-  await expect(share).toHaveValue('1,5');
+  await page.goto('/');
+  await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
+  await expect(page.locator('.limit-control output')).toHaveText('1,5 %');
 });

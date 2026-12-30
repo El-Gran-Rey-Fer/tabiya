@@ -9,8 +9,8 @@ import { loadCards, loadMoveTotalsFor, saveReview } from '../lib/store';
 import { answerCountView, sumTotals } from '../lib/positionStatsView';
 import { buildPlan, canonical, continueLine, counts, firstNew, marksOf, nextTarget, reachOf, reviewAhead, postponedOthers, stepDelay, STEP_NORMAL_MS, type Plan, type PlanOptions } from '../lib/study';
 import { type TreeNode, buildTree, pathTo } from '../lib/tree';
-import { limitFor, useStudySettings, withRepLimit } from '../lib/useStudySettings';
-import { LimitSelect } from './LimitSelect';
+import { useStudySettings } from '../lib/useStudySettings';
+import { LimitButton } from './LimitControl';
 import { fetchMissing, loadCached, rivalPositions, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { play } from '../lib/sound';
 import { moveNumber } from '../lib/tree';
@@ -97,12 +97,10 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   onFinishedRef.current = onFinished;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  // Hasta dónde se estudia en este repertorio (el suyo, o el general).
-  const limit = limitFor(settings, repertoireId);
-  const limitKey = `${limit.limit} ${limit.limit === 'depth' ? limit.maxDepth : limit.limit === 'freq' ? limit.minSharePct : ''}`;
+  const limitKey = `${settings.limit} ${settings.limit === 'depth' ? settings.maxDepth : settings.limit === 'freq' ? settings.minSharePct : ''}`;
 
   // Datos de Lichess (qué juegan los rivales) si se ordena por frecuencia o se pone un mínimo.
-  const wantsLichess = settings.order === 'frequent' || limit.limit === 'freq';
+  const wantsLichess = settings.order === 'frequent' || settings.limit === 'freq';
   const [lichess, setLichess] = useState<Map<string, ExplorerData>>(new Map());
   const [lichessState, setLichessState] = useState<{ done: number; total: number; stop?: FetchStop } | null>(null);
   // La primera línea espera a lo que ya hay guardado de Lichess (rápido); lo que falta llega mientras estudias.
@@ -139,19 +137,17 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   }, [wantsLichess, rep, tree]);
   const reach = useMemo(() => (wantsLichess && lichess.size ? reachOf(tree, (epd) => lichess.get(epd)) : undefined), [wantsLichess, lichess, tree]);
   if (reach || !wantsLichess) reachRef.current = reach;
-  const planOpts = (s: typeof settings, now: Date): PlanOptions => {
-    const l = limitFor(s, repertoireId);
-    return {
-      maxDepth: l.limit === 'depth' ? l.maxDepth : 0, now, branch, only, reach: reachRef.current, marks, onlyImportant: onlyImportant && marks.any,
-      byFrequency: s.order === 'frequent', minShare: l.limit === 'freq' ? l.minSharePct / 100 : 0,
-    };
-  };
+  const planOpts = (s: typeof settings, now: Date): PlanOptions => ({
+    maxDepth: s.limit === 'depth' ? s.maxDepth : 0, now, branch, only, reach: reachRef.current, marks, onlyImportant: onlyImportant && marks.any,
+    byFrequency: s.order === 'frequent', minShare: s.limit === 'freq' ? s.minSharePct / 100 : 0,
+  });
   const planOptsRef = useRef(planOpts);
   planOptsRef.current = planOpts;
   const plan = useCallback(
     (c = cardsRef.current): Plan => buildPlan(tree, c, planOptsRef.current(settingsRef.current, new Date())),
     [tree],
   );
+  const countSources = useMemo(() => [{ tree, marks, rival: rivalPositions(rep), branch, onlyImportant }], [tree, marks, rep, branch, onlyImportant]);
   const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
   useEffect(() => clearTimers, []);
 
@@ -459,6 +455,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      if (t?.closest('[role="dialog"], .limit-button')) return; // los botones de la ventana hacen lo suyo
       if (noteEditing && (e.key === ' ' || e.key === 'Enter')) return; // editando la nota: Continuar y Siguiente esperan
       if ((e.key === ' ' || e.key === 'Enter') && phase === 'end') { e.preventDefault(); startNext(); }
       if ((e.key === ' ' || e.key === 'Enter') && phase === 'note') { e.preventDefault(); resume(); }
@@ -562,8 +559,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
           {/* Siempre presente y de alto fijo en el móvil: que el tablero no se mueva al cambiar el texto. */}
           <p className="muted study-hint">{[hint, aheadNote].filter(Boolean).join(' ')}</p>
           {only !== 'due' && (
-            <LimitSelect value={limit} branch={!!branch}
-              onChange={(own) => setSettings({ byRep: withRepLimit(settings, repertoireId, own) })} />
+            <LimitButton value={settings} branch={!!branch} sources={countSources} onChange={(l) => setSettings(l)} />
           )}
         </div>
 

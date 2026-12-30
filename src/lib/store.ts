@@ -256,6 +256,12 @@ export async function loadRepertoire(id: string, opts: FastOptions<{ name: strin
   return toLoaded(await cached(`rep:${id}`, fetchRep, same, same, usable, opts.waitMs));
 }
 
+/** El repertorio de la copia del dispositivo, sin volver a descargarlo; solo si no hay copia se descarga. */
+export async function localRepertoire(id: string) {
+  const local = await getLocal<StoredRep>(`rep:${id}`).catch(() => undefined);
+  return local?.rows.length ? toLoaded(local) : loadRepertoire(id);
+}
+
 /** Copia en el dispositivo del repertorio tal como está ahora (tras editar), para que al reabrir no salga viejo. */
 export function rememberRepertoire(id: string, name: string, rep: Repertoire) {
   const rows = toRows(id, rep).map(({ repertoire_id: _r, ...row }) => row);
