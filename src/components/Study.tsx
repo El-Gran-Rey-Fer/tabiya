@@ -9,7 +9,8 @@ import { loadCards, loadMoveTotalsFor, saveReview } from '../lib/store';
 import { answerCountView, sumTotals } from '../lib/positionStatsView';
 import { buildPlan, canonical, continueLine, counts, firstNew, marksOf, nextTarget, reachOf, reviewAhead, postponedOthers, stepDelay, STEP_NORMAL_MS, type Plan, type PlanOptions } from '../lib/study';
 import { type TreeNode, buildTree, pathTo } from '../lib/tree';
-import { MIN_SHARE_OPTIONS, useStudySettings, type StudyLimit } from '../lib/useStudySettings';
+import { useStudySettings } from '../lib/useStudySettings';
+import { LimitButton } from './LimitControl';
 import { fetchMissing, loadCached, rivalPositions, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { play } from '../lib/sound';
 import { moveNumber } from '../lib/tree';
@@ -96,6 +97,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   onFinishedRef.current = onFinished;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const limitKey = `${settings.limit} ${settings.limit === 'depth' ? settings.maxDepth : settings.limit === 'freq' ? settings.minSharePct : ''}`;
 
   // Datos de Lichess (qué juegan los rivales) si se ordena por frecuencia o se pone un mínimo.
   const wantsLichess = settings.order === 'frequent' || settings.limit === 'freq';
@@ -145,6 +147,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     (c = cardsRef.current): Plan => buildPlan(tree, c, planOptsRef.current(settingsRef.current, new Date())),
     [tree],
   );
+  const countSources = useMemo(() => [{ tree, marks, rival: rivalPositions(rep), branch, onlyImportant }], [tree, marks, rep, branch, onlyImportant]);
   const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
   useEffect(() => clearTimers, []);
 
@@ -308,6 +311,15 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [repertoireId]);
 
+  // Al cambiar el límite se empieza otra línea con él (al entrar no: eso lo hace la carga).
+  const limitSeen = useRef(limitKey);
+  useEffect(() => {
+    if (limitSeen.current === limitKey) return;
+    limitSeen.current = limitKey;
+    setDetourNote(null);
+    if (cards) startNextRef.current();
+  }, [limitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Puntúa la tarjeta de una jugada tuya (`move`: el nodo al que lleva). `played`: lo que jugaste si fallaste. */
   function record(correct: boolean, source: 'learn' | 'review', move: TreeNode, played?: string) {
     const now = new Date();
@@ -445,6 +457,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      if (t?.closest('[role="dialog"], .limit-button')) return; // los botones de la ventana hacen lo suyo
       if (noteEditing && (e.key === ' ' || e.key === 'Enter')) return; // editando la nota: Continuar y Siguiente esperan
       if ((e.key === ' ' || e.key === 'Enter') && phase === 'end') { e.preventDefault(); startNext(); }
       if ((e.key === ' ' || e.key === 'Enter') && phase === 'note') { e.preventDefault(); resume(); }
@@ -509,25 +522,6 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
 
       {showSettings && (
         <div className="study-settings">
-          <span className="study-limit">
-            <label>{t('estudio.hastaDonde')}{' '}
-              <select value={settings.limit} onChange={(e) => setSettings({ limit: e.target.value as StudyLimit })}>
-                <option value="end">{t('estudio.hastaFinal')}</option>
-                <option value="depth">{branch ? t('estudio.hastaJugadasRama') : t('estudio.hastaJugada')}</option>
-                <option value="freq">{t('estudio.hastaFrecuente')}</option>
-              </select>
-            </label>
-            {settings.limit === 'depth' && (
-              <input type="number" min={1} max={99} value={settings.maxDepth} aria-label={t('estudio.profundidad')} title={branch ? t('estudio.ramaTitulo') : undefined}
-                onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== '' && !Number.isNaN(v)) setSettings({ maxDepth: Math.max(1, Math.round(v)) }); }} />
-            )}
-            {settings.limit === 'freq' && (
-              <select value={settings.minSharePct} aria-label={t('estudio.minimo')} title={t('estudio.minimoTitulo')} onChange={(e) => setSettings({ minSharePct: Number(e.target.value) })}>
-                {MIN_SHARE_OPTIONS.map((p) => <option key={p} value={p}>{t('estudio.minimoPct', { pct: numero(p) })}</option>)}
-              </select>
-            )}
-          </span>
-          {settings.limit === 'freq' && <p className="muted small study-limit-note">{branch ? t('estudio.minimoRama') : t('estudio.minimoNota')}</p>}
           <label>{t('estudio.orden')}{' '}
             <select value={settings.order} onChange={(e) => setSettings({ order: e.target.value as 'book' | 'frequent' })}>
               <option value="book">{t('estudio.ordenLibro')}</option>
@@ -566,6 +560,9 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
           <h2>{prompt}</h2>
           {/* Siempre presente y de alto fijo en el móvil: que el tablero no se mueva al cambiar el texto. */}
           <p className="muted study-hint">{[hint, aheadNote].filter(Boolean).join(' ')}</p>
+          {only !== 'due' && (
+            <LimitButton value={settings} branch={!!branch} sources={countSources} onChange={(l) => setSettings(l)} />
+          )}
         </div>
 
         <section className="study-panel">

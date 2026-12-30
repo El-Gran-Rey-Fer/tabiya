@@ -25,7 +25,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
-import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote, saveBranchName, rememberRepertoire, onRefreshing, refreshingCount, downloadAll, CARDS_WAIT_MS } from './lib/store';
+import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote, saveBranchName, rememberRepertoire, listRepertoires, localRepertoire, onRefreshing, refreshingCount, downloadAll, CARDS_WAIT_MS } from './lib/store';
 import { withAdded, withBranchName, withMark, withNote, withoutMoves, withPriorities } from './lib/edit';
 import { isOfflineSession, useSession } from './lib/useSession';
 import { goUp, HOME_PATH, navigate, pathFor, useRoute } from './lib/route';
@@ -33,6 +33,10 @@ import { useAutoUpdate } from './lib/useAutoUpdate';
 import { resumeGamesReview, startGamesReview, startPositionsBackfill, useGamesReviewProgress } from './lib/gamesStore';
 import { RepasoProgreso } from './components/RepasoProgreso';
 import { useStudySettings } from './lib/useStudySettings';
+import { LimitControl } from './components/LimitControl';
+import type { CountSource } from './lib/limitCount';
+import { marksOf } from './lib/study';
+import { rivalPositions } from './lib/explorer';
 import { speedLabel } from './lib/games';
 import { EnlaceLegal, PaginaLegalView } from './components/Legal';
 
@@ -321,6 +325,41 @@ function NotationPicker() {
   );
 }
 
+/** Todos los repertorios, de la copia del dispositivo, para contar cuántas jugadas entran. */
+function useAllCountSources() {
+  const [all, setAll] = useState<{ sources: CountSource[] | null; partial: boolean }>({ sources: null, partial: false });
+  useEffect(() => {
+    let live = true;
+    listRepertoires()
+      .then(async (list) => {
+        const loaded = await Promise.allSettled(list.map((r) => localRepertoire(r.id)));
+        const sources = loaded.flatMap((r) => {
+          if (r.status !== 'fulfilled') return [];
+          const tree = buildTree(r.value.repertoire);
+          return [{ tree, marks: marksOf(tree), rival: rivalPositions(r.value.repertoire) }];
+        });
+        if (live) setAll({ sources, partial: sources.length < list.length });
+      })
+      .catch(() => { if (live) setAll({ sources: [], partial: false }); }); // sin lista no hay cifras
+    return () => { live = false; };
+  }, []);
+  return all;
+}
+
+/** Hasta dónde se estudia cada línea: el mismo valor que se cambia al estudiar. */
+function LimitSetting() {
+  const { t } = useTranslation();
+  const [study, update] = useStudySettings();
+  const all = useAllCountSources();
+  return (
+    <section>
+      <span className="theme-label">{t('limite.titulo')}</span>
+      <LimitControl value={study} sources={all.sources} partial={all.partial} onChange={({ limit, maxDepth, minSharePct }) => update({ limit, maxDepth, minSharePct })} />
+      <p className="muted" style={{ margin: 0 }}>{t('ajustes.estudiasNota')}</p>
+    </section>
+  );
+}
+
 /** Tras responder al estudiar, una línea con las veces que has llegado a la jugada y tu % de aciertos. Encendido por defecto. */
 function AnswerCountToggle() {
   const { t } = useTranslation();
@@ -390,6 +429,10 @@ function ArbolToggles() {
         {' '}{t('arbol.aciertos')}
       </label>
       <p className="muted" style={{ margin: 0 }}>{t('arbol.aciertosTitulo')}</p>
+      <div className="tree-hits-legend muted small">
+        <div className="tree-hits-scale" />
+        <div className="tree-hits-ends"><span>0 %</span><span>50 %</span><span>100 %</span></div>
+      </div>
     </section>
   );
 }
@@ -405,6 +448,7 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
       </section>
       <SoundPicker />
       <NotationPicker />
+      <LimitSetting />
       <GamesReviewToggle />
       <AnswerCountToggle />
       <ArbolToggles />

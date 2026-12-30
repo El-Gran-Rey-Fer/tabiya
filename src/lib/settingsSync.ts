@@ -21,8 +21,32 @@ export function readSetting(key: SyncedSetting): string | null {
 /** Guarda un ajuste aquí y en la cuenta. Sin conexión, se queda aquí y se sube al volver a entrar. */
 export function saveSetting(key: SyncedSetting, value: string) {
   try { localStorage.setItem(key, value); } catch { /* vale para esta sesión */ }
+  setPending(key, true);
   void push(key, value);
 }
+
+/** Cambios que aún no han llegado a la cuenta (sin conexión): no los pisa lo que haya allí. */
+const PENDING = 'tabiya-ajustes-sin-subir';
+
+function pending(): SyncedSetting[] {
+  try { return JSON.parse(localStorage.getItem(PENDING) ?? '[]') as SyncedSetting[]; } catch { return []; }
+}
+
+function setPending(key: SyncedSetting, on: boolean) {
+  try {
+    const rest = pending().filter((k) => k !== key);
+    localStorage.setItem(PENDING, JSON.stringify(on ? [...rest, key] : rest));
+  } catch { /* */ }
+}
+
+async function pushPending() {
+  for (const key of pending()) {
+    const value = readSetting(key);
+    if (value !== null) await push(key, value);
+  }
+}
+
+if (typeof window !== 'undefined') window.addEventListener('online', () => void pushPending());
 
 async function push(key: SyncedSetting, value: string) {
   if (!supabase || navigator.onLine === false) return;
@@ -30,6 +54,8 @@ async function push(key: SyncedSetting, value: string) {
   if (!data.session) return;
   const { error } = await supabase.rpc('set_user_setting', { p_key: key, p_value: value });
   if (error) console.warn('No se pudo guardar el ajuste en la cuenta:', error.message);
+  // Si mientras subía se ha vuelto a cambiar, sigue pendiente.
+  else if (readSetting(key) === value) setPending(key, false);
 }
 
 /** Para volver a leer los ajustes cuando llegan los de la cuenta. */
@@ -39,7 +65,7 @@ export function onSettingsPulled(fn: () => void): () => void {
 }
 
 /**
- * Al entrar: lo que hay en la cuenta manda. Lo que solo está en este dispositivo
+ * Al entrar: lo que hay en la cuenta manda, salvo lo cambiado aquí sin conexión, que se sube. Lo que solo está en este dispositivo
  * (elegido antes de que los ajustes fueran a la cuenta) se sube.
  */
 let pulling: Promise<void> | null = null;
@@ -51,6 +77,7 @@ export function pullSettings(): Promise<void> {
 
 async function doPull() {
   if (!supabase || navigator.onLine === false) return;
+  await pushPending();
   const { data, error } = await supabase.from('user_settings').select('data').maybeSingle();
   if (error) { console.warn('No se pudieron traer los ajustes de la cuenta:', error.message); return; }
   const remote = (data?.data ?? {}) as Record<string, unknown>;
@@ -58,6 +85,7 @@ async function doPull() {
   for (const key of SYNCED_SETTINGS) {
     const value = remote[key];
     const local = readSetting(key);
+    if (pending().includes(key)) continue;
     if (typeof value === 'string') {
       if (value !== local) {
         try { localStorage.setItem(key, value); changed = true; } catch { /* */ }
