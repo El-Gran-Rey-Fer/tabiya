@@ -26,7 +26,7 @@ test('el mismo valor en Ajustes y al estudiar, por jugada o por frecuencia, sin 
   await page.getByRole('button', { name: '8', exact: true }).click();
   await page.getByRole('button', { name: 'Menos' }).click();
   await expect(page.locator('.limit-control output')).toHaveText('7');
-  await expect(page.locator('.limit-count')).toContainText(/Entran? \d+ de \d+ jugadas tuyas \(\d+ %\)/);
+  await expect(page.locator(".limit-count")).toContainText(/Entran? [\d\s.]+ de [\d\s.]+ jugadas tuyas \([\d,.]+\s?%\)/);
 
   await openStudy(page);
   await page.getByRole('button', { name: 'Estudias hasta la jugada 7' }).click();
