@@ -19,14 +19,14 @@ const FAKE: Partner = {
 };
 
 describe('filtros de Conseguir repertorios', () => {
-  it('sin filtros salen los 6 cursos', () => {
-    expect(filterCourses(PARTNERS, EMPTY_FILTER)).toHaveLength(6);
+  it('sin filtros salen los 5 cursos', () => {
+    expect(filterCourses(PARTNERS, EMPTY_FILTER)).toHaveLength(5);
     expect(hasFilters(EMPTY_FILTER)).toBe(false);
   });
 
-  it('Negras deja 4 y Blancas deja 2', () => {
+  it('Negras deja 4 y Blancas deja 1', () => {
     expect(filterCourses(PARTNERS, { ...EMPTY_FILTER, color: 'black' })).toHaveLength(4);
-    expect(filterCourses(PARTNERS, { ...EMPTY_FILTER, color: 'white' })).toHaveLength(2);
+    expect(filterCourses(PARTNERS, { ...EMPTY_FILTER, color: 'white' })).toHaveLength(1);
   });
 
   it('Negras y contra 1.e4 deja 3 (la Budapest es contra 1.d4)', () => {
@@ -36,7 +36,7 @@ describe('filtros de Conseguir repertorios', () => {
   });
 
   it('una opción de creador combina con los demás filtros', () => {
-    expect(filterCourses(PARTNERS, { ...EMPTY_FILTER, creators: [ANDRES], color: 'white' })).toHaveLength(2);
+    expect(filterCourses(PARTNERS, { ...EMPTY_FILTER, creators: [ANDRES], color: 'white' })).toHaveLength(1);
     expect(filterCourses(PARTNERS, { ...EMPTY_FILTER, creators: [LICHESS_SOURCE] })).toHaveLength(0);
   });
 
@@ -75,7 +75,7 @@ describe('filtros de Conseguir repertorios', () => {
     expect(countWith(PARTNERS, EMPTY_FILTER, { color: 'black' })).toBe(4);
     expect(countWith(PARTNERS, { ...EMPTY_FILTER, firstMove: 'e4' }, { color: 'black' })).toBe(3);
     expect(countWith(PARTNERS, { ...EMPTY_FILTER, query: 'italiana' }, { firstMove: 'd4' })).toBe(0);
-    expect(countWith(PARTNERS, EMPTY_FILTER, { creators: [ANDRES] })).toBe(6);
+    expect(countWith(PARTNERS, EMPTY_FILTER, { creators: [ANDRES] })).toBe(5);
   });
 
   it('una opción con 0 resultados se desactiva salvo que esté marcada', () => {

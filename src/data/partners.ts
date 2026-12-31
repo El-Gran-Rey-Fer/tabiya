@@ -73,7 +73,6 @@ export const PARTNERS: Partner[] = [
       ],
     },
     courses: [
-      { study: 'UckofuiG', title: 'Ataque 150 contra negras que no enrocan', description: 'Contra las negras que no enrocan.', color: 'white', firstMoves: ['e4'], opening: 'Pirc y Moderna', fen: 'rnbqk2r/ppp1ppbp/3p1np1/8/3PP3/2N1B3/PPPQ1PPP/R3KBNR b KQkq - 3 5' },
       { study: '6IhAeboC', title: 'Gambito Budapest rechazado', description: 'Qué jugar cuando las blancas rechazan tu Budapest.', color: 'black', firstMoves: ['d4'], opening: 'Gambito Budapest', fen: 'rnbqk2r/pppp1ppp/5n2/2bPp3/2P5/8/PP2PPPP/RNBQKBNR w KQkq - 1 4' },
       { study: 'UxTn81wS', title: 'El Hígado Frito con negras', description: 'El Hígado Frito, jugado con negras.', color: 'black', firstMoves: ['e4'], opening: 'Dos Caballos', aliases: ['Fried Liver', 'Italiana'], fen: 'r1bqkb1r/ppp2ppp/5n2/n2Pp1N1/2B5/8/PPPP1PPP/RNBQK2R w KQkq - 1 6' },
       { study: 'hZOPK71d', title: 'Defensa Francesa, enroque prematuro y sacrificio griego', description: 'Contra la Francesa con enroque rápido.', color: 'white', firstMoves: ['e4'], opening: 'Defensa Francesa', aliases: ['French'], fen: 'rnbqk2r/pppnbppp/4p3/3pP1B1/3P4/2N5/PPP2PPP/R2QKBNR w KQkq - 1 6' },
