@@ -32,7 +32,7 @@ function shapesOf(fen: string, arrows: MiniArrow[] = []): DrawShape[] {
 }
 
 /** Un tablero fijo (sin mover) del tamaño de su caja. */
-function StaticBoard({ fen, orientation, arrows }: { fen: string; orientation: 'white' | 'black'; arrows?: MiniArrow[] }) {
+export function StaticBoard({ fen, orientation, arrows }: { fen: string; orientation: 'white' | 'black'; arrows?: MiniArrow[] }) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   useEffect(() => {
