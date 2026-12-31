@@ -31,14 +31,19 @@ function shapesOf(fen: string, arrows: MiniArrow[] = []): DrawShape[] {
   return out;
 }
 
-/** Un tablero fijo (sin mover) del tamaño de su caja. */
-export function StaticBoard({ fen, orientation, arrows }: { fen: string; orientation: 'white' | 'black'; arrows?: MiniArrow[] }) {
+export interface StaticShape { orig: string; dest: string; brush: 'green' | 'red' }
+
+/** Un tablero fijo (sin mover) del tamaño de su caja. Con animationMs, las piezas se deslizan al cambiar de posición. */
+export function StaticBoard({ fen, orientation, arrows, animationMs = 0, lastMove, shapes }: {
+  fen: string; orientation: 'white' | 'black'; arrows?: MiniArrow[];
+  animationMs?: number; lastMove?: [string, string]; shapes?: StaticShape[];
+}) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   useEffect(() => {
     if (!el.current) return;
     api.current = Chessground(el.current, {
-      viewOnly: true, coordinates: false, animation: { enabled: false },
+      viewOnly: true, coordinates: false, animation: { enabled: animationMs > 0, duration: animationMs },
       drawable: { enabled: false, visible: true, brushes: {
         green: { key: 'g', color: '#1d6f7c', opacity: 1, lineWidth: 12 },
         red: { key: 'r', color: '#9c3b32', opacity: 0.9, lineWidth: 12 },
@@ -47,9 +52,10 @@ export function StaticBoard({ fen, orientation, arrows }: { fen: string; orienta
     return () => api.current?.destroy();
   }, []);
   useEffect(() => {
-    api.current?.set({ fen, orientation });
-    api.current?.setAutoShapes(shapesOf(fen, arrows));
-  }, [fen, orientation, arrows]);
+    api.current?.set({ fen, orientation, lastMove: lastMove as Key[] | undefined });
+    const extra: DrawShape[] = (shapes ?? []).map((x) => ({ orig: x.orig as Key, dest: x.dest as Key, brush: x.brush }));
+    api.current?.setAutoShapes([...shapesOf(fen, arrows), ...extra]);
+  }, [fen, orientation, arrows, lastMove, shapes]);
   return <div ref={el} className="cg-wrap" />;
 }
 
