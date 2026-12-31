@@ -45,9 +45,9 @@
 .inicio-enlace { color: #e2d6b3; font-size: 1rem; }
 
 /* Cabecera: texto a la izquierda, tablero a la derecha */
-.inicio-cabeza { display: grid; grid-template-columns: minmax(0, 1fr) min(46%, calc(100vh - 190px), 760px); gap: clamp(40px, 5vw, 96px); align-items: center; padding: 28px 18px 64px; }
-.inicio-cabeza h1 { font-size: clamp(36px, 4.3vw, 84px); text-wrap: balance; margin-bottom: 22px; }
-.inicio-cabeza-texto .inicio-lead { font-size: clamp(17px, 1.35vw, 24px); max-width: 32em; color: #e2d6b3; }
+.inicio-cabeza { display: grid; grid-template-columns: minmax(0, 1fr) min(40%, calc(100vh - 230px), 600px); gap: clamp(40px, 5vw, 96px); align-items: center; padding: 20px 18px 40px; }
+.inicio-cabeza h1 { font-size: clamp(36px, 3.6vw, 68px); text-wrap: balance; margin-bottom: 16px; }
+.inicio-cabeza-texto .inicio-lead { font-size: clamp(16px, 1.2vw, 20px); max-width: 32em; color: #e2d6b3; margin-bottom: 18px; }
 .inicio-pasos { display: none; }
 
 .inicio-anim { position: relative; background: transparent; }
@@ -104,7 +104,7 @@
 /* Ordenador: menos espacio en blanco, todo ocupa el ancho */
 @container (min-width: 760px) {
   .inicio-menu a:not(.inicio-entrar) { display: inline; }
-  .inicio-banda { padding: 72px 0; }
+  .inicio-banda { padding: 48px 0; }
   .inicio-juego-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: clamp(40px, 5vw, 96px); }
   .inicio-juego-texto { align-self: center; }
   .inicio-juego-tablero { margin: 0 0 0 auto; }
@@ -117,15 +117,19 @@
   .inicio-cierre-entrada { justify-self: end; }
   .inicio-anim-texto { display: none; }
   .inicio-pasos { display: block; list-style: none; margin: 0; padding: 0; border-left: 3px solid #f3ecd433; font-size: clamp(15px, 1.15vw, 20px); }
-  .inicio-pasos { margin-top: 28px; }
-  .inicio-pasos li { display: grid; gap: 2px; padding: 9px 0 9px 22px; margin-left: -3px; border-left: 3px solid transparent; color: #cbbd95; }
+  .inicio-pasos { margin-top: 16px; }
+  .inicio-pasos li { display: grid; gap: 1px; padding: 5px 0 5px 22px; margin-left: -3px; border-left: 3px solid transparent; color: #cbbd95; }
   .inicio-pasos li b { color: #e2d6b3; font-weight: 600; }
   .inicio-pasos li.on { border-color: #e08a7f; color: #f3ecd4; background: linear-gradient(90deg, #9c3b3244, transparent); }
   .inicio-pasos li.on b { color: #f6c1b8; }
 }
 
 .inicio-logo { display: block; width: 96px; height: 96px; margin-top: 18px; }
-.inicio-entrada-cabecera { margin-top: 22px; max-width: 440px; }
+.inicio-entrada-cabecera { margin-top: 4px; max-width: 420px; }
+.inicio-entrada-cabecera .login-card { padding: 18px 20px; gap: 10px; }
+.inicio-entrada-cabecera .login-logo { display: none; }
+.inicio-entrada-cabecera .login-title { display: none; }
+.inicio-entrada-cabecera .login-tagline { display: none; }
 .inicio-entrada-cabecera .login-card { margin: 0; }
 
 /* Modo claro: la cabecera y la de arriba pasan a claro, con la paleta de la app */

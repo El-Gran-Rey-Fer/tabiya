@@ -224,7 +224,6 @@ function Tarjeta({ dibujo, titulo, texto }: { dibujo: ReactNode; titulo: string;
 /** Página de presentación sin cuenta. `entrada` es el bloque de entrar (Google o email). */
 export function Inicio({ entrada }: { entrada: ReactNode }) {
   const { t } = useTranslation();
-  const [formAbierto, setFormAbierto] = useState(false);
   const fijo = CICLO[FOTOGRAMA_FIJO];
   return (
     <div className="inicio">
@@ -246,12 +245,7 @@ export function Inicio({ entrada }: { entrada: ReactNode }) {
           <div className="inicio-cabeza-texto">
             <h1>{t('inicio.h1a')} <span className="inicio-azul">{t('inicio.h1b')}</span></h1>
             <p className="inicio-lead">{t('inicio.lead')}</p>
-            <div className="inicio-acciones">
-              <button type="button" className="inicio-boton primario grande" aria-expanded={formAbierto}
-                onClick={() => setFormAbierto((v) => !v)}>{t('inicio.crear')}</button>
-              <a className="inicio-enlace" href="#pruebalo">{t('inicio.probarLinea')}</a>
-            </div>
-            {formAbierto && <div className="inicio-entrada-cabecera">{entrada}</div>}
+            <div className="inicio-entrada-cabecera">{entrada}</div>
           </div>
           <Animacion />
         </section>
