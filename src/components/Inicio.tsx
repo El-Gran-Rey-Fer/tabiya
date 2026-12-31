@@ -287,7 +287,14 @@ export function Inicio({ entrada }: { entrada: ReactNode }) {
           <div>
             <p>{t('inicio.quienesP1')}</p>
             <p>{t('inicio.quienesP2')}</p>
-            <p>{t('inicio.quienesContacto')} <a href={`mailto:${CORREO}`}>{CORREO}</a>.</p>
+            <p>
+              <a href="https://www.youtube.com/@mateendos" target="_blank" rel="noopener noreferrer">{t('inicio.verCanal')}</a>
+              {' · '}
+              <a href={`mailto:${CORREO}`}>{t('inicio.escribenos')}</a>
+            </p>
+            <h3>{t('inicio.porqueTitulo')}</h3>
+            <p>{t('inicio.porqueP1')}</p>
+            <p>{t('inicio.porqueP2')}</p>
           </div>
         </div>
       </section>
