@@ -105,8 +105,5 @@ export function featuredPartnerId(partners: Partner[], s: FilterState, hits: Hit
   return hits.some((h) => h.partner.id === id) ? id : null;
 }
 
-/** El bloque de Lichess sale solo en su pestaña (en Todos ya está la columna de creadores) */
+/** El bloque para buscar en Lichess sale solo en su pestaña (en Todos ya está la columna de creadores) */
 export const showLichessCard = (s: FilterState) => s.creators.includes(LICHESS_SOURCE);
-
-/** Solo Lichess marcado: sin cursos y sin aviso de vacío */
-export const onlyLichess = (s: FilterState) => s.creators.length > 0 && s.creators.every((id) => id === LICHESS_SOURCE);

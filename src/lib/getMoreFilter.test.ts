@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PARTNERS, LICHESS_SOURCE, type Partner } from '../data/partners';
 import {
   APERTURAS, EMPTY_FILTER, countWith, featuredPartnerId, filterCourses, hasFilters, isDisabled, normalize,
-  onlyLichess, showLichessCard, toggleApertura, toggleColor, toggleCreator, type FilterState,
+  showLichessCard, toggleApertura, toggleColor, toggleCreator, type FilterState,
 } from './getMoreFilter';
 
 const ANDRES = 'andres-guerrero';
@@ -106,11 +106,10 @@ describe('filtros de Conseguir repertorios', () => {
     expect(toggleCreator(on, ANDRES).creators).toEqual([]);
   });
 
-  it('solo Lichess marcado no muestra cursos y sí su tarjeta', () => {
+  it('solo Lichess marcado muestra su tarjeta', () => {
     const s = toggleCreator(EMPTY_FILTER, LICHESS_SOURCE);
     expect(filterCourses(PARTNERS, s)).toEqual([]);
     expect(showLichessCard(s)).toBe(true);
-    expect(onlyLichess(s)).toBe(true);
     expect(showLichessCard(toggleCreator(EMPTY_FILTER, ANDRES))).toBe(false);
     expect(showLichessCard(EMPTY_FILTER)).toBe(false);
   });
