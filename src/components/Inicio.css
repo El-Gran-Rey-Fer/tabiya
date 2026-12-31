@@ -6,7 +6,7 @@
 .inicio section[id], .inicio footer { scroll-margin-top: 96px; }
 .inicio .cg-wrap { width: 100%; height: auto; aspect-ratio: 1; }
 
-.inicio-w { max-width: min(1160px, 92vw); margin: 0 auto; padding: 0 18px; box-sizing: border-box; }
+.inicio-w { max-width: min(1640px, 92vw); margin: 0 auto; padding: 0 18px; box-sizing: border-box; }
 .inicio-banda { padding: 56px 0; }
 .inicio-banda-oscura:not(.inicio-cierre) { padding: 0; }
 .inicio-banda-oscura { color: #f3ecd4; background: radial-gradient(900px 600px at 78% 45%, #6d4741 0, #3a2621 55%, #241714 100%); }
