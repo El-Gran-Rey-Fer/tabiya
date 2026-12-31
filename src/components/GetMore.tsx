@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from './Icon';
 import { StaticBoard } from './MiniBoard';
 import { LICHESS_SOURCE, LICHESS_STUDY_URL, PARTNERS, studyUrl, type Partner, type PartnerCourse } from '../data/partners';
-import { fetchLichessStudy } from '../lib/gamesStore';
+import { fetchCourse } from '../lib/catalog';
 import { alreadyImported, planStudyImport } from '../lib/partnerImport';
 import {
   APERTURAS, EMPTY_FILTER, aperturaActiva, countWith, featuredPartnerId, filterCourses, isDisabled,
@@ -78,9 +78,7 @@ export function GetMore() {
     setBusy(course.study);
     setError(null);
     try {
-      const [study, chapter] = course.study.split('/');
-      void chapter; // se importa el estudio entero: el capítulo del enlace es solo el que se estaba viendo
-      const text = await fetchLichessStudy(study);
+      const text = await fetchCourse(course.study);
       const plan = planStudyImport(text, course.title, { white: t('colorMin.white'), black: t('colorMin.black') }, course.color);
       if (plan.length === 0) throw new Error(t('conseguir.sinColor'));
       for (const p of plan) await saveRepertoire(p.name, p.repertoire);

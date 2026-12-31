@@ -5,8 +5,8 @@ import { LICHESS_SOURCE, PARTNERS } from './partners';
 const courses = PARTNERS.flatMap((p) => p.courses);
 
 describe('partners', () => {
-  it('Andrés Guerrero trae sus 6 estudios', () => {
-    expect(PARTNERS.find((p) => p.id === 'andres-guerrero')?.courses).toHaveLength(6);
+  it('Andrés Guerrero trae sus 5 estudios', () => {
+    expect(PARTNERS.find((p) => p.id === 'andres-guerrero')?.courses).toHaveLength(5);
   });
 
   it('los ids de estudio están bien formados (8 caracteres, y capítulo opcional)', () => {
