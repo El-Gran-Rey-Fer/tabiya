@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
 
+// Clave de src/lib/useSession.ts: evita la entrada automática con la cuenta de prueba en esta pestaña.
+const NO_AUTO = 'tabiya-sin-entrada-automatica';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript((key) => sessionStorage.setItem(key, '1'), NO_AUTO);
+});
+
 // Sin sesión se ve la página de presentación: H1, tableros de Lichess y el formulario de entrar.
 test('la página sin cuenta se ve completa y sin desplazamiento lateral', async ({ page }) => {
   await page.goto('/');

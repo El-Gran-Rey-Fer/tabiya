@@ -290,6 +290,8 @@ export function Inicio({ entrada }: { entrada: ReactNode }) {
             <p>
               <a href="https://www.youtube.com/@mateendos" target="_blank" rel="noopener noreferrer">{t('inicio.verCanal')}</a>
               {' · '}
+              <a href="https://lichess.org/@/El_Rey_Fer/blog" target="_blank" rel="noopener noreferrer">{t('inicio.leerBlog')}</a>
+              {' · '}
               <a href={`mailto:${CORREO}`}>{t('inicio.escribenos')}</a>
             </p>
             <h3>{t('inicio.porqueTitulo')}</h3>
