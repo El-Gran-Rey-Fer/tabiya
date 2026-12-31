@@ -186,11 +186,11 @@ function LineaRepaso() {
   const { t } = useTranslation();
   return (
     <svg className="inicio-linea" viewBox="0 0 300 120" aria-hidden="true">
-      <path d="M12 60H288" stroke="#2f5c63" strokeWidth={3} />
-      <g fill="#2f5c63"><circle cx={14} cy={60} r={11} /><circle cx={54} cy={60} r={11} /><circle cx={134} cy={60} r={11} /><circle cx={284} cy={60} r={11} /></g>
-      <path d="M20 42Q34 24 48 42M62 42Q94 10 126 42M144 42Q210 -14 276 42" fill="none" stroke="#6d4741" strokeWidth={2.5} strokeDasharray="5 5" />
-      <text x={2} y={98} fontFamily="Inter" fontSize={13}>{t('inicio.hoy')}</text>
-      <text x={214} y={98} fontFamily="Inter" fontSize={13}>{t('inicio.masTarde')}</text>
+      <path d="M12 60H288" stroke="currentColor" strokeWidth={3} />
+      <g fill="currentColor"><circle cx={14} cy={60} r={11} /><circle cx={54} cy={60} r={11} /><circle cx={134} cy={60} r={11} /><circle cx={284} cy={60} r={11} /></g>
+      <path d="M20 42Q34 24 48 42M62 42Q94 10 126 42M144 42Q210 -14 276 42" fill="none" style={{ stroke: 'var(--title)' }} strokeWidth={2.5} strokeDasharray="5 5" />
+      <text x={2} y={98} fill="currentColor" fontFamily="Inter" fontSize={13}>{t('inicio.hoy')}</text>
+      <text x={214} y={98} fill="currentColor" fontFamily="Inter" fontSize={13}>{t('inicio.masTarde')}</text>
     </svg>
   );
 }
@@ -224,6 +224,7 @@ function Tarjeta({ dibujo, titulo, texto }: { dibujo: ReactNode; titulo: string;
 /** Página de presentación sin cuenta. `entrada` es el bloque de entrar (Google o email). */
 export function Inicio({ entrada }: { entrada: ReactNode }) {
   const { t } = useTranslation();
+  const [formAbierto, setFormAbierto] = useState(false);
   const fijo = CICLO[FOTOGRAMA_FIJO];
   return (
     <div className="inicio">
@@ -246,9 +247,11 @@ export function Inicio({ entrada }: { entrada: ReactNode }) {
             <h1>{t('inicio.h1a')} <span className="inicio-azul">{t('inicio.h1b')}</span></h1>
             <p className="inicio-lead">{t('inicio.lead')}</p>
             <div className="inicio-acciones">
-              <a className="inicio-boton primario grande" href="#entrar">{t('inicio.crear')}</a>
+              <button type="button" className="inicio-boton primario grande" aria-expanded={formAbierto}
+                onClick={() => setFormAbierto((v) => !v)}>{t('inicio.crear')}</button>
               <a className="inicio-enlace" href="#pruebalo">{t('inicio.probarLinea')}</a>
             </div>
+            {formAbierto && <div className="inicio-entrada-cabecera">{entrada}</div>}
           </div>
           <Animacion />
         </section>
@@ -285,6 +288,7 @@ export function Inicio({ entrada }: { entrada: ReactNode }) {
           <div>
             <p className="inicio-kicker">{t('inicio.menuQuienes')}</p>
             <h2>{t('inicio.quienesTitulo')}</h2>
+            <img className="inicio-logo" src="/logo.png" alt="Mate en Dos" width="96" height="96" />
           </div>
           <div>
             <p>{t('inicio.quienesP1')}</p>

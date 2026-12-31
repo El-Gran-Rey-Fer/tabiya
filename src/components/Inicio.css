@@ -3,11 +3,12 @@
 .inicio { container-type: inline-size; font-size: 16px; line-height: 1.5; color: var(--ink); background: var(--bg); }
 .inicio h1, .inicio h2, .inicio h3 { font-family: var(--font-title); line-height: 1.12; margin: 0; }
 .inicio p { margin: 0; }
-.inicio section[id], .inicio footer { scroll-margin-top: 72px; }
+.inicio section[id], .inicio footer { scroll-margin-top: 96px; }
 .inicio .cg-wrap { width: 100%; height: auto; aspect-ratio: 1; }
 
-.inicio-w { max-width: min(1640px, 92vw); margin: 0 auto; padding: 0 18px; box-sizing: border-box; }
+.inicio-w { max-width: min(1160px, 92vw); margin: 0 auto; padding: 0 18px; box-sizing: border-box; }
 .inicio-banda { padding: 56px 0; }
+.inicio-banda-oscura:not(.inicio-cierre) { padding: 0; }
 .inicio-banda-oscura { color: #f3ecd4; background: radial-gradient(900px 600px at 78% 45%, #6d4741 0, #3a2621 55%, #241714 100%); }
 .inicio-banda-clara { background: var(--bg); color: var(--ink); }
 .inicio-banda-superficie { background: var(--surface); color: var(--ink); }
@@ -122,6 +123,27 @@
   .inicio-pasos li.on { border-color: #e08a7f; color: #f3ecd4; background: linear-gradient(90deg, #9c3b3244, transparent); }
   .inicio-pasos li.on b { color: #f6c1b8; }
 }
+
+.inicio-logo { display: block; width: 96px; height: 96px; margin-top: 18px; }
+.inicio-entrada-cabecera { margin-top: 22px; max-width: 440px; }
+.inicio-entrada-cabecera .login-card { margin: 0; }
+
+/* Modo claro: la cabecera y la de arriba pasan a claro, con la paleta de la app */
+:root[data-theme='light'] .inicio-banda-oscura:not(.inicio-cierre) { background: var(--bg); color: var(--ink); }
+:root[data-theme='light'] .inicio-banda-oscura:not(.inicio-cierre) h1 { color: var(--title); }
+:root[data-theme='light'] .inicio-azul { color: var(--link); }
+:root[data-theme='light'] .inicio-cabecera { background: var(--surface); }
+:root[data-theme='light'] .inicio-marca, :root[data-theme='light'] .inicio-menu a { color: var(--ink); }
+:root[data-theme='light'] .inicio-menu .inicio-entrar { background: var(--primary); color: var(--on-primary); }
+:root[data-theme='light'] .inicio-cabeza-texto .inicio-lead, :root[data-theme='light'] .inicio-anim-texto span { color: var(--ink); }
+:root[data-theme='light'] .inicio-anim-texto strong, :root[data-theme='light'] .inicio-pasos li b { color: var(--title); }
+:root[data-theme='light'] .inicio-pasos li { color: var(--muted); }
+:root[data-theme='light'] .inicio-pasos li.on { color: var(--ink); background: linear-gradient(90deg, var(--accent-soft), transparent); border-color: var(--title); }
+:root[data-theme='light'] .inicio-pasos li.on b { color: var(--title); }
+:root[data-theme='light'] .inicio-enlace { color: var(--link); }
+:root[data-theme='light'] .inicio-cabeza .inicio-boton.primario { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+:root[data-theme='light'] .inicio-pausa { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
+:root[data-theme='light'] .inicio-tema { border-color: var(--line-strong); color: var(--ink); }
 
 /* Móvil: solo logo y Entrar; la escena activa va bajo el tablero */
 @container (max-width: 759px) {
