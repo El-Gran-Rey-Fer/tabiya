@@ -1,8 +1,11 @@
 # Copia de seguridad diaria de la base de datos de producción.
 # El plan gratuito de Supabase no guarda copias, así que la hacemos nosotros:
 # roles, estructura y datos (incluidas las cuentas), como en la guía de
-# Supabase. Se guarda como artefacto de esta ejecución, visible solo para
-# quien tiene acceso al repositorio (es privado), durante 30 días.
+# Supabase. El repositorio puede ser público y entonces cualquiera puede bajar
+# los artefactos: por eso la copia se sube SIEMPRE cifrada (GPG, AES256) con la
+# clave del secreto CLAVE_COPIA, y se guarda 30 días.
+# Para abrirla (Git Bash), y escribir la clave cuando la pida:
+#   gpg -d copia.tar.gz.gpg > copia.tar.gz && tar -xzf copia.tar.gz
 # De paso, conectarse cada día cuenta como actividad y evita que Supabase
 # pause el proyecto por inactividad.
 name: Copia de seguridad
@@ -23,6 +26,14 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_REF: bkmlixsqltzpbtghsvmo
     steps:
+      - name: Comprobar que hay clave para cifrar
+        env:
+          CLAVE_COPIA: ${{ secrets.CLAVE_COPIA }}
+        run: |
+          if [ "${#CLAVE_COPIA}" -lt 20 ]; then
+            echo "::error::Falta el secreto CLAVE_COPIA (mínimo 20 caracteres): sin él no se hace la copia"; exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - uses: supabase/setup-cli@v1
@@ -45,12 +56,19 @@ jobs:
           test -s schema.sql && test -s data.sql
           grep -q 'repertoires' schema.sql
 
-      - name: Guardar la copia
+      - name: Cifrar la copia
+        env:
+          CLAVE_COPIA: ${{ secrets.CLAVE_COPIA }}
+        run: |
+          tar -czf - roles.sql schema.sql data.sql |
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+              -o copia.tar.gz.gpg 3<<<"$CLAVE_COPIA"
+          rm roles.sql schema.sql data.sql
+
+      - name: Guardar la copia cifrada
         uses: actions/upload-artifact@v4
         with:
           name: copia-${{ github.run_id }}
-          path: |
-            roles.sql
-            schema.sql
-            data.sql
+          path: copia.tar.gz.gpg
+          if-no-files-found: error
           retention-days: 30
