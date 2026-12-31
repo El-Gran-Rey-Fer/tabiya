@@ -23,6 +23,7 @@ test('el mismo valor en Ajustes y al estudiar, por jugada o por frecuencia, sin 
   await stub(page);
   await page.goto('/');
   await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
+  await page.locator('.settings-tabs').getByRole('button', { name: 'Estudio', exact: true }).click();
   await page.getByRole('button', { name: '8', exact: true }).click();
   await page.getByRole('button', { name: 'Menos' }).click();
   await expect(page.locator('.limit-control output')).toHaveText('7');
@@ -39,5 +40,6 @@ test('el mismo valor en Ajustes y al estudiar, por jugada o por frecuencia, sin 
 
   await page.goto('/');
   await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
+  await page.locator('.settings-tabs').getByRole('button', { name: 'Estudio', exact: true }).click();
   await expect(page.locator('.limit-control output')).toHaveText('1,5 %');
 });

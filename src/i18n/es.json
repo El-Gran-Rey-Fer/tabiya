@@ -128,7 +128,14 @@
     "repasoAlDia": "Al día ✓",
     "repasoError": "No se pudo seguir. Se reintentará.",
     "ritmosCuentan": "Ritmos que cuentan",
-    "notacionNota": "Cómo se escriben las jugadas en toda la app. Los PGN que exportas siguen en inglés, que es el estándar. Se guarda en este dispositivo."
+    "notacionNota": "Cómo se escriben las jugadas en toda la app. Los PGN que exportas siguen en inglés, que es el estándar. Se guarda en este dispositivo.",
+    "pestanas": "Secciones de ajustes",
+    "pestana": {
+      "general": "General",
+      "estudio": "Estudio",
+      "partidas": "Partidas",
+      "cuenta": "Cuenta"
+    }
   },
   "repertorio": {
     "misRepertorios": "Mis repertorios",

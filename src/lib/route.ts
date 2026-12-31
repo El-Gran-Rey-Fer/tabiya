@@ -3,10 +3,14 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 export type PracticeRouteMode = 'due' | 'new';
 
+/** Subpestañas de Ajustes. La primera es la de `/settings`. */
+export const SETTINGS_TABS = ['general', 'estudio', 'partidas', 'cuenta'] as const;
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
+
 export type Route =
   | { name: 'reps' }
   | { name: 'stats' }
-  | { name: 'settings' }
+  | { name: 'settings'; tab?: SettingsTab }
   | { name: 'get-more' }
   | { name: 'privacy' }
   | { name: 'legal' }
@@ -36,6 +40,7 @@ export function parseRoute(pathname: string): Route {
   }
   if (parts.length === 1 && a === 'stats') return { name: 'stats' };
   if (parts.length === 1 && a === 'settings') return { name: 'settings' };
+  if (parts.length === 2 && a === 'settings' && (SETTINGS_TABS as readonly string[]).includes(b)) return { name: 'settings', tab: b as SettingsTab };
   if (parts.length === 1 && a === 'get-more') return { name: 'get-more' };
   if (parts.length === 1 && a === 'privacy') return { name: 'privacy' };
   if (parts.length === 1 && a === 'legal') return { name: 'legal' };
@@ -47,7 +52,7 @@ export function parseRoute(pathname: string): Route {
 export function pathFor(route: Route): string {
   switch (route.name) {
     case 'stats': return '/stats';
-    case 'settings': return '/settings';
+    case 'settings': return route.tab && route.tab !== 'general' ? `/settings/${route.tab}` : '/settings';
     case 'get-more': return '/get-more';
     case 'privacy': return PRIVACY_PATH;
     case 'legal': return LEGAL_PATH;

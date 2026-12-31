@@ -27,6 +27,7 @@ test('el interruptor de partidas como repaso empieza encendido, se apaga y se vu
   });
   await page.goto('/');
   await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
+  await page.locator('.settings-tabs').getByRole('button', { name: 'Partidas', exact: true }).click();
   const box = page.getByLabel('Que mis partidas cuenten como repaso');
   await expect(box).toBeVisible();
   await expect(box).toBeChecked();
@@ -51,6 +52,7 @@ test('con partidas por aplicar y un fallo, Ajustes muestra cuántas faltan y que
   });
   await page.goto('/');
   await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
+  await page.locator('.settings-tabs').getByRole('button', { name: 'Partidas', exact: true }).click();
   await page.getByLabel('Que mis partidas cuenten como repaso').check();
   await expect(page.getByText('Partidas aplicadas a tu repaso: 0 %')).toBeVisible();
   await expect(page.getByText('No se pudo seguir. Se reintentará.')).toBeVisible();

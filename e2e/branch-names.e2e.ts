@@ -96,6 +96,7 @@ async function volverArbol(page: Page) {
 async function irAjustes(page: Page) {
   await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
   await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+  await page.locator('.settings-tabs').getByRole('button', { name: 'Estudio', exact: true }).click();
 }
 
 async function openRepertoire(page: Page) {
