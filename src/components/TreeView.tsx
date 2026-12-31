@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './Icon';
-import { isOnPath, moveClass, moveNumber, scrollDelta, segment, type Tree, type TreeNode } from '../lib/tree';
+import { isOnPath, moveClass, moveKey, moveNumber, scrollDelta, segment, type Tree, type TreeNode } from '../lib/tree';
 import type { Marks } from '../lib/study';
 import { fmtSan } from '../lib/notation';
 
@@ -12,6 +12,8 @@ interface Props {
   onSelect: (id: string) => void;
   /** Jugadas provisionales (modo introducir), por moveKey */
   pending?: Set<string>;
+  /** Aciertos encendidos: color de cada jugada propia */
+  colorOf?: (n: TreeNode) => string;
   /** Con datos de Lichess: cuánto se juega cada jugada del rival (0-1) */
   shareOf?: (n: TreeNode) => number | undefined;
   /** Menú de cada jugada (clic derecho o mantener pulsado) */
@@ -33,7 +35,7 @@ const LONG_PRESS_MS = 500;
  * Árbol del repertorio como en ChessTempo: cada línea sigue hasta la siguiente
  * bifurcación; las variantes cuelgan debajo, sangradas y plegables.
  */
-export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, marks, hasNote, nameOf }: Props) {
+export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, marks, hasNote, nameOf, colorOf }: Props) {
   const { t } = useTranslation();
   // Las bifurcaciones fuera del camino de la jugada actual salen plegadas; a mano se abren (opened) o se cierran (closed).
   const [opened, setOpened] = useState<Set<string>>(new Set());
@@ -103,6 +105,7 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
                 <Fragment key={n.id}>
                   <button
                     className={`${moveClass(n, current, pending)}${marks?.noStudy.has(n.transposedTo ?? n.id) ? ' no-study' : ''}`}
+                    style={colorOf && n.move!.ours && !pending?.has(moveKey(n.move!)) ? { color: colorOf(n) } : undefined}
                     onClick={() => { if (press.current?.fired) { press.current = null; return; } onSelect(n.id); }}
                     onContextMenu={menuOf ? (e) => { e.preventDefault(); openMenu(n, e.clientX, e.clientY); } : undefined}
                     onPointerDown={menuOf ? (e) => {
@@ -173,7 +176,7 @@ export function TreeView({ tree, current, onSelect, pending, shareOf, menuOf, ma
 
   const items = menu && menuOf ? menuOf(menu.node) : [];
   return (
-    <div className="tree" ref={box}>
+    <div className={colorOf ? 'tree hits' : 'tree'} ref={box}>
       {tree.root.children.map(renderBlock)}
       {menu && items.length > 0 && (
         <>

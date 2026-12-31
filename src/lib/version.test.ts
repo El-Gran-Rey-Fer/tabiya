@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchServedSha, isNewVersion, shouldReload } from './version';
+import { fetchServedSha, isNewVersion, reloadFresh, shouldReload } from './version';
 
 describe('isNewVersion', () => {
   it('avisa solo si los dos commits son texto y distintos', () => {
@@ -64,5 +64,67 @@ describe('shouldReload: cuándo se recarga sola por una versión nueva', () => {
   it('sin versión nueva pendiente no se recarga', () => {
     expect(shouldReload({ ...base, pendingSha: null })).toBe(false);
     expect(shouldReload({ ...base, pendingSha: null, touched: true, idleMs: 600_000 })).toBe(false);
+  });
+});
+
+describe('reloadFresh: actualizar sin perder la copia sin conexión', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Service worker nuevo de mentira, al que se le puede cambiar el estado. */
+  const fakeWorker = () => {
+    const w = Object.assign(new EventTarget(), { state: 'installing' });
+    return { w, to: (state: string) => { w.state = state; w.dispatchEvent(new Event('statechange')); } };
+  };
+  const setup = (reg: unknown) => {
+    const reload = vi.fn();
+    const deleteCache = vi.fn();
+    vi.stubGlobal('location', { reload });
+    vi.stubGlobal('caches', { keys: async () => ['precache'], delete: deleteCache });
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => reg, getRegistrations: async () => [reg] } });
+    return { reload, deleteCache };
+  };
+  const registration = (installing: unknown) => ({ installing, waiting: null, update: vi.fn(async () => {}), unregister: vi.fn() });
+
+  it('espera a que la versión nueva esté instalada, sin borrar nada', async () => {
+    const { w, to } = fakeWorker();
+    const reg = registration(w);
+    const { reload, deleteCache } = setup(reg);
+    const done = reloadFresh();
+    await new Promise((r) => setTimeout(r, 0));
+    to('installed');
+    expect(reload).not.toHaveBeenCalled();
+    to('activated');
+    expect(await done).toBe(true);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(reg.unregister).not.toHaveBeenCalled();
+    expect(deleteCache).not.toHaveBeenCalled();
+  });
+  it('si la instalación falla, se queda con la copia actual', async () => {
+    const { w, to } = fakeWorker();
+    const { reload, deleteCache } = setup(registration(w));
+    const done = reloadFresh();
+    await new Promise((r) => setTimeout(r, 0));
+    to('redundant');
+    expect(await done).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    expect(deleteCache).not.toHaveBeenCalled();
+  });
+  it('sin red o con una instalación que no acaba, no recarga', async () => {
+    const offline = registration(null);
+    offline.update = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+    const first = setup(offline);
+    expect(await reloadFresh()).toBe(false);
+    expect(first.reload).not.toHaveBeenCalled();
+    const second = setup(registration(fakeWorker().w));
+    expect(await reloadFresh(10)).toBe(false);
+    expect(second.reload).not.toHaveBeenCalled();
+  });
+  it('si no hay nada que instalar o no hay service worker, recarga', async () => {
+    const first = setup(registration(null));
+    expect(await reloadFresh()).toBe(true);
+    expect(first.reload).toHaveBeenCalledOnce();
+    const second = setup(undefined);
+    expect(await reloadFresh()).toBe(true);
+    expect(second.reload).toHaveBeenCalledOnce();
   });
 });

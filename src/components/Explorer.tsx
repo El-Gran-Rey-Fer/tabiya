@@ -9,10 +9,11 @@ import { PositionStats } from './PositionStats';
 import { totalsLookup, type MoveTotals } from '../lib/positionStatsView';
 import { NoteEditor } from './NoteEditor';
 import { BranchName } from './BranchName';
+import { hitColor, recentPct } from '../lib/treeHits';
 import { useStudySettings } from '../lib/useStudySettings';
 import { tapSquare, type Brush, type TapState } from '../lib/noteEdit';
 import { cardKey, type CardRow } from '../lib/srs';
-import { bookMovesAt, bookPositionsAt, loadCards, loadMoveTotalsFor } from '../lib/store';
+import { bookMovesAt, bookPositionsAt, loadCards, loadMoveTotalsFor, loadRecentHits } from '../lib/store';
 import { fetchMissing, gapsAt, lichessOrder, loadCached, rivalPositions, shareOf, type ExplorerData, type FetchStop } from '../lib/explorer';
 import { buildPlan, marksOf } from '../lib/study';
 import { boardMove, branchChainFor, epdAfter, pruneFrom, withMoves, type PositionNote, type RepMove, type Repertoire } from '../lib/repertoire';
@@ -21,7 +22,7 @@ import { Icon } from './Icon';
 import { boardInView } from '../lib/saltoArbol';
 import { branchStartId, buildTree, lineText, moveKey, moveLabel, type TreeNode } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
-import { onSettingsPulled, readSetting, saveSetting } from '../lib/settingsSync';
+import { useAjusteArbol } from '../lib/arbolAjustes';
 
 type Added = NonNullable<ReturnType<typeof boardMove>>;
 
@@ -95,12 +96,19 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
     });
     return () => ctrl.abort();
   }, [repertoireId, rep]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [showShares, setShowSharesRaw] = useState(() => readSetting('tabiya-porcentajes') !== '0');
-  useEffect(() => onSettingsPulled(() => setShowSharesRaw(readSetting('tabiya-porcentajes') !== '0')), []);
-  const setShowShares = (v: boolean) => { setShowSharesRaw(v); saveSetting('tabiya-porcentajes', v ? '1' : '0'); };
-  const [showNames, setShowNamesRaw] = useState(() => readSetting('tabiya-nombres-rama') !== '0');
-  useEffect(() => onSettingsPulled(() => setShowNamesRaw(readSetting('tabiya-nombres-rama') !== '0')), []);
-  const setShowNames = (v: boolean) => { setShowNamesRaw(v); saveSetting('tabiya-nombres-rama', v ? '1' : '0'); };
+  // Casillas del árbol: están en Ajustes (mismos valores guardados).
+  const [showShares] = useAjusteArbol('tabiya-porcentajes', true);
+  const [showNames] = useAjusteArbol('tabiya-nombres-rama', true);
+  const [showHits] = useAjusteArbol('tabiya-arbol-aciertos', false);
+  // undefined = cargando; null = no se pudo cargar (no se colorea: no saber no es "sin datos").
+  const [hits, setHits] = useState<Map<string, number[]> | null | undefined>(undefined);
+  useEffect(() => {
+    setHits(undefined);
+    if (!showHits || !repertoireId) return;
+    let live = true;
+    void loadRecentHits(repertoireId, gamesOn).then((m) => { if (live) setHits(m); });
+    return () => { live = false; };
+  }, [showHits, repertoireId, gamesOn]);
   const [nameFor, setNameFor] = useState<{ epd: string } | null>(null);
   const [nameText, setNameText] = useState('');
   const [nameSaving, setNameSaving] = useState(false);
@@ -453,22 +461,14 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
       </div>
       <aside>
         {lichessState && <LichessProgress state={lichessState} />}
-        {repertoireId && lichess.size > 0 && (
-          <label className="muted small tree-share-toggle" title={t('lichess.porcentajesTitulo')}>
-            <input type="checkbox" checked={showShares} onChange={(e) => setShowShares(e.target.checked)} /> {t('lichess.porcentajes')}
-          </label>
-        )}
-        {onSaveBranchName && (
-          <label className="muted small tree-share-toggle" title={t('rama.mostrarTitulo')}>
-            <input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> {t('rama.mostrar')}
-          </label>
-        )}
+        {showHits && hits === null && <p className="muted small">{t('arbol.aciertosError')}</p>}
         {repertoireId && onReorder && (
           <button className="tree-order-btn" disabled={!canEdit || introducing || !lichessLoaded}
             title={!canEdit ? t('comun.necesitaConexion') : !lichessLoaded ? t('arbol.ordenarEspera') : t('arbol.ordenarLichessTitulo')}
             onClick={() => { setNotice(null); setAskOrder(true); }}>{t('arbol.ordenarLichess')}</button>
         )}
         <TreeView tree={tree} current={current} onSelect={select} pending={pendingKeys} menuOf={menuOf} marks={marks} hasNote={(n) => !!rep.notes?.has(n.move!.to)} nameOf={showNames ? (n) => rep.names?.get(n.move!.to) : undefined}
+          colorOf={showHits && hits ? (n) => hitColor(recentPct(hits.get(cardKey(n.move!.from, n.move!.to)))) : undefined}
           shareOf={repertoireId && showShares ? (n) => {
             // Solo donde el rival tiene varias jugadas en tu libro: ahí es donde importa.
             const parent = tree.byId.get(n.id.split(' ').slice(0, -1).join(' ')) ?? tree.root;

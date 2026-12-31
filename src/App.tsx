@@ -5,6 +5,7 @@ import { Login, signOut } from './components/Auth';
 import { Icon, type IconName } from './components/Icon';
 import { useThemePref, type ThemePref } from './lib/useTheme';
 import { useSoundEnabled } from './lib/sound';
+import { useAjusteArbol } from './lib/arbolAjustes';
 import { NOTATIONS, sanIn, useNotation } from './lib/notation';
 import type { Session } from '@supabase/supabase-js';
 import { OfflineStatus } from './components/OfflineStatus';
@@ -25,14 +26,18 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AddPgnModal, DeleteModal, PropertiesModal } from './components/RepertoireModals';
 import { downloadPgn } from './lib/pgnExport';
 import { importPgn, type Color, type Repertoire } from './lib/repertoire';
-import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote, saveBranchName, rememberRepertoire, onRefreshing, refreshingCount, CARDS_WAIT_MS } from './lib/store';
+import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote, saveBranchName, rememberRepertoire, listRepertoires, localRepertoire, onRefreshing, refreshingCount, downloadAll, CARDS_WAIT_MS } from './lib/store';
 import { withAdded, withBranchName, withMark, withNote, withoutMoves, withPriorities } from './lib/edit';
-import { useSession } from './lib/useSession';
+import { isOfflineSession, useSession } from './lib/useSession';
 import { goUp, HOME_PATH, navigate, pathFor, useRoute } from './lib/route';
 import { useAutoUpdate } from './lib/useAutoUpdate';
 import { resumeGamesReview, startGamesReview, startPositionsBackfill, useGamesReviewProgress } from './lib/gamesStore';
 import { RepasoProgreso } from './components/RepasoProgreso';
 import { useStudySettings } from './lib/useStudySettings';
+import { LimitControl } from './components/LimitControl';
+import type { CountSource } from './lib/limitCount';
+import { marksOf } from './lib/study';
+import { rivalPositions } from './lib/explorer';
 import { speedLabel } from './lib/games';
 import { EnlaceLegal, PaginaLegalView } from './components/Legal';
 
@@ -65,7 +70,10 @@ export default function App() {
   const routeStudy = route.name === 'rep' && route.mode === 'study';
   useAutoUpdate({ studying: !!practice || routeStudy || studyingInside });
   const uid = session?.user.id;
-  useEffect(() => { if (uid && supabase && online) void startPositionsBackfill(uid).catch(() => undefined).then(() => startGamesReview()); }, [uid, online]);
+  // Con la sesión confirmada (no solo la copia): lo que necesita servidor.
+  const confirmed = !!session && !isOfflineSession(session);
+  useEffect(() => { if (uid && confirmed && supabase && online) void startPositionsBackfill(uid).catch(() => undefined).then(() => startGamesReview()); }, [uid, confirmed, online]);
+  useEffect(() => { if (uid && confirmed && supabase && online) void downloadAll().catch(() => undefined); }, [uid, confirmed, online]);
   // El reprocesado de partidas se reanuda al volver a la pestaña (la conexión ya lo hace el efecto de arriba).
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === 'visible' && navigator.onLine !== false) void resumeGamesReview('visible'); };
@@ -118,7 +126,7 @@ export default function App() {
     if (!fresh) navigate(pathFor({ name: 'rep', id, mode }));
     try {
       const started = edits.current;
-      const { name, repertoire } = await loadRepertoire(id, fresh ? {} : mode === 'study' ? { waitMs: CARDS_WAIT_MS } : {
+      const { name, repertoire } = await loadRepertoire(id, fresh ? { waitMs: Infinity } : mode === 'study' ? { waitMs: CARDS_WAIT_MS } : {
         onFresh: (f) => { const full = { id, ...f }; if (studyingRef.current) waiting.current = full; else setFresh(full); },
         stillValid: () => edits.current === started,
       });
@@ -152,6 +160,7 @@ export default function App() {
   // Las páginas legales se ven sin sesión: van antes de la pantalla de entrada.
   if (route.name === 'privacy' || route.name === 'legal') return <PaginaLegalView pagina={route.name} />;
   if (session === null && supabase && !local) return <Login onTryLocal={() => setLocal(true)} />;
+  if (session === undefined) return <div className="app"><header><Brand /></header><Skeleton kind="cards" /></div>;
   if (!session)
     return (
       <div className="app">
@@ -319,6 +328,56 @@ function NotationPicker() {
   );
 }
 
+/** Todos los repertorios, de la copia del dispositivo, para contar cuántas jugadas entran. */
+function useAllCountSources() {
+  const [all, setAll] = useState<{ sources: CountSource[] | null; partial: boolean }>({ sources: null, partial: false });
+  useEffect(() => {
+    let live = true;
+    listRepertoires()
+      .then(async (list) => {
+        const loaded = await Promise.allSettled(list.map((r) => localRepertoire(r.id)));
+        const sources = loaded.flatMap((r) => {
+          if (r.status !== 'fulfilled') return [];
+          const tree = buildTree(r.value.repertoire);
+          return [{ tree, marks: marksOf(tree), rival: rivalPositions(r.value.repertoire) }];
+        });
+        if (live) setAll({ sources, partial: sources.length < list.length });
+      })
+      .catch(() => { if (live) setAll({ sources: [], partial: false }); }); // sin lista no hay cifras
+    return () => { live = false; };
+  }, []);
+  return all;
+}
+
+/** Hasta dónde se estudia cada línea: el mismo valor que se cambia al estudiar. */
+function LimitSetting() {
+  const { t } = useTranslation();
+  const [study, update] = useStudySettings();
+  const all = useAllCountSources();
+  return (
+    <section>
+      <span className="theme-label">{t('limite.titulo')}</span>
+      <LimitControl value={study} sources={all.sources} partial={all.partial} onChange={({ limit, maxDepth, minSharePct }) => update({ limit, maxDepth, minSharePct })} />
+      <p className="muted" style={{ margin: 0 }}>{t('ajustes.estudiasNota')}</p>
+    </section>
+  );
+}
+
+/** Tras responder al estudiar, una línea con las veces que has llegado a la jugada y tu % de aciertos. Encendido por defecto. */
+function AnswerCountToggle() {
+  const { t } = useTranslation();
+  const [study, update] = useStudySettings();
+  return (
+    <section>
+      <label>
+        <input type="checkbox" checked={study.showAnswerCount}
+          onChange={(e) => update({ showAnswerCount: e.target.checked })} />
+        {' '}{t('ajustes.verVeces')}
+      </label>
+    </section>
+  );
+}
+
 /** Las partidas reales cuentan como repaso de las jugadas de tu libro. Apagado por defecto. */
 function GamesReviewToggle() {
   const { t } = useTranslation();
@@ -331,7 +390,6 @@ function GamesReviewToggle() {
           onChange={(e) => { update({ gamesCountAsReview: e.target.checked }); if (e.target.checked) void startGamesReview(); }} />
         {' '}{t('ajustes.partidasRepaso')}
       </label>
-      <p className="muted" style={{ margin: 0 }}>{t('ajustes.partidasRepasoNota')}</p>
       {study.gamesCountAsReview && (
         <fieldset>
           <legend>{t('ajustes.ritmosCuentan')}</legend>
@@ -342,11 +400,42 @@ function GamesReviewToggle() {
               {' '}{speedLabel(sp)}
             </label>
           ))}
-          <p className="muted" style={{ margin: 0 }}>{t('ajustes.ritmosCuentanNota')}</p>
         </fieldset>
       )}
       {study.gamesCountAsReview && <RepasoProgreso review={review} />}
       {study.gamesCountAsReview && !!review.pending && review.error && <p className="muted" style={{ margin: 0 }}>{t('ajustes.repasoError')}</p>}
+    </section>
+  );
+}
+
+/** Casillas del árbol del repertorio (antes junto al árbol). Se guardan con la cuenta. */
+function ArbolToggles() {
+  const { t } = useTranslation();
+  const [porcentajes, setPorcentajes] = useAjusteArbol('tabiya-porcentajes', true);
+  const [nombres, setNombres] = useAjusteArbol('tabiya-nombres-rama', true);
+  const [aciertos, setAciertos] = useAjusteArbol('tabiya-arbol-aciertos', false);
+  return (
+    <section>
+      <h3>{t('ajustes.arbol')}</h3>
+      <label>
+        <input type="checkbox" checked={porcentajes} onChange={(e) => setPorcentajes(e.target.checked)} />
+        {' '}{t('lichess.porcentajes')}
+      </label>
+      <p className="muted" style={{ margin: 0 }}>{t('lichess.porcentajesTitulo')}</p>
+      <label>
+        <input type="checkbox" checked={nombres} onChange={(e) => setNombres(e.target.checked)} />
+        {' '}{t('rama.mostrar')}
+      </label>
+      <p className="muted" style={{ margin: 0 }}>{t('rama.mostrarTitulo')}</p>
+      <label>
+        <input type="checkbox" checked={aciertos} onChange={(e) => setAciertos(e.target.checked)} />
+        {' '}{t('arbol.aciertos')}
+      </label>
+      <p className="muted" style={{ margin: 0 }}>{t('arbol.aciertosTitulo')}</p>
+      <div className="tree-hits-legend muted small">
+        <div className="tree-hits-scale" />
+        <div className="tree-hits-ends"><span>0 %</span><span>50 %</span><span>100 %</span></div>
+      </div>
     </section>
   );
 }
@@ -362,7 +451,10 @@ function Settings({ session, onFeedback }: { session: Session; onFeedback: () =>
       </section>
       <SoundPicker />
       <NotationPicker />
+      <LimitSetting />
       <GamesReviewToggle />
+      <AnswerCountToggle />
+      <ArbolToggles />
       <section>
         <h3>{t('partidas.titulo')}</h3>
         <Cuentas />

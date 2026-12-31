@@ -4,7 +4,7 @@
 // Se recorre el árbol por líneas (profundidad primero) sin pasar de la
 // profundidad máxima: primero lo que toca repasar hoy, después lo nuevo.
 
-import { cardKey, dueOf, isDue, isLearned, isNew, MANUAL_FIRST_SUCCESSES, recentlyCorrect, type CardRow } from './srs';
+import { cardKey, dueOf, isDue, isLearned, isNew, MANUAL_FIRST_SUCCESSES, postponed, recentlyCorrect, type CardRow } from './srs';
 import { moveNumber, pathTo, type Tree, type TreeNode } from './tree';
 import { shareOf, type ExplorerData } from './explorer';
 
@@ -140,14 +140,22 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
       const statuses: Status[] = [];
       let anyWeak = false;
       let important = false;
-      for (const child of n.children) {
-        if (!child.move!.ours) continue;
+      // Las jugadas tuyas de aquí que se piden en este modo.
+      const asked = n.children.filter((child) => {
+        if (!child.move!.ours) return false;
         // En el camino hasta la rama, solo la jugada que lleva a ella (las otras son de otras ramas).
-        if (pathIds.has(n.id) && n.id !== first.id && !pathIds.has(child.id)) continue;
+        if (pathIds.has(n.id) && n.id !== first.id && !pathIds.has(child.id)) return false;
         // Sin estudiar, o fuera de lo importante cuando solo se estudia eso: esta jugada no se pide.
         const target = canonical(tree, child).id;
-        if (opts.marks?.noStudy.has(target)) continue;
-        if (opts.onlyImportant && !opts.marks?.toward.has(target)) continue;
+        return !opts.marks?.noStudy.has(target) && (!opts.onlyImportant || !!opts.marks?.toward.has(target));
+      });
+      // Vale cualquiera: si otra de ellas ya te la sabes o la acabas de acertar, esta no se pide a mano.
+      const known = new Set(asked.filter((x) => {
+        const c = cards.get(cardKey(n.epd, x.move!.to));
+        return isLearned(c) || recentlyCorrect(c, opts.now);
+      }).map((x) => x.id));
+      for (const child of asked) {
+        const target = canonical(tree, child).id;
         important ||= !!opts.marks?.toward.has(target);
         const c = cards.get(cardKey(n.epd, child.move!.to));
         const real: Status = isNew(c) ? 'new' : isDue(c, opts.now) ? 'due' : 'later';
@@ -155,7 +163,8 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
         // A mano: siempre hasta los primeros aciertos; luego, si no está aprendida y no la acertaste hace poco.
         // Una nueva nunca se pide a mano sin haberla visto con la flecha.
         const firstTimes = (c?.successes ?? 0) < MANUAL_FIRST_SUCCESSES;
-        const weakMove = status === 'later' && !isNew(c) && (firstTimes || (!isLearned(c) && !recentlyCorrect(c, opts.now)));
+        const otherKnown = known.size > (known.has(child.id) ? 1 : 0);
+        const weakMove = status === 'later' && !isNew(c) && !otherKnown && (firstTimes || (!isLearned(c) && !recentlyCorrect(c, opts.now)));
         moveInfo.set(child.id, { status, weak: weakMove, learned: isLearned(c), card: c });
         statuses.push(status);
         anyWeak ||= weakMove;
@@ -193,6 +202,18 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
   if (!order.some((o) => o.status !== 'later')) pendingBelow.delete('');
   return { order, statusOf, pendingBelow, weak, routeOf, moveInfo, pendingMove, reach: opts.byFrequency ? opts.reach : undefined,
     toward: opts.marks?.any && !opts.onlyImportant ? opts.marks.toward : undefined };
+}
+
+/**
+ * Vale cualquiera: al acertar `move` (desde `n`), tus otras jugadas de la posición que hay que
+ * aplazar hasta `until`, ya aplazadas. Solo entre las que pide el plan (`plan.moveInfo`): entrenando
+ * una rama o solo lo importante, una jugada de fuera de lo que entrenas no cuenta por las de dentro.
+ */
+export function postponedOthers(plan: Plan, n: TreeNode, move: TreeNode, cards: Map<string, CardRow>, until: string): CardRow[] {
+  if (!plan.moveInfo.has(move.id)) return [];
+  return n.children
+    .filter((o) => o.id !== move.id && o.move!.ours && plan.moveInfo.has(o.id))
+    .flatMap((o) => postponed(cards.get(cardKey(n.epd, o.move!.to)), until) ?? []);
 }
 
 /** El elemento con más frecuencia (el primero si empatan o no hay datos). */

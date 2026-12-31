@@ -6,12 +6,13 @@ import { useSyncExternalStore } from 'react';
 import { supabase } from './supabase';
 import { eloPair, fingerprint, gamePositions, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
 import type { Color, Repertoire } from './repertoire';
-import { cardKey, gameFail, gameHit, grade, isNew, type CardRow } from './srs';
+import { cardKey, gameFail, gameHit, grade, isNew, postponed, type CardRow } from './srs';
 import { cached, cachedFast, flushReviews, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
-import { isNetworkError, queued } from './local';
+import { isNetworkError, localUser, queued } from './local';
 import { gameReview } from './gameReview';
 import { readGamesCountAsReview } from './useStudySettings';
 import { EXIT_BATCH_START, isStatementTimeout, reduceExitBatch } from './exitBatch';
+import { extendFromHistory, type HistoryDay } from './srs';
 
 function db() {
   if (!supabase) throw new Error(t('errores.sinSupabase'));
@@ -306,6 +307,23 @@ export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards:
     cards.set(k, card);
     await saveReview(h.repId, card, { correct: true, source: 'game', responseMs: 0, at, gameSpeed: g.speed, id: await stableUuid(`${g.game_id}:ok:${h.repId}:${h.to}`) });
     touched++;
+    // Vale cualquiera: se aplazan tus otras jugadas de esa posición en los repertorios que tienen la jugada.
+    for (const { rep } of reps) {
+      if (rep.color !== g.user_color) continue;
+      const ours = (rep.moves.get(h.epd) ?? []).filter((m) => m.ours);
+      if (!ours.some((m) => m.to === h.to)) continue;
+      for (const m of ours) {
+        if (m.to === h.to) continue;
+        const key = cardKey(h.epd, m.to);
+        const other = cards.get(key);
+        // Repasada o vista después de la partida: no se toca.
+        if (newer(other) || (other?.seen && new Date(other.seen) >= at)) continue;
+        const later = postponed(other, card.due!);
+        if (!later) continue;
+        cards.set(key, later);
+        await saveReview(h.repId, later, { correct: true, source: 'game', responseMs: 0, at, log: false });
+      }
+    }
   }
   for (const f of failures) {
     const k = cardKey(f.epd, f.to);
@@ -331,6 +349,48 @@ export async function applyGameReview(g: GameToReview, reps: LoadedRep[], cards:
     touched++;
   }
   return touched;
+}
+
+// --- Plazos con todo el historial -------------------------------------------
+// Las partidas anteriores al último repaso de una tarjeta quedan en el historial pero no mueven su plazo.
+// Al acabar de aplicar partidas (y una vez para lo ya aplicado) se recalcula el plazo con todo.
+
+export interface CardHistory {
+  repertoire_id: string;
+  /** Última escritura de la tarjeta: si cambia mientras tanto, el servidor no la pisa */
+  updated_at: string;
+  card: CardRow;
+  days: HistoryDay[];
+}
+
+const DUE_KEY = 'tabiya-plazos-historial';
+const HISTORY_PAGE = 200;
+
+/** Alarga los plazos que se quedan cortos según el historial. Con `force` falso, solo si nunca se ha hecho aquí. */
+export async function extendDueFromHistory(force: boolean): Promise<void> {
+  const mark = `${DUE_KEY}:${localUser() ?? ''}`;
+  try {
+    if (!force && localStorage.getItem(mark)) return;
+    localStorage.removeItem(mark); // si se corta a medias, se repite entero la próxima vez
+  } catch { /* sin almacenamiento: se recalcula, que no cambia nada de más */ }
+  // Con repasos aún sin subir, el servidor va por detrás: se deja para otro momento.
+  await flushReviews();
+  if ((await queued()).length) return;
+  let after: string | null = null;
+  for (;;) {
+    const { data, error } = await db().rpc('card_histories', { p_after: after, p_limit: HISTORY_PAGE });
+    if (error) throw error;
+    const page = data as { next: string | null; cards: CardHistory[] } | null;
+    for (const h of page?.cards ?? []) {
+      const card = extendFromHistory(h.card, h.days);
+      // Fechada como la última escritura: si has repasado la tarjeta mientras tanto, gana ese repaso.
+      if (card) await saveReview(h.repertoire_id, card, { correct: true, source: 'game', responseMs: 0, log: false, at: new Date(h.updated_at) });
+    }
+    after = page?.next ?? null;
+    if (!after) break;
+    await yieldNow();
+  }
+  try { localStorage.setItem(mark, '1'); } catch { /* idem */ }
 }
 
 export interface ReviewProgress {
@@ -381,12 +441,18 @@ export function startGamesReview(): Promise<void> {
       // encendido por defecto, casi siempre no la hay y no se descarga nada).
       let reps: LoadedRep[] | undefined;
       let cards: Map<string, CardRow> | undefined;
+      let applied = 0;
       for (;;) {
         if (!readGamesCountAsReview()) return;
         const { data, error } = await db().rpc('games_to_review', { p_limit: REVIEW_BATCH });
         if (error) throw error;
         const batch = (data ?? []) as GameToReview[];
-        if (!batch.length) { setReview({ pending: 0 }); forgetTotal(); return; }
+        if (!batch.length) {
+          setReview({ pending: 0 }); forgetTotal();
+          // Si falla (sin red, servidor sin la función), queda sin marcar y se reintenta otro día.
+          await extendDueFromHistory(applied > 0).catch((e) => console.warn('No se pudieron recalcular los plazos:', errMsg(e)));
+          return;
+        }
         reps ??= await loadAllRepertoires(await listRepertoires());
         cards ??= new Map(await loadCards());
         for (const g of batch) await applyGameReview(g, reps, cards, new Date());
@@ -397,6 +463,7 @@ export function startGamesReview(): Promise<void> {
         const { error: e2 } = await db().from('game_review_applied')
           .upsert(batch.map((g) => ({ game_id: g.game_id, rules: REVIEW_RULES })), { onConflict: 'game_id,user_id' });
         if (e2) throw e2;
+        applied += batch.length;
         const left = reviewState.pending;
         setReview({ pending: left === null ? null : Math.max(0, left - batch.length) });
         await yieldNow();

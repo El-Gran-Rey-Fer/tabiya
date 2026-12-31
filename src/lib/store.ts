@@ -58,7 +58,10 @@ export async function cachedFast<T, S = T>(k: string, fetch: () => Promise<T>, t
   return fromStore(local);
 }
 
-export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toStore: (v: T) => S, fromStore: (v: S) => T, usable: (v: S) => boolean = () => true, waitMs?: number): Promise<T> {
+/** Tope de espera por defecto cuando hay copia en el dispositivo: una red que no responde no deja la pantalla en blanco. */
+export const COPY_WAIT_MS = 8000;
+
+export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toStore: (v: T) => S, fromStore: (v: S) => T, usable: (v: S) => boolean = () => true, waitMs: number = COPY_WAIT_MS): Promise<T> {
   // Si el dispositivo sabe que no hay conexión, se va directo a la copia
   // (Supabase reintenta varias veces antes de rendirse: unos 7 segundos).
   if (navigator.onLine === false) {
@@ -71,7 +74,7 @@ export async function cached<T, S = T>(k: string, fetch: () => Promise<T>, toSto
       return v;
     });
     // Con tope de espera: si hay copia y la red tarda más, se usa la copia (la descarga sigue y se guarda).
-    if (waitMs !== undefined) {
+    if (Number.isFinite(waitMs)) {
       const local = await getLocal<S>(k).catch(() => undefined);
       if (local !== undefined && usable(local)) {
         request.catch(() => {});
@@ -254,6 +257,12 @@ export async function loadRepertoire(id: string, opts: FastOptions<{ name: strin
     return toLoaded(r);
   }
   return toLoaded(await cached(`rep:${id}`, fetchRep, same, same, usable, opts.waitMs));
+}
+
+/** El repertorio de la copia del dispositivo, sin volver a descargarlo; solo si no hay copia se descarga. */
+export async function localRepertoire(id: string) {
+  const local = await getLocal<StoredRep>(`rep:${id}`).catch(() => undefined);
+  return local?.rows.length ? toLoaded(local) : loadRepertoire(id);
 }
 
 /** Copia en el dispositivo del repertorio tal como está ahora (tras editar), para que al reabrir no salga viejo. */
@@ -471,6 +480,24 @@ export async function loadCards(): Promise<Map<string, CardRow>> {
 }
 
 /**
+ * Las últimas veces (1 = acierto, lo último primero) de cada jugada tuya del repertorio, por cardKey.
+ * Con error, null (no se sabe) y el fallo queda en la consola.
+ */
+export async function loadRecentHits(repertoireId: string, games: boolean): Promise<Map<string, number[]> | null> {
+  try {
+    const { data, error } = await db().rpc('repertoire_recent_hits', { p_repertoire: repertoireId, p_games: games });
+    if (error || !Array.isArray(data)) {
+      console.error('repertoire_recent_hits', error ?? 'respuesta sin lista');
+      return null;
+    }
+    return new Map((data as { epd: string; to: string; r: number[] }[]).map((x) => [cardKey(x.epd, x.to), x.r]));
+  } catch (e) {
+    console.error('repertoire_recent_hits', e);
+    return null;
+  }
+}
+
+/**
  * Aciertos y fallos de las jugadas tuyas que salen de una posición (clave cardKey), separados por origen:
  * estudio y partidas. Se pide por posición: el listado entero pasaba de 1.000 filas y la API lo cortaba.
  * Con error, null (no se sabe: no es lo mismo que cero) y el fallo queda en la consola.
@@ -550,18 +577,25 @@ function deviceId() {
   } catch { return null; }
 }
 
-let flushing: Promise<void> | null = null;
 /**
- * Sube los repasos pendientes, en orden. Se para al primer error de red (se
- * reintenta luego). Un error que no es de red (p. ej. el repertorio ya no
- * existe) descarta ese repaso para no bloquear la cola.
+ * Qué hacer con un repaso que no se ha podido subir. Un repaso solo se borra si el servidor dice que ese
+ * dato no vale y no valdrá nunca (errores de datos 22xxx o de integridad 23xxx, p. ej. repertorio borrado).
+ * - 'luego': red, sesión o servidor caído: parar y reintentar más tarde.
+ * - 'guardar': otro fallo: se queda en la cola y se sigue con los demás.
  */
+export function uploadFailure(error: { code?: string; message?: string }, status: number): 'luego' | 'guardar' | 'descartar' {
+  if (isNetworkError(error) || status === 0 || status === 401 || status === 408 || status === 429 || status >= 500) return 'luego';
+  return /^2[23]/.test(error.code ?? '') ? 'descartar' : 'guardar';
+}
+
+let flushing: Promise<void> | null = null;
+/** Sube los repasos pendientes, en orden (ver uploadFailure). */
 export function flushReviews(): Promise<void> {
   if (!supabase || !localUser() || navigator.onLine === false) return Promise.resolve();
   flushing ??= (async () => {
     try {
       for (const q of await queued()) {
-        const { error } = q.card.to ? await db().rpc('save_move_review', {
+        const { error, status } = q.card.to ? await db().rpc('save_move_review', {
           p_epd: q.card.epd, p_to: q.card.to, p_fsrs: q.card.fsrs ?? {}, p_due: q.card.due,
           p_successes: q.card.successes, p_failures: q.card.failures, p_streak: q.card.streak,
           p_reviewed_at: q.reviewedAt, rep: q.repertoireId,
@@ -577,8 +611,10 @@ export function flushReviews(): Promise<void> {
           p_response_ms: q.log?.responseMs ?? null, p_device: q.log ? deviceId() : null,
         });
         if (error) {
-          if (isNetworkError(error)) return;
-          console.error('Repaso descartado al subirlo:', error.message);
+          const que = uploadFailure(error, status);
+          if (que === 'luego') return;
+          console.error(que === 'descartar' ? 'Repaso descartado al subirlo:' : 'Repaso sin subir, se guarda:', error.message);
+          if (que === 'guardar') continue;
         }
         await dequeue(q.seq!);
       }
@@ -691,5 +727,35 @@ export async function bookMovesAt(epd: string, color: Color): Promise<{ san: str
       .map((r) => ({ san: r.san, repertoireId: r.repertoire_id, name: r.repertoires.name }));
   } catch {
     return [];
+  }
+}
+
+/** Cada cuánto se vuelve a descargar un repertorio sin cambios de jugadas (notas, nombres y marcas no cambian su fecha). */
+const REFRESH_COPY_MS = 24 * 3600e3;
+
+/**
+ * Con conexión, guarda en el dispositivo todos los repertorios (y las tarjetas), se hayan abierto o no,
+ * para poder estudiar cualquiera sin red. De uno en uno y por detrás; si la red falla, se deja.
+ */
+export async function downloadAll(now = Date.now()): Promise<void> {
+  if (navigator.onLine === false) return;
+  const list = await listRepertoires();
+  await Promise.all([loadCards(), loadProgress()]);
+  const done = new Map(await getLocal<[string, { updatedAt: string; at: number }][]>('downloaded').catch(() => undefined));
+  for (const r of list) {
+    const d = done.get(r.id);
+    if (d && d.updatedAt === r.updatedAt && now - d.at < REFRESH_COPY_MS) continue;
+    try {
+      const before = JSON.stringify(await getLocal(`rep:${r.id}`));
+      const stored = await fetchRepRows(r.id);
+      // Si mientras tanto se ha editado (la copia ha cambiado), no se pisa.
+      if (JSON.stringify(await getLocal(`rep:${r.id}`)) !== before) continue;
+      await putLocal(`rep:${r.id}`, stored);
+      done.set(r.id, { updatedAt: r.updatedAt, at: now });
+      await putLocal('downloaded', [...done]);
+    } catch (e) {
+      if (isNetworkError(e)) return;
+      console.warn('No se pudo guardar una copia del repertorio:', errText(e));
+    }
   }
 }

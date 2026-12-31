@@ -4,6 +4,7 @@
  * Marca Mate en Dos: marrón #6d4741, crema #f3ecd4, azul #92b8be.
  */
 :root, :root[data-theme='light'] {
+  --hit-0: #e00000; --hit-25: #860e0d; --hit-50: #2b1d1a; --hit-75: #1a5622; --hit-100: #0a8f2a; --hit-none: #c3b7a8;
   color-scheme: light;
   --bg: #f3ecd4;
   --surface: #fbf7ea;
@@ -38,6 +39,7 @@
 }
 
 :root[data-theme='dark'] {
+  --hit-0: #ff5a4d; --hit-25: #f9a390; --hit-50: #f3ecd4; --hit-75: #a1e6a2; --hit-100: #4fe070; --hit-none: #7a665b;
   color-scheme: dark;
   --bg: #1c1412;
   --surface: #3a2b24;
@@ -240,6 +242,12 @@ button .ico + span, button span + .ico { margin-left: 0; }
 .tree-move.theirs { color: var(--muted); }
 .tree-move:hover { background: var(--surface-2); }
 .tree-move.current { background: var(--accent); color: var(--on-accent); }
+/* Aciertos en el árbol: el color dice cuánto aciertas, así que la jugada actual va con recuadro, sin fondo. */
+.tree.hits .tree-move.current, .tree.hits .tree-move.current:hover { background: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.tree.hits .tree-move.theirs.current { color: var(--muted); }
+.tree.hits .tree-move.pending.current { color: var(--link); }
+.tree-hits-scale { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--hit-0), var(--hit-25), var(--hit-50), var(--hit-75), var(--hit-100)); }
+.tree-hits-ends { display: flex; justify-content: space-between; }
 .tree-transpose { background: none; border: none; padding: 0 4px; color: var(--link); cursor: pointer; }
 .board-wrap .nav { margin-top: 10px; align-items: center; }
 
@@ -306,17 +314,30 @@ button.link { background: none; border: none; padding: 0; color: var(--link); te
 .study-track { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .study-track > div { height: 100%; border-radius: 3px; background: var(--chart); transition: width .3s ease; }
 .study-settings { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; padding: 12px 16px; margin: 0 0 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
-.study-settings input[type=number] { width: 4.5em; }
 .study-body { display: grid; grid-template-columns: minmax(0, 600px) minmax(280px, 1fr); grid-template-areas: 'board ask' 'board panel'; grid-template-rows: auto 1fr; gap: 18px 32px; align-items: start; }
 .study-body > .board-wrap { grid-area: board; }
 .study-ask { grid-area: ask; display: grid; gap: 6px; }
 .study-ask h2 { font-size: 1.7rem; }
 .study-ask p { margin: 0; }
+.limit-button { justify-self: start; max-width: 100%; padding: 6px 12px; font-size: 0.9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.limit-control { display: grid; gap: 10px; }
+.limit-control p { margin: 0; font-size: 0.88rem; }
+.limit-count { display: grid; gap: 6px; text-align: center; font-size: 0.95rem; }
+.limit-bar { height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.limit-bar > div { height: 100%; border-radius: 5px; background: var(--chart); }
+.limit-control .limit-mode { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.limit-stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.limit-stepper button { width: 64px; height: 52px; font-size: 1.6rem; line-height: 1; }
+.limit-stepper output { flex: 1; text-align: center; font-size: 1.8rem; font-weight: 700; }
+.limit-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; }
+.limit-shortcuts button { flex: 1 0 auto; min-height: 40px; padding: 0 8px; }
+.limit-shortcuts button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .study-chip { justify-self: start; font-size: 0.82rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--on-accent-soft); }
 .study-panel { grid-area: panel; display: grid; gap: 14px; align-content: start; min-width: 0; }
 .study-feedback { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; }
 .study-feedback.ok { background: var(--good-soft); color: var(--good); }
 .study-feedback.bad { background: var(--bad-soft); color: var(--bad); }
+.study-count { margin: 0 0 6px; font-size: 0.9rem; min-height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .study-plan { display: grid; gap: 6px; margin: 0; padding: 12px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
 .study-plan-title { margin: 0; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 .study-plan-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -592,9 +613,6 @@ p.small, span.small { font-size: 0.85rem; }
 .lichess-moves .n { text-align: right; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Ajustes: nivel de los rivales (doble deslizador por tramos de Lichess) y ritmos */
-.study-limit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.study-settings .study-limit-note { flex-basis: 100%; margin: 0; }
-.study-limit input[type=number] { width: 4.5em; }
 
 /* Menú de cada jugada del árbol (clic derecho o mantener pulsado), como en ChessTempo */
 .move-menu-backdrop { position: fixed; inset: 0; z-index: 40; }

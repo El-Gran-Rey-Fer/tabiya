@@ -20,14 +20,17 @@ export interface StudySettings {
   gamesCountAsReview: boolean;
   /** Ritmos de partida que cuentan en aciertos, fallos y repasos. Se aplica al contar (en el servidor), no al procesar. */
   countedSpeeds: string[];
+  /** Tras responder al estudiar, una línea con cuántas veces has llegado a la jugada y tu % de aciertos */
+  showAnswerCount: boolean;
 }
+
+/** Hasta dónde se estudia: lo que se elige en Ajustes o al estudiar (vale para todos los repertorios). */
+export type LimitChoice = Pick<StudySettings, 'limit' | 'maxDepth' | 'minSharePct'>;
 
 /** Ritmos que cuentan por defecto: todos menos bullet (con prisa, salirse del libro no dice nada). */
 export const DEFAULT_COUNTED_SPEEDS = ['blitz', 'rapid', 'classical', 'correspondence'];
 
-const DEFAULTS: StudySettings = { limit: 'end', maxDepth: 12, minSharePct: 1, pauseAtEnd: true, order: 'frequent', stopOnNote: true, gamesCountAsReview: true, countedSpeeds: DEFAULT_COUNTED_SPEEDS };
-/** Opciones de frecuencia mínima, en %. */
-export const MIN_SHARE_OPTIONS = [0.5, 1, 2, 5, 10];
+const DEFAULTS: StudySettings = { limit: 'end', maxDepth: 12, minSharePct: 1, pauseAtEnd: true, order: 'frequent', stopOnNote: true, gamesCountAsReview: true, countedSpeeds: DEFAULT_COUNTED_SPEEDS, showAnswerCount: true };
 
 function read(): StudySettings {
   try {
@@ -36,7 +39,7 @@ function read(): StudySettings {
     // Guardado antes de elegir el tipo de límite: una profundidad puesta (o un mínimo) lo decide.
     if (!saved.limit) s.limit = saved.maxDepth ? 'depth' : saved.minSharePct ? 'freq' : 'end';
     if (!s.maxDepth) s.maxDepth = DEFAULTS.maxDepth;
-    if (!MIN_SHARE_OPTIONS.includes(s.minSharePct)) s.minSharePct = DEFAULTS.minSharePct;
+    if (!(s.minSharePct > 0 && s.minSharePct <= 100)) s.minSharePct = DEFAULTS.minSharePct;
     return s;
   } catch {
     return DEFAULTS;

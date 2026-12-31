@@ -62,6 +62,7 @@ const abrir = async (page: Page) => {
 test('Estudio: cifras, repertorios por color y evolución con cambio a Trimestre', async ({ page }) => {
   const s = await stub(page);
   const sec = await abrir(page);
+  await sec.getByRole('button', { name: 'Estudio', exact: true }).click();
   await expect(sec.locator('.kpi.main .num')).toHaveText('50%', { timeout: 30_000 });
   await expect(sec.locator('.kpi:not(.main) .num')).toHaveText('90%');
   await expect(sec.getByRole('button', { name: 'Repasar hoy' })).toBeEnabled();
@@ -103,6 +104,7 @@ test('Partidas sin partidas: estado vacío; si una carga falla: "Sin datos", nun
 test('Estudio: si falla la carga sale "Sin datos" y se puede reintentar', async ({ page }) => {
   await stub(page, { fail: 'study_overview' });
   const sec = await abrir(page);
+  await sec.getByRole('button', { name: 'Estudio', exact: true }).click();
   await expect(sec.getByText('Sin datos')).toBeVisible({ timeout: 30_000 });
   await expect(sec.getByRole('button', { name: 'Reintentar' })).toBeVisible();
   await expect(sec.locator('.kpi')).toHaveCount(0);

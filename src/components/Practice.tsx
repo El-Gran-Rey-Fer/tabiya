@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { Study } from './Study';
-import { loadRepertoire, saveNote } from '../lib/store';
+import { CARDS_WAIT_MS, loadRepertoire, saveNote } from '../lib/store';
 import type { Repertoire } from '../lib/repertoire';
 import type { PracticeItem, PracticeMode } from './Today';
 
@@ -24,7 +24,7 @@ export function Practice({ mode, queue, onExit, onLearnNew }: {
   useEffect(() => {
     if (!item) return;
     setRep(null);
-    loadRepertoire(item.id)
+    loadRepertoire(item.id, { waitMs: CARDS_WAIT_MS })
       .then(({ repertoire }) => setRep({ id: item.id, repertoire }))
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [item]);
@@ -55,7 +55,7 @@ export function Practice({ mode, queue, onExit, onLearnNew }: {
           onSaveNote={async (epd, note) => {
             await saveNote(item.id, epd, note);
             // Recarga sin vaciar `rep`: la sesión de estudio sigue donde estaba.
-            const { repertoire } = await loadRepertoire(item.id);
+            const { repertoire } = await loadRepertoire(item.id, { waitMs: Infinity });
             setRep({ id: item.id, repertoire });
           }} />
       )}

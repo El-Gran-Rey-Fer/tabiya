@@ -19,17 +19,42 @@ export async function fetchServedSha(): Promise<string | null> {
   }
 }
 
-/** Actualizar de verdad: quita los service workers, vacía las cachés y recarga. Siempre acaba recargando. */
-export async function reloadFresh(): Promise<void> {
-  try {
-    const regs = await navigator.serviceWorker?.getRegistrations?.();
-    await Promise.all((regs ?? []).map((r) => r.unregister().catch(() => false)));
-  } catch { /* se sigue */ }
-  try {
-    const keys = await caches.keys();
-    await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
-  } catch { /* se sigue */ }
-  location.reload();
+/** Tope de espera a que la versión nueva quede instalada (con mala red puede no acabar). */
+export const UPDATE_WAIT_MS = 60_000;
+
+/** Espera a que un service worker termine de instalarse y se active; false si la instalación falla. */
+function activated(worker: ServiceWorker): Promise<boolean> {
+  return new Promise((resolve) => {
+    const look = () => {
+      if (worker.state !== 'activated' && worker.state !== 'redundant') return;
+      worker.removeEventListener('statechange', look);
+      resolve(worker.state === 'activated');
+    };
+    worker.addEventListener('statechange', look);
+    look();
+  });
+}
+
+async function installUpdate(): Promise<boolean> {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  if (!reg) return true; // sin service worker no hay copia que cuidar
+  await reg.update();
+  const worker = reg.installing ?? reg.waiting;
+  return worker ? activated(worker) : true;
+}
+
+/**
+ * Recarga con la versión nueva sin perder la copia sin conexión: no se borra nada. Se pide al service worker
+ * que se actualice y solo se recarga cuando la versión nueva está instalada entera. Si no se consigue
+ * (sin red, instalación fallida o demasiado lenta), se sigue con la copia actual y devuelve false.
+ */
+export async function reloadFresh(waitMs = UPDATE_WAIT_MS): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), waitMs); });
+  const ready = await Promise.race([installUpdate().catch(() => false), late]);
+  clearTimeout(timer);
+  if (ready) location.reload();
+  return ready;
 }
 
 /** Segundos sin tocar nada tras los que se recarga sola (si no está estudiando). */
