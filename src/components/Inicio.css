@@ -29,6 +29,8 @@
 .inicio-menu { display: flex; align-items: center; gap: 22px; font-size: 0.95rem; }
 .inicio-menu a { color: #f3ecd4; text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
 .inicio-menu a:hover { border-bottom-color: #92b8be; }
+.inicio-tema { border: 1px solid #f3ecd488; background: transparent; color: #f3ecd4; border-radius: 999px; padding: 5px 12px; min-height: 0; font-size: 0.85rem; cursor: pointer; }
+.inicio-tema:hover { border-color: #f3ecd4; }
 .inicio-menu .inicio-entrar { background: #f3ecd4; color: #3a2621; padding: 6px 16px; border-radius: 999px; font-weight: 600; border: 0; }
 
 /* Botones */
@@ -68,11 +70,11 @@
 
 /* Tarjetas */
 .inicio-tres { display: grid; gap: 22px; }
-.inicio-tarjeta { background: var(--bg); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+.inicio-tarjeta { display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
 .inicio-tarjeta-dibujo { background: var(--accent-soft); padding: 22px; display: grid; place-items: center; min-height: 200px; }
 .inicio-tarjeta-dibujo .inicio-caja { width: min(100%, 300px); }
 .inicio-linea { width: 100%; max-width: 360px; height: auto; color: var(--on-accent-soft); }
-.inicio-tarjeta-texto { padding: 20px 22px 24px; }
+.inicio-tarjeta-texto { flex: 1; padding: 20px 22px 24px; }
 .inicio-tarjeta-texto h3 { font-size: 1.35rem; color: var(--title); margin-bottom: 8px; }
 .inicio-tarjeta-texto p { line-height: 1.5; }
 
@@ -106,6 +108,8 @@
   .inicio-juego-texto { align-self: center; }
   .inicio-juego-tablero { margin: 0 0 0 auto; }
   .inicio-tres { grid-template-columns: repeat(3, 1fr); }
+  .inicio-tarjeta-dibujo { height: 290px; }
+  .inicio-tarjeta-dibujo .inicio-caja { width: min(100%, 236px); }
   .inicio-quienes { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: clamp(40px, 5vw, 96px); }
   .inicio-preguntas { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: clamp(40px, 5vw, 96px); align-items: start; }
   .inicio-cierre-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: clamp(40px, 5vw, 96px); align-items: center; }

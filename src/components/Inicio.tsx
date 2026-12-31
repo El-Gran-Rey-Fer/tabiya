@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { EnlaceLegal } from './Legal';
 import { Board } from './Board';
 import { StaticBoard, type StaticShape } from './MiniBoard';
+import { resolveTheme, setThemePref, useThemePref } from '../lib/useTheme';
 import './Inicio.css';
 import {
   CICLO, FOTOGRAMA_FIJO, LINEA, PREVIA, esTurnoUsuario, evaluaJugada, jugadaLibro, posicionLinea,
@@ -194,6 +195,20 @@ function LineaRepaso() {
   );
 }
 
+/** Claro u oscuro, con el mismo tema que la app (se guarda en este dispositivo). */
+function BotonTema() {
+  const { t } = useTranslation();
+  const [pref] = useThemePref();
+  const ahora = resolveTheme(pref);
+  const cambiar = ahora === 'dark' ? 'light' : 'dark';
+  return (
+    <button type="button" className="inicio-tema" onClick={() => setThemePref(cambiar)}
+      aria-label={cambiar === 'light' ? t('tema.claro') : t('tema.oscuro')}>
+      {cambiar === 'light' ? t('tema.claro') : t('tema.oscuro')}
+    </button>
+  );
+}
+
 function Tarjeta({ dibujo, titulo, texto }: { dibujo: ReactNode; titulo: string; texto: string }) {
   return (
     <article className="inicio-tarjeta">
@@ -220,6 +235,7 @@ export function Inicio({ entrada }: { entrada: ReactNode }) {
               <a href="#pruebalo">{t('inicio.menuPruebalo')}</a>
               <a href="#como">{t('inicio.menuComo')}</a>
               <a href="#quienes">{t('inicio.menuQuienes')}</a>
+              <BotonTema />
               <a href="#entrar" className="inicio-entrar">{t('inicio.menuEntrar')}</a>
             </nav>
           </div>

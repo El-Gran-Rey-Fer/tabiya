@@ -23,6 +23,7 @@ test('la nota del formulario se distingue del fondo', async ({ page }) => {
 test('la línea jugable acepta la del libro y rechaza otra', async ({ page }) => {
   await page.goto('/');
   const tablero = page.locator('#pruebalo cg-board');
+  await expect(tablero).toBeVisible();
   await tablero.scrollIntoViewIfNeeded();
   // Tablero orientado a blancas: f3 está en la columna 6 desde la izquierda, fila 6 desde arriba.
   const casilla = (sq: string) => {
