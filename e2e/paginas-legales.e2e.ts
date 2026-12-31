@@ -29,6 +29,7 @@ test('la pantalla de entrada enlaza a las páginas legales', async ({ page }) =>
 test('desde Ajustes se llega a la privacidad y se vuelve a la app', async ({ page }) => {
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+  await page.locator('.settings-tabs').getByRole('button', { name: 'Cuenta', exact: true }).click();
   await page.getByRole('link', { name: 'Privacidad' }).first().click();
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Política de privacidad' })).toBeVisible();

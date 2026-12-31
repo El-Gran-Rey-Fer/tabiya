@@ -129,6 +129,9 @@ a { color: var(--link); }
 .settings { display: grid; gap: 18px; max-width: 460px; }
 .settings section { display: grid; gap: 10px; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
 .settings h3 { margin: 0; }
+.settings-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.settings-tabs button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 8px 4px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-weight: 600; font-size: 0.95rem; }
+.settings-tabs button[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--title); }
 
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 h1 { font-family: var(--font-title); font-size: 1.6rem; margin: 0; color: var(--title); }

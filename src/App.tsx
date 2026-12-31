@@ -29,7 +29,7 @@ import { importPgn, type Color, type Repertoire } from './lib/repertoire';
 import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote, saveBranchName, rememberRepertoire, listRepertoires, localRepertoire, onRefreshing, refreshingCount, downloadAll, CARDS_WAIT_MS } from './lib/store';
 import { withAdded, withBranchName, withMark, withNote, withoutMoves, withPriorities } from './lib/edit';
 import { isOfflineSession, useSession } from './lib/useSession';
-import { goUp, HOME_PATH, navigate, pathFor, useRoute } from './lib/route';
+import { goUp, HOME_PATH, navigate, pathFor, SETTINGS_TABS, useRoute, type SettingsTab } from './lib/route';
 import { useAutoUpdate } from './lib/useAutoUpdate';
 import { resumeGamesReview, startGamesReview, startPositionsBackfill, useGamesReviewProgress } from './lib/gamesStore';
 import { RepasoProgreso } from './components/RepasoProgreso';
@@ -220,9 +220,9 @@ export default function App() {
           {route.name === 'reps' && <Library onOpen={openRepertoire} onPractice={startPractice} />}
           {route.name === 'stats' && <Stats onTrainAt={(id, epd) => { void openRepertoire(id, 'study', epd); }}
             onPractice={startPractice}
-            onGoReps={() => go('reps')} onGoSettings={() => go('settings')} />}
+            onGoReps={() => go('reps')} onGoSettings={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} />}
           {route.name === 'get-more' && <GetMore />}
-          {route.name === 'settings' && <Settings session={session} onFeedback={() => setFeedback(true)} />}
+          {route.name === 'settings' && <Settings session={session} tab={route.tab ?? 'general'} onFeedback={() => setFeedback(true)} />}
           {route.name === 'rep' && !showOpen && <Skeleton kind="cards" />}
           {showOpen && open && (
             <OpenRepertoire
@@ -440,50 +440,77 @@ function ArbolToggles() {
   );
 }
 
-function Settings({ session, onFeedback }: { session: Session; onFeedback: () => void }) {
+/** Ajustes en cuatro subpestañas, cada una con su dirección (/settings/estudio...): recargar y Atrás las conservan. */
+function Settings({ session, tab, onFeedback }: { session: Session; tab: SettingsTab; onFeedback: () => void }) {
   const { t } = useTranslation();
+  // Cambiar de subpestaña sustituye la entrada del historial: Atrás sale de Ajustes, no recorre cada pestaña.
+  const pick = (next: SettingsTab) => {
+    navigate(pathFor({ name: 'settings', tab: next }), true);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  };
   return (
     <div className="settings">
       <h2>{t('ajustes.titulo')}</h2>
-      <section>
-        <ThemePicker />
-        <p className="muted" style={{ margin: 0 }}>{t('tema.autoNota')}</p>
-      </section>
-      <SoundPicker />
-      <NotationPicker />
-      <LimitSetting />
-      <GamesReviewToggle />
-      <AnswerCountToggle />
-      <ArbolToggles />
-      <section>
-        <h3>{t('partidas.titulo')}</h3>
-        <Cuentas />
-      </section>
-      {Object.keys(IDIOMAS).length > 1 && (
-        <section>
-          <h3>{t('ajustes.idioma')}</h3>
-          <select value={i18n.language} onChange={(e) => cambiarIdioma(e.target.value as Idioma)}>
-            {(Object.keys(IDIOMAS) as Idioma[]).map((k) => <option key={k} value={k}>{IDIOMAS[k].nombre}</option>)}
-          </select>
-        </section>
+      <div className="settings-tabs" role="group" aria-label={t('ajustes.pestanas')}>
+        {SETTINGS_TABS.map((k) => (
+          <button key={k} type="button" aria-pressed={k === tab} onClick={() => pick(k)}>{t(`ajustes.pestana.${k}`)}</button>
+        ))}
+      </div>
+      {tab === 'general' && (
+        <>
+          <section>
+            <ThemePicker />
+            <p className="muted" style={{ margin: 0 }}>{t('tema.autoNota')}</p>
+          </section>
+          <SoundPicker />
+          <NotationPicker />
+          {Object.keys(IDIOMAS).length > 1 && (
+            <section>
+              <h3>{t('ajustes.idioma')}</h3>
+              <select value={i18n.language} onChange={(e) => cambiarIdioma(e.target.value as Idioma)}>
+                {(Object.keys(IDIOMAS) as Idioma[]).map((k) => <option key={k} value={k}>{IDIOMAS[k].nombre}</option>)}
+              </select>
+            </section>
+          )}
+        </>
       )}
-      {supabase && (
-        <section>
-          <h3>{t('comentarios.titulo')}</h3>
-          <p className="muted" style={{ margin: 0 }}>{t('comentarios.ajustesNota')}</p>
-          <button className="with-ico" style={{ justifySelf: 'start' }} onClick={onFeedback}><Icon name="message" />{t('comentarios.boton')}</button>
-        </section>
+      {tab === 'estudio' && (
+        <>
+          <LimitSetting />
+          <AnswerCountToggle />
+          <ArbolToggles />
+        </>
       )}
-      <section>
-        <h3>{t('legal.enlacePrivacidad')}</h3>
-        <p className="legal-enlaces"><EnlaceLegal pagina="privacy" /> · <EnlaceLegal pagina="legal" /></p>
-      </section>
-      <section>
-        <h3>{t('ajustes.cuenta')}</h3>
-        <span>{session.user.email}</span>
-        <span className="muted small">{t('ajustes.version', { version: __APP_VERSION__ })}</span>
-        {supabase && <button className="with-ico" style={{ justifySelf: 'start' }} onClick={signOut}><Icon name="logout" />{t('comun.cerrarSesion')}</button>}
-      </section>
+      {tab === 'partidas' && (
+        <>
+          <GamesReviewToggle />
+          <section>
+            <h3>{t('partidas.titulo')}</h3>
+            <Cuentas />
+          </section>
+        </>
+      )}
+      {tab === 'cuenta' && (
+        <>
+          {supabase && (
+            <section>
+              <h3>{t('comentarios.titulo')}</h3>
+              <p className="muted" style={{ margin: 0 }}>{t('comentarios.ajustesNota')}</p>
+              <button className="with-ico" style={{ justifySelf: 'start' }} onClick={onFeedback}><Icon name="message" />{t('comentarios.boton')}</button>
+            </section>
+          )}
+          <section>
+            <h3>{t('legal.enlacePrivacidad')}</h3>
+            <p className="legal-enlaces"><EnlaceLegal pagina="privacy" /> · <EnlaceLegal pagina="legal" /></p>
+          </section>
+          <section>
+            <h3>{t('ajustes.cuenta')}</h3>
+            <span>{session.user.email}</span>
+            <span className="muted small">{t('ajustes.version', { version: __APP_VERSION__ })}</span>
+            {supabase && <button className="with-ico" style={{ justifySelf: 'start' }} onClick={signOut}><Icon name="logout" />{t('comun.cerrarSesion')}</button>}
+          </section>
+        </>
+      )}
     </div>
   );
 }

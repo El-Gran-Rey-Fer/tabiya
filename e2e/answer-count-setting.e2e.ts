@@ -24,6 +24,7 @@ test('el interruptor de veces y aciertas tras responder empieza encendido y se a
   });
   await page.goto('/');
   await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
+  await page.locator('.settings-tabs').getByRole('button', { name: 'Estudio', exact: true }).click();
   const box = page.getByLabel('Ver tras responder cuántas veces has llegado a la jugada');
   await expect(box).toBeVisible();
   await expect(box).toBeChecked();

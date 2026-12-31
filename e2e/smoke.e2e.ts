@@ -134,6 +134,7 @@ test('partidas ya no está en el menú: las cuentas y "Subir PGN" están en Ajus
   await expect(nav(page, 'Ajustes')).toBeVisible();
   await expect(page.locator('button:visible', { hasText: 'Partidas' })).toHaveCount(0);
   await nav(page, 'Ajustes').click();
+  await page.locator('.settings-tabs').getByRole('button', { name: 'Partidas', exact: true }).click();
   await expect(page.locator('.settings .games')).toBeVisible();
   await expect(page.locator('.settings .games h3:text-is("Tus cuentas y nombres")')).toBeVisible();
   await expect(page.locator('.settings .games').getByText('Subir PGN')).toBeVisible();
@@ -145,6 +146,7 @@ test('partidas: ya no hay botón de recalcular (las salidas del libro se calcula
   const errors = watchErrors(page);
   await page.goto('/');
   await nav(page, 'Ajustes').click();
+  await page.locator('.settings-tabs').getByRole('button', { name: 'Partidas', exact: true }).click();
   await expect(page.locator('.settings .games')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Recalcular con mis repertorios' })).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -218,6 +220,7 @@ for (const width of [412, 360]) test(`en el móvil (${width} px), ajustes (con l
   const errors = watchErrors(page);
   await page.goto('/');
   await nav(page, 'Ajustes').click();
+  await page.locator('.settings-tabs').getByRole('button', { name: 'Partidas', exact: true }).click();
   await expect(page.locator('.settings .games')).toBeVisible();
   await expectNoSideScroll(page, 'Ajustes');
 

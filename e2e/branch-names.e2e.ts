@@ -96,6 +96,7 @@ async function volverArbol(page: Page) {
 async function irAjustes(page: Page) {
   await page.locator('button:visible', { hasText: 'Ajustes' }).first().click();
   await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+  await page.locator('.settings-tabs').getByRole('button', { name: 'Estudio', exact: true }).click();
 }
 
 async function openRepertoire(page: Page) {
@@ -113,6 +114,13 @@ const move = (page: Page, san: string) => page.locator('.tree button', { hasText
 /** Abre el menú de la jugada: clic derecho en ordenador, pulsación larga en móvil. */
 async function menu(page: Page, san: string) {
   const el = page.locator('.tree button', { hasText: san }).first();
+  // Diagnóstico: si la jugada no aparece, se deja en el registro lo que hay en el árbol (no cambia lo que se comprueba).
+  if (!(await el.waitFor({ state: 'attached', timeout: 15000 }).then(() => true, () => false))) {
+    const arbol = await page.locator('.tree').innerText().catch(() => '(sin .tree)');
+    const desplegar = await page.locator('.tree-toggle[aria-label="Desplegar"]').count();
+    const botones = await page.locator('.tree button').allInnerTexts();
+    console.log(`[diag] no aparece "${san}". Desplegar pendientes: ${desplegar}. Botones del árbol: ${botones.length}\n[diag] texto del árbol:\n${arbol}`);
+  }
   if (test.info().project.name === 'movil') {
     await el.scrollIntoViewIfNeeded();
     const box = (await el.boundingBox())!;
