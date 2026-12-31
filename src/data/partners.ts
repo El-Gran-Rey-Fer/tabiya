@@ -78,6 +78,7 @@ export const PARTNERS: Partner[] = [
       { study: 'UxTn81wS', title: 'El Hígado Frito con negras', description: 'El Hígado Frito, jugado con negras.', color: 'black', firstMoves: ['e4'], opening: 'Dos Caballos', aliases: ['Fried Liver', 'Italiana'], fen: 'r1bqkb1r/ppp2ppp/5n2/n2Pp1N1/2B5/8/PPPP1PPP/RNBQK2R w KQkq - 1 6' },
       { study: 'hZOPK71d', title: 'Defensa Francesa, enroque prematuro y sacrificio griego', description: 'Contra la Francesa con enroque rápido.', color: 'white', firstMoves: ['e4'], opening: 'Defensa Francesa', aliases: ['French'], fen: 'rnbqk2r/pppnbppp/4p3/3pP1B1/3P4/2N5/PPP2PPP/R2QKBNR w KQkq - 1 6' },
       { study: 'MsvJU9Pj/NVYENiZ1', title: 'Cómo enfrentar la Apertura Española', description: 'Qué jugar contra la Española.', color: 'black', firstMoves: ['e4'], opening: 'Apertura Española', aliases: ['Ruy López', 'Spanish'], fen: 'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3' },
+      { study: 'l6epcBjS/c7Ol5sLG', title: 'Cómo enfrentar la Apertura Italiana', description: 'Qué jugar contra la Italiana.', color: 'black', firstMoves: ['e4'], opening: 'Apertura Italiana', aliases: ['Giuoco Piano', 'Italian'], fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3' },
     ],
   },
 ];

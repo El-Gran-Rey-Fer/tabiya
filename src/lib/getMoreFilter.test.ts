@@ -19,19 +19,19 @@ const FAKE: Partner = {
 };
 
 describe('filtros de Conseguir repertorios', () => {
-  it('sin filtros salen los 5 cursos', () => {
-    expect(filterCourses(PARTNERS, EMPTY_FILTER)).toHaveLength(5);
+  it('sin filtros salen los 6 cursos', () => {
+    expect(filterCourses(PARTNERS, EMPTY_FILTER)).toHaveLength(6);
     expect(hasFilters(EMPTY_FILTER)).toBe(false);
   });
 
-  it('Negras deja 3 y Blancas deja 2', () => {
-    expect(filterCourses(PARTNERS, { ...EMPTY_FILTER, color: 'black' })).toHaveLength(3);
+  it('Negras deja 4 y Blancas deja 2', () => {
+    expect(filterCourses(PARTNERS, { ...EMPTY_FILTER, color: 'black' })).toHaveLength(4);
     expect(filterCourses(PARTNERS, { ...EMPTY_FILTER, color: 'white' })).toHaveLength(2);
   });
 
-  it('Negras y contra 1.e4 deja 2 (la Budapest es contra 1.d4)', () => {
+  it('Negras y contra 1.e4 deja 3 (la Budapest es contra 1.d4)', () => {
     const s = { ...EMPTY_FILTER, color: 'black' as const, firstMove: 'e4' as const };
-    expect(filterCourses(PARTNERS, s)).toHaveLength(2);
+    expect(filterCourses(PARTNERS, s)).toHaveLength(3);
     expect(titles({ ...EMPTY_FILTER, firstMove: 'd4' })).toEqual(['Gambito Budapest rechazado']);
   });
 
@@ -43,7 +43,7 @@ describe('filtros de Conseguir repertorios', () => {
   it('entre creadores vale cualquiera, pero el resto de filtros se cumplen a la vez', () => {
     const otro: Partner = { ...FAKE, courses: [{ ...FAKE.courses[0], color: 'black', firstMoves: ['e4'] }] };
     const s = { ...EMPTY_FILTER, creators: [ANDRES, otro.id], color: 'black' as const };
-    expect(filterCourses([...PARTNERS, otro], s)).toHaveLength(4);
+    expect(filterCourses([...PARTNERS, otro], s)).toHaveLength(5);
   });
 
   it('la búsqueda ignora tildes y mayúsculas', () => {
@@ -59,7 +59,7 @@ describe('filtros de Conseguir repertorios', () => {
   });
 
   it('el alias Italiana del Hígado Frito también sale al buscar Italiana', () => {
-    expect(titles({ ...EMPTY_FILTER, query: 'italiana' })).toHaveLength(1);
+    expect(titles({ ...EMPTY_FILTER, query: 'italiana' })).toHaveLength(2);
   });
 
   it('cada palabra de la búsqueda tiene que aparecer', () => {
@@ -72,10 +72,10 @@ describe('filtros de Conseguir repertorios', () => {
   });
 
   it('el recuento de cada opción aplica los demás filtros', () => {
-    expect(countWith(PARTNERS, EMPTY_FILTER, { color: 'black' })).toBe(3);
-    expect(countWith(PARTNERS, { ...EMPTY_FILTER, firstMove: 'e4' }, { color: 'black' })).toBe(2);
+    expect(countWith(PARTNERS, EMPTY_FILTER, { color: 'black' })).toBe(4);
+    expect(countWith(PARTNERS, { ...EMPTY_FILTER, firstMove: 'e4' }, { color: 'black' })).toBe(3);
     expect(countWith(PARTNERS, { ...EMPTY_FILTER, query: 'italiana' }, { firstMove: 'd4' })).toBe(0);
-    expect(countWith(PARTNERS, EMPTY_FILTER, { creators: [ANDRES] })).toBe(5);
+    expect(countWith(PARTNERS, EMPTY_FILTER, { creators: [ANDRES] })).toBe(6);
   });
 
   it('una opción con 0 resultados se desactiva salvo que esté marcada', () => {
