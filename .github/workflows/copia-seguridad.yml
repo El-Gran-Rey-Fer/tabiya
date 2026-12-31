@@ -64,6 +64,8 @@ jobs:
             gpg --batch --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
               -o copia.tar.gz.gpg 3<<<"$CLAVE_COPIA"
           rm roles.sql schema.sql data.sql
+          # Se abre aquí mismo para no guardar nunca una copia que luego no se pueda recuperar.
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d copia.tar.gz.gpg 3<<<"$CLAVE_COPIA" | tar -tzf -
 
       - name: Guardar la copia cifrada
         uses: actions/upload-artifact@v4
