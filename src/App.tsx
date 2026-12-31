@@ -159,7 +159,7 @@ export default function App() {
 
   // Las páginas legales se ven sin sesión: van antes de la pantalla de entrada.
   if (route.name === 'privacy' || route.name === 'legal') return <PaginaLegalView pagina={route.name} />;
-  if (session === null && supabase && !local) return <Login onTryLocal={() => setLocal(true)} />;
+  if (session === null && supabase && !local) return <Login />;
   if (session === undefined) return <div className="app"><header><Brand /></header><Skeleton kind="cards" /></div>;
   if (!session)
     return (

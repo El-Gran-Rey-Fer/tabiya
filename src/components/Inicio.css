@@ -1,0 +1,120 @@
+/* Página de presentación sin cuenta. Usa las variables de app.css. */
+
+
+/* Barra de control del boceto (no forma parte de la página) */
+
+/* Marco: en modo móvil se estrecha; en ordenador ocupa todo */
+.inicio { background: var(--bg); margin: 0 auto; width: 100%; box-sizing: border-box; container-type: inline-size; }
+
+.inicio > section, .inicio > footer, .inicio > .inicio-cabecera { padding-left: 20px; padding-right: 20px; box-sizing: border-box; }
+
+/* Cabecera fija con el menú */
+.inicio-cabecera { position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; gap: 6px; padding-top: 10px; padding-bottom: 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.inicio-marca { display: inline-flex; align-items: center; gap: 8px; color: var(--title); text-decoration: none; }
+.inicio-marca img { width: 34px; height: 34px; }
+.inicio-marca span { font-family: var(--font-title); font-weight: 700; font-size: 1.3rem; }
+.inicio-menu { display: flex; gap: 10px; overflow-x: auto; font-size: 0.85rem; scrollbar-width: none; }
+.inicio-menu::-webkit-scrollbar { display: none; }
+.inicio-menu a { color: var(--ink); text-decoration: none; white-space: nowrap; padding: 4px 0; border-bottom: 2px solid transparent; }
+.inicio-menu a:hover { border-bottom-color: var(--accent); }
+.inicio-menu .inicio-entrar { color: var(--on-primary); background: var(--primary); padding: 4px 12px; border-radius: 999px; }
+
+/* Textos comunes */
+.inicio-kicker { margin: 0 0 6px; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--link); font-weight: 600; }
+.inicio h1 { font-size: 2rem; line-height: 1.15; margin: 0 0 12px; color: var(--title); }
+.inicio h2 { font-size: 1.55rem; line-height: 1.2; margin: 0 0 10px; }
+.inicio h3 { font-family: var(--font-title); font-size: 1.2rem; margin: 0 0 6px; color: var(--title); }
+.inicio p { line-height: 1.5; margin: 0 0 10px; }
+.inicio-lead { font-size: 1.05rem; color: var(--ink); }
+.inicio-nota { font-size: 0.85rem; color: var(--muted); }
+.inicio-revisar { color: var(--bad); font-size: 0.8rem; }
+.inicio-provisional { display: inline-block; font-size: 0.75rem; background: var(--bad-soft); color: var(--bad); padding: 2px 8px; border-radius: 999px; margin-bottom: 10px; }
+
+.inicio-boton { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 18px; border-radius: 12px; border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); font-weight: 600; text-decoration: none; font-size: 1rem; }
+.inicio-boton.secundario { background: transparent; color: var(--title); border-color: var(--line-strong); font-weight: 500; }
+.inicio-boton.grande { font-size: 1.1rem; padding: 14px 26px; }
+.inicio-enlace { color: var(--link); font-size: 0.95rem; }
+.inicio-acciones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
+.inicio-mini { min-height: 32px; padding: 4px 10px; font-size: 0.85rem; }
+
+/* 1. Cabecera */
+.inicio-cabeza { padding-top: 24px; padding-bottom: 28px; display: grid; gap: 22px; }
+.inicio-anim { margin: 0; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+.inicio-anim-cabeza { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.inicio-chip { font-size: 0.8rem; background: var(--accent-soft); color: var(--on-accent-soft); padding: 4px 10px; border-radius: 999px; font-weight: 600; }
+.inicio-chip.malo { background: var(--bad-soft); color: var(--bad); }
+.inicio-chip.bien { background: var(--good-soft); color: var(--good); }
+.inicio-paso { font-size: 0.8rem; color: var(--muted); }
+.inicio-anim-texto { min-height: 3em; margin: 10px 0 8px; font-size: 1rem; line-height: 1.4; color: var(--ink); }
+.inicio-anim-controles { display: flex; gap: 10px; align-items: center; font-size: 0.8rem; }
+
+/* Tablero (compartido) */
+.inicio .inicio-tablero { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1 / 1; width: 100%; border-radius: 6px; overflow: hidden; border: 2px solid var(--line-strong); user-select: none; }
+.inicio-casilla { position: relative; display: flex; align-items: center; justify-content: center; font-size: clamp(22px, 7vw, 40px); line-height: 1; cursor: pointer; font-variant-emoji: text; }
+.inicio-casilla.clara { background: #efe3c2; }
+.inicio-casilla.oscura { background: #a97a62; }
+.inicio-casilla.sel { box-shadow: inset 0 0 0 4px #d6a600; }
+.inicio-casilla.origen { background-image: linear-gradient(rgba(214, 166, 0, 0.35), rgba(214, 166, 0, 0.35)); }
+.inicio-casilla.destino { background-image: linear-gradient(rgba(47, 107, 60, 0.45), rgba(47, 107, 60, 0.45)); }
+.inicio-casilla.pista::after { content: ''; position: absolute; width: 26%; height: 26%; border-radius: 50%; background: rgba(214, 166, 0, 0.85); }
+.inicio-pieza { display: block; transform: translateY(-2px); }
+.inicio-pieza.w { color: #fbf7ea; text-shadow: 0 0 2px #2b1d1a, 0 0 2px #2b1d1a, 0 1px 0 #2b1d1a; }
+.inicio-pieza.b { color: #1c1412; }
+.inicio-casilla.error { animation: inicio-sacudida 0.35s; }
+@keyframes inicio-sacudida { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.inicio-casilla.aparece { animation: inicio-aparece 0.4s ease-out; }
+@keyframes inicio-aparece { from { opacity: 0.2; } to { opacity: 1; } }
+
+/* 2. Juego */
+.inicio-juego-tablero { width: 100%; }
+.inicio-tablero-juego { max-width: 420px; margin: 0 auto; }
+.inicio-seccion { padding-top: 40px; padding-bottom: 8px; }
+.inicio-seccion h2 { max-width: 620px; }
+.inicio-seccion-texto { margin-bottom: 18px; }
+
+.inicio-estado { font-weight: 600; color: var(--title); min-height: 1.5em; }
+.inicio-estado.ok { color: var(--good); }
+.inicio-estado.no { color: var(--bad); }
+
+/* 3 y 4. Bloques */
+.inicio-tres, .inicio-dos { display: grid; gap: 14px; margin-top: 16px; }
+.inicio-tarjeta { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: var(--shadow); }
+.inicio-tarjeta p { margin: 0; }
+
+/* 5. Preguntas */
+.inicio-pregunta { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+.inicio-pregunta summary { cursor: pointer; font-weight: 600; color: var(--title); }
+.inicio-pregunta p { margin: 8px 0 0; }
+
+/* Cierre y pie */
+.inicio-cierre { margin: 40px 0 0; padding: 36px 22px; background: var(--hero); color: var(--on-hero); border-radius: 20px; text-align: center; }
+.inicio-cierre h2 { color: var(--on-hero); margin-bottom: 8px; }
+.inicio-cierre p { color: var(--on-hero); }
+.inicio-cierre .inicio-boton { background: var(--on-hero); color: var(--hero); border-color: var(--on-hero); margin: 10px 0 12px; }
+.inicio-cierre-nota { color: var(--on-hero) !important; opacity: 0.85; font-size: 0.9rem; }
+.inicio-pie { text-align: center; padding: 28px 0 8px; font-size: 0.9rem; color: var(--muted); }
+.inicio-pie a { color: var(--link); }
+
+/* Aviso de la vista actual */
+
+/* Ordenador: texto a un lado y tablero al otro, columnas */
+@container (min-width: 760px) {
+  .inicio > section, .inicio > footer, .inicio > .inicio-cabecera { padding-left: 48px; padding-right: 48px; }
+  .inicio-cabecera { flex-direction: row; align-items: center; justify-content: space-between; padding-top: 12px; padding-bottom: 12px; }
+  .inicio-menu { font-size: 0.95rem; gap: 22px; }
+  .inicio h1 { font-size: 2.9rem; }
+  .inicio h2 { font-size: 2rem; }
+  .inicio-cabeza { grid-template-columns: 1fr 1fr; align-items: center; gap: 48px; padding-top: 48px; padding-bottom: 40px; }
+  .inicio-anim { max-width: 440px; justify-self: end; width: 100%; box-sizing: border-box; }
+  .inicio-tres { grid-template-columns: repeat(3, 1fr); }
+  .inicio-dos { grid-template-columns: 1fr 1fr; }
+  .inicio-juego { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .inicio-juego .inicio-seccion-texto { margin-bottom: 0; }
+  .inicio-tablero-juego { margin: 0 0 0 auto; max-width: 460px; }
+  .inicio-cierre { margin: 48px 48px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inicio-casilla.error, .inicio-casilla.aparece { animation: none; }
+  * { transition: none !important; }
+}
