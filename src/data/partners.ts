@@ -26,6 +26,8 @@ export interface PartnerCourse {
   fen?: string;
   /** Nombre del curso de pago del que sale este repertorio, si se conoce (no inventar) */
   curso?: string;
+  /** Usuario de Lichess que firma el estudio, si el que lo recomienda no es su autor */
+  author?: string;
 }
 
 export interface PartnerLink {
@@ -81,3 +83,25 @@ export const PARTNERS: Partner[] = [
     ],
   },
 ];
+
+/**
+ * Estudios públicos de Lichess que recomienda Tabiya: su autor permite descargarlos.
+ * Van aparte de PARTNERS porque no tienen pestaña propia: salen en la de Lichess, que es su id.
+ */
+export const LICHESS_PICKS: Partner = {
+  id: LICHESS_SOURCE,
+  brand: 'Lichess',
+  name: 'Estudios recomendados',
+  photo: '/lichess-logo.png',
+  freeTitle: 'Estudios recomendados',
+  promo: { text: '', links: [] },
+  courses: [
+    { study: 'OAlZZKi1', author: 'Derrick1Rose', title: 'Catalán (Derrick1Rose)', description: 'La Catalana con blancas. Comentarios en inglés.', color: 'white', firstMoves: ['d4'], opening: 'Apertura Catalana', aliases: ['Catalan', 'Catalana'], fen: 'rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/6P1/PP2PPBP/RNBQK1NR b KQkq - 1 4' },
+    { study: '0uRBskUV', author: 'Bosburp', title: 'Gambito de dama (Bosburp)', description: 'Repertorio completo con 1.d4 y 2.c4. Comentarios en inglés.', color: 'white', firstMoves: ['d4'], opening: 'Gambito de Dama', aliases: ["Queen's Gambit"], fen: 'rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2' },
+    { study: 'UPHk9bvW', author: 'raeyment', title: 'Vienesa (raeyment)', description: 'La Vienesa y su gambito, en pocas líneas. Comentarios en inglés.', color: 'white', firstMoves: ['e4'], opening: 'Apertura Vienesa', aliases: ['Vienna', 'Gambito Vienés'], fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/2N5/PPPP1PPP/R1BQKBNR b KQkq - 1 2' },
+    { study: '8mtnMdsO', author: 'Chess16723', title: 'Holandesa (Chess16723)', description: 'La Holandesa contra 1.d4. Comentarios en inglés.', color: 'black', firstMoves: ['d4'], opening: 'Defensa Holandesa', aliases: ['Dutch'], fen: 'rnbqkbnr/ppppp1pp/8/5p2/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2' },
+  ],
+};
+
+/** Todo lo que se puede añadir: los cursos de los partners y los estudios recomendados. */
+export const CATALOG: Partner[] = [...PARTNERS, LICHESS_PICKS];

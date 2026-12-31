@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from './Icon';
 import { StaticBoard } from './MiniBoard';
-import { LICHESS_SOURCE, LICHESS_STUDY_URL, PARTNERS, studyUrl, type Partner, type PartnerCourse } from '../data/partners';
+import { CATALOG, LICHESS_SOURCE, LICHESS_STUDY_URL, PARTNERS, studyUrl, type Partner, type PartnerCourse } from '../data/partners';
 import { fetchCourse } from '../lib/catalog';
 import { alreadyImported, planStudyImport } from '../lib/partnerImport';
 import {
   APERTURAS, EMPTY_FILTER, aperturaActiva, countWith, featuredPartnerId, filterCourses, isDisabled,
-  onlyLichess, showLichessCard, toggleApertura, toggleColor, type FilterState,
+  showLichessCard, toggleApertura, toggleColor, type FilterState,
 } from '../lib/getMoreFilter';
 import { listRepertoires, saveRepertoire } from '../lib/store';
 import { needsOnline, useOnline } from '../lib/useOnline';
@@ -89,8 +89,8 @@ export function GetMore() {
     setBusy(null);
   }
 
-  const hits = filterCourses(PARTNERS, filter);
-  const destacado = featuredPartnerId(PARTNERS, filter, hits);
+  const hits = filterCourses(CATALOG, filter);
+  const destacado = featuredPartnerId(CATALOG, filter, hits);
   const set = (patch: Partial<FilterState>) => setFilter((s) => ({ ...s, ...patch }));
   const togglePanel = () => setPanel(panel === 'apertura' ? null : 'apertura');
 
@@ -104,8 +104,8 @@ export function GetMore() {
 
   const pestanas = [
     { id: TODOS, label: t('conseguir.todos'), photo: undefined, count: undefined },
-    ...PARTNERS.map((p) => ({ id: p.id, label: p.brand, photo: p.photo, count: countWith(PARTNERS, filter, { creators: [p.id] }) })),
-    { id: LICHESS_SOURCE, label: 'Lichess', photo: LICHESS_LOGO, count: undefined },
+    ...PARTNERS.map((p) => ({ id: p.id, label: p.brand, photo: p.photo, count: countWith(CATALOG, filter, { creators: [p.id] }) })),
+    { id: LICHESS_SOURCE, label: 'Lichess', photo: LICHESS_LOGO, count: countWith(CATALOG, filter, { creators: [LICHESS_SOURCE] }) },
   ];
 
   function courseCard(p: Partner, c: PartnerCourse, featured: boolean) {
@@ -119,6 +119,7 @@ export function GetMore() {
             {featured && <span className="get-more-dest">{t('conseguir.destacado')}</span>}
           </p>
           <span className={`badge ${c.color}`}>{t(c.color === 'white' ? 'conseguir.blancas' : 'conseguir.negras')}</span>
+          {c.author && <p className="get-more-curso">{t('conseguir.autor', { autor: c.author })}</p>}
           {c.curso && <p className="get-more-curso">{t('conseguir.delCurso', { curso: c.curso, autor: p.name.split(' ')[0] })}</p>}
           <h3><Icon name="book" />{c.title}</h3>
           <p>{c.description}</p>
@@ -148,7 +149,7 @@ export function GetMore() {
       />
       <div className="get-more-filters" role="group" aria-label={t('conseguir.filtrar')}>
         {(['white', 'black'] as const).map((color) => {
-          const count = countWith(PARTNERS, filter, { color });
+          const count = countWith(CATALOG, filter, { color });
           const active = filter.color === color;
           return (
             <button key={color} type="button" className="get-more-chip" aria-pressed={active} disabled={isDisabled(count, active)}
@@ -165,7 +166,7 @@ export function GetMore() {
         <div id="get-more-apertura" className="get-more-panel" role="group" aria-label={t('conseguir.apertura')}>
           {APERTURAS.map((o) => {
             const active = aperturaActiva(filter, o);
-            const count = countWith(PARTNERS, filter, { firstMove: o.firstMove, color: o.color ?? filter.color });
+            const count = countWith(CATALOG, filter, { firstMove: o.firstMove, color: o.color ?? filter.color });
             return (
               <button key={o.id} type="button" className="get-more-option" aria-pressed={active} disabled={isDisabled(count, active)}
                 onClick={() => setFilter((s) => toggleApertura(s, o))}>
@@ -198,7 +199,7 @@ export function GetMore() {
             const active = c.id === TODOS ? filter.creators.length === 0 : filter.creators.includes(c.id);
             return (
               <button key={c.id} type="button" className="get-more-creador" aria-pressed={active}
-                disabled={c.count !== undefined && isDisabled(c.count, active)} onClick={() => elegirCreador(c.id)}>
+                disabled={c.id !== LICHESS_SOURCE && c.count !== undefined && isDisabled(c.count, active)} onClick={() => elegirCreador(c.id)}>
                 {c.photo && <Avatar name={c.label} photo={c.photo} size="sm" decorative />}
                 <span>{c.label}</span>
                 {c.count !== undefined && <span className="get-more-n">{c.count}</span>}
@@ -211,7 +212,7 @@ export function GetMore() {
           {hits.length > 0 && (
             <div className="get-more-list">{hits.map((h) => courseCard(h.partner, h.course, destacado === h.partner.id))}</div>
           )}
-          {hits.length === 0 && !onlyLichess(filter) && (
+          {hits.length === 0 && (
             <div className="welcome-card get-more-vacio">
               <p>{t('conseguir.sinResultados')}</p>
               <p className="get-more-links">

@@ -31,6 +31,7 @@
     "anadiendo": "Añadiendo…",
     "yaLo": "Ya lo tienes",
     "verEstudio": "Ver en Lichess →",
+    "autor": "Estudio de {{autor}}",
     "noDisponible": "Este repertorio todavía no está disponible.",
     "sinColor": "No se ha podido saber el color de este estudio. Añádelo desde Mis repertorios con su enlace.",
     "masTitulo": "Buscar estudios en Lichess",
