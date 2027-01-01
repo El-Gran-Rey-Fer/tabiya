@@ -121,6 +121,8 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   // La jugada del rival que se viene a contestar: no se guarda hasta que el usuario guarde la suya.
   const [asked] = useState(() => {
     if (!answer || !startAt || !onSave || !canEdit) return undefined;
+    // La posición tiene que estar en el árbol: si no, quedaría una jugada suelta que no se ve.
+    if (![...buildTree(rep).byId.values()].some((n) => n.epd === startAt)) return undefined;
     const move = gapMove(startAt, answer);
     return move && !(rep.moves.get(startAt) ?? []).some((m) => m.to === move.to) ? { move, fen: epdToFen(move.to) } : undefined;
   });
