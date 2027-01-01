@@ -136,3 +136,10 @@ test('sin errores repetidos se titulan como los últimos; sin errores no hay blo
   await expect(page.locator('.hero')).toBeVisible();
   await expect(page.locator('.mistake')).toHaveCount(0);
 });
+
+test('las jugadas de las tarjetas siguen la notación de Ajustes, también con figuras', async ({ page }) => {
+  const db = await mockAccount(page, true, [{ ...error(ITALIANA, 2, true), played: 'Nc3' }]);
+  db.settings['tabiya-notacion'] = 'fig';
+  await page.goto('/home');
+  await expect(page.locator('.mistake')).toContainText('Jugaste 4.♘c3');
+});
