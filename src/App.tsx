@@ -17,7 +17,7 @@ import { Study } from './components/Study';
 import { buildTree, lineText } from './lib/tree';
 import { Library } from './components/Library';
 import { Skeleton } from './components/Skeleton';
-import type { PracticeItem, PracticeMode } from './components/Today';
+import { Today, type PracticeItem, type PracticeMode } from './components/Today';
 import { Practice } from './components/Practice';
 import { Cuentas } from './components/Cuentas';
 import { Stats } from './components/Stats';
@@ -29,7 +29,7 @@ import { importPgn, type Color, type Repertoire } from './lib/repertoire';
 import { addMoves, deleteRepertoire, loadRepertoire, onStale, deleteFrom, promoteMove, reorderMoves, markMove, saveNote, saveBranchName, rememberRepertoire, listRepertoires, localRepertoire, onRefreshing, refreshingCount, downloadAll, CARDS_WAIT_MS } from './lib/store';
 import { withAdded, withBranchName, withMark, withNote, withoutMoves, withPriorities } from './lib/edit';
 import { isOfflineSession, useSession } from './lib/useSession';
-import { goUp, HOME_PATH, navigate, pathFor, SETTINGS_TABS, useRoute, type SettingsTab } from './lib/route';
+import { goBack, goUp, HOME_PATH, navigate, pathFor, REPS_PATH, SETTINGS_TABS, useRoute, type SettingsTab } from './lib/route';
 import { useAutoUpdate } from './lib/useAutoUpdate';
 import { resumeGamesReview, startGamesReview, startPositionsBackfill, useGamesReviewProgress } from './lib/gamesStore';
 import { RepasoProgreso } from './components/RepasoProgreso';
@@ -60,7 +60,7 @@ export default function App() {
   const [studyingInside, setStudyingInside] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [local, setLocal] = useState(false);
-  const view: View = route.name === 'stats' ? 'stats' : route.name === 'settings' ? 'settings' : route.name === 'get-more' ? 'more' : 'reps';
+  const view: View = route.name === 'home' ? 'home' : route.name === 'stats' ? 'stats' : route.name === 'settings' ? 'settings' : route.name === 'get-more' ? 'more' : 'reps';
   const [practice, setPractice] = useState<{ mode: PracticeMode; queue: PracticeItem[]; newQueue?: PracticeItem[] } | null>(null);
   const [feedback, setFeedback] = useState(false);
   const [stale, setStale] = useState<string | null>(null);
@@ -137,7 +137,7 @@ export default function App() {
       if (loadingRef.current !== id) return;
       loadingRef.current = null;
       setError(e instanceof Error ? e.message : String(e));
-      if (!openRef.current) navigate(HOME_PATH, true);
+      if (!openRef.current) navigate(REPS_PATH, true);
     }
   }
 
@@ -211,13 +211,15 @@ export default function App() {
           {refreshing > 0 && <div className="refreshing-bar" role="status" aria-label={t('comun.actualizando')} title={t('comun.actualizando')} />}
           {error && <p className="error">{error}</p>}
           {stale && <p className="error stale">{stale} <button className="link" onClick={() => setStale(null)}>{t('comun.cerrar')}</button></p>}
-          <ErrorBoundary key={route.name + (route.name === 'rep' ? route.id : '') + (route.name === 'practice' ? route.mode : '')} message={t('errores.pantalla')} action={t('errores.volverInicio')} onReset={() => go('reps')}>
+          <ErrorBoundary key={route.name + (route.name === 'rep' ? route.id : '') + (route.name === 'practice' ? route.mode : '')} message={t('errores.pantalla')} action={t('errores.volverInicio')} onReset={() => go('home')}>
           {showPractice && practice && (
             <Practice key={practice.mode + practice.queue.map((q) => q.id).join()} mode={practice.mode} queue={practice.queue}
-              onExit={() => goUp(HOME_PATH)}
+              onExit={() => goBack(HOME_PATH)}
               onLearnNew={practice.newQueue?.length ? () => { setPractice({ mode: 'new', queue: practice.newQueue! }); navigate(pathFor({ name: 'practice', mode: 'new' }), true); } : undefined} />
           )}
-          {route.name === 'reps' && <Library onOpen={openRepertoire} onPractice={startPractice} />}
+          {route.name === 'home' && <Today uid={session.user.id} onOpen={openRepertoire} onPractice={startPractice} onGetMore={() => go('more')}
+            onConnect={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} onStats={() => go('stats')} />}
+          {route.name === 'reps' && <Library onHome={() => go('home')} onOpen={openRepertoire} onPractice={startPractice} />}
           {route.name === 'stats' && <Stats onTrainAt={(id, epd) => { void openRepertoire(id, 'study', epd); }}
             onPractice={startPractice}
             onGoReps={() => go('reps')} onGoSettings={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} />}
@@ -229,7 +231,7 @@ export default function App() {
               key={open.id + (open.startAt ?? '')}
               open={open}
               routeMode={route.name === 'rep' ? route.mode : undefined}
-              onBack={() => goUp(HOME_PATH)}
+              onBack={() => goUp(REPS_PATH)}
               onStudying={setStudyingInside}
               onReload={() => openRepertoire(open.id, undefined, undefined, true)}
               onPatch={patchOpen}
@@ -251,9 +253,10 @@ export default function App() {
   );
 }
 
-type View = 'reps' | 'stats' | 'more' | 'settings';
-const SECTION_PATH: Record<View, string> = { reps: HOME_PATH, stats: pathFor({ name: 'stats' }), more: pathFor({ name: 'get-more' }), settings: pathFor({ name: 'settings' }) };
-const SECTIONS: { view: View; label: 'nav.repertorios' | 'nav.estadisticas' | 'nav.conseguir' | 'nav.ajustes'; icon: IconName }[] = [
+type View = 'home' | 'reps' | 'stats' | 'more' | 'settings';
+const SECTION_PATH: Record<View, string> = { home: HOME_PATH, reps: REPS_PATH, stats: pathFor({ name: 'stats' }), more: pathFor({ name: 'get-more' }), settings: pathFor({ name: 'settings' }) };
+const SECTIONS: { view: View; label: 'nav.inicio' | 'nav.repertorios' | 'nav.estadisticas' | 'nav.conseguir' | 'nav.ajustes'; icon: IconName }[] = [
+  { view: 'home', label: 'nav.inicio', icon: 'home' },
   { view: 'reps', label: 'nav.repertorios', icon: 'book' },
   { view: 'stats', label: 'nav.estadisticas', icon: 'chart' },
   { view: 'more', label: 'nav.conseguir', icon: 'download' },
@@ -266,7 +269,7 @@ const THEMES: { value: ThemePref; label: 'tema.claro' | 'tema.oscuro' | 'tema.au
   { value: 'auto', label: 'tema.auto' },
 ];
 
-/** Logo y nombre: llevan a Mis repertorios (la página inicial, cuando exista). Enlace de verdad: se puede abrir en otra pestaña. */
+/** Logo y nombre: llevan al Inicio. Enlace de verdad: se puede abrir en otra pestaña. */
 function Brand() {
   return (
     <a className="brand" href={HOME_PATH} onClick={(e) => {

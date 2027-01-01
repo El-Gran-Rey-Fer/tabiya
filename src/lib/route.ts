@@ -8,6 +8,7 @@ export const SETTINGS_TABS = ['general', 'estudio', 'partidas', 'cuenta'] as con
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export type Route =
+  | { name: 'home' }
   | { name: 'reps' }
   | { name: 'stats' }
   | { name: 'settings'; tab?: SettingsTab }
@@ -18,8 +19,10 @@ export type Route =
   | { name: 'practice'; mode: PracticeRouteMode }
   | { name: 'unknown' };
 
-/** Dirección de la pantalla de entrada: Mis repertorios. */
-export const HOME_PATH = '/repertoires';
+/** Dirección de la pantalla de entrada: Inicio. */
+export const HOME_PATH = '/home';
+/** Mis repertorios; cada repertorio cuelga de aquí. */
+export const REPS_PATH = '/repertoires';
 /** Páginas legales: se ven sin iniciar sesión. */
 export const PRIVACY_PATH = '/privacy';
 export const LEGAL_PATH = '/legal';
@@ -38,6 +41,7 @@ export function parseRoute(pathname: string): Route {
     if (parts.length === 3 && c === 'stats') return { name: 'rep', id, mode: 'stats' };
     return { name: 'unknown' };
   }
+  if (parts.length === 1 && a === 'home') return { name: 'home' };
   if (parts.length === 1 && a === 'stats') return { name: 'stats' };
   if (parts.length === 1 && a === 'settings') return { name: 'settings' };
   if (parts.length === 2 && a === 'settings' && (SETTINGS_TABS as readonly string[]).includes(b)) return { name: 'settings', tab: b as SettingsTab };
@@ -51,13 +55,14 @@ export function parseRoute(pathname: string): Route {
 /** De la pantalla a su dirección. */
 export function pathFor(route: Route): string {
   switch (route.name) {
+    case 'reps': return REPS_PATH;
     case 'stats': return '/stats';
     case 'settings': return route.tab && route.tab !== 'general' ? `/settings/${route.tab}` : '/settings';
     case 'get-more': return '/get-more';
     case 'privacy': return PRIVACY_PATH;
     case 'legal': return LEGAL_PATH;
     case 'practice': return `/practice/${route.mode}`;
-    case 'rep': return `${HOME_PATH}/${encodeURIComponent(route.id)}${route.mode === 'study' ? '/study' : route.mode === 'stats' ? '/stats' : ''}`;
+    case 'rep': return `${REPS_PATH}/${encodeURIComponent(route.id)}${route.mode === 'study' ? '/study' : route.mode === 'stats' ? '/stats' : ''}`;
     default: return HOME_PATH;
   }
 }
@@ -80,6 +85,12 @@ export function navigate(path: string, replace = false) {
 export function goUp(path: string) {
   if ((history.state as { prev?: string } | null)?.prev === path) history.back();
   else navigate(path);
+}
+
+/** Vuelve a la pantalla de la que se vino; si no se sabe cuál es, va a `fallback`. */
+export function goBack(fallback: string) {
+  if ((history.state as { prev?: string } | null)?.prev) history.back();
+  else navigate(fallback);
 }
 
 function subscribe(cb: () => void) {

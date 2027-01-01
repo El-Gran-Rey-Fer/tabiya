@@ -545,7 +545,7 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 .study-link input { min-width: 0; }
 .study-link > span { align-self: center; font-size: 0.9rem; }
 
-/* Hoy */
+/* Inicio */
 .today { display: grid; gap: 26px; max-width: 980px; }
 .today-date { margin: 0; color: var(--muted); }
 .hero { background: var(--hero); color: var(--on-hero); border-radius: 22px; padding: 22px 24px; display: grid; gap: 12px; }
@@ -565,34 +565,54 @@ label.button.disabled { opacity: .5; cursor: not-allowed; }
 .today-section { display: grid; gap: 12px; }
 .today-head { display: flex; align-items: baseline; justify-content: space-between; }
 .today-head .link { font-weight: 600; text-decoration: none; }
-.today-reps { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-.today-rep { display: grid; gap: 8px; text-align: left; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
-.today-rep-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.today-due { font-size: 0.82rem; font-weight: 600; color: var(--link); white-space: nowrap; }
-.today-alert { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 16px; background: var(--bad-soft); line-height: 1.45; font-size: 0.95rem; }
-.today-alert > .ico { color: var(--bad); margin-top: 1px; }
-
 /* Fin de una sesión de práctica */
 .practice-done { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 48px 16px; }
 .practice-done > .ico { color: var(--good); }
 .practice-done p { margin: 0; }
 .practice-done-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
 
-/* Primera pantalla (cuenta sin repertorios) */
-.welcome { display: grid; gap: 22px; }
-.welcome .hero-sub { max-width: 46ch; }
-.welcome-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.welcome-steps li { display: flex; gap: 12px; align-items: flex-start; }
-.welcome-num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--ink); font-weight: 700; font-size: 0.9rem; }
-.welcome-steps li > span:last-child { padding-top: 3px; }
-.welcome-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+/* Primeros pasos del Inicio */
+.pasos-inicio { display: grid; gap: 16px; }
+.ini-cab { display: grid; gap: 10px; }
+.ini-cab h2 { margin: 0; }
+.today > .pasos-inicio:first-child h2 { font-size: 1.7rem; line-height: 1.2; }
+.ini-prog { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.9rem; }
+.ini-prog .rep-bar { flex: 1; max-width: 320px; background: var(--line); }
+.pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.paso { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; }
+.paso .num { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-weight: 700; grid-row: span 2; align-self: start; }
+.paso h3 { margin: 0; font-size: 1.08rem; }
+.paso.hecho .num { grid-row: auto; color: var(--good); }
+.paso.hecho h3 { color: var(--muted); }
+.paso .txt { grid-column: 2; margin: 0; color: var(--muted); font-size: 0.94rem; line-height: 1.4; }
+.paso > button { grid-column: 3; grid-row: 1 / span 2; }
+.paso.activo { border: 2px solid var(--primary); }
+.paso.activo .num { background: var(--primary); color: var(--on-primary); }
+.cat { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.cat article { display: grid; grid-template-rows: auto auto 1fr auto; gap: 8px; }
+.cat .tab { aspect-ratio: 1; border-radius: 8px; overflow: hidden; }
+.cat .cg-wrap { width: 100%; height: 100%; }
+.cat .por { font-size: 0.82rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.cat .por img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+.cat strong { line-height: 1.3; }
+.cat button { justify-content: center; }
+.otras { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 8px 0 0; }
+div.otras { padding-top: 14px; border-top: 1px solid var(--line); }
+div.otras .link { text-align: left; }
+@media (max-width: 899px) {
+  .paso { grid-template-columns: 30px minmax(0, 1fr); }
+  .paso > button { grid-column: 2; grid-row: auto; justify-self: start; margin-top: 8px; }
+  .cat { grid-template-columns: minmax(0, 1fr); }
+  .cat article { grid-template-columns: 92px minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 4px 12px; }
+  .cat .tab { grid-row: 1 / span 3; width: 92px; align-self: start; }
+  .cat button { justify-self: start; }
+}
+
+/* Tarjetas */
 .welcome-card { display: grid; gap: 10px; align-content: start; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
 .welcome-card h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 1.05rem; }
 .welcome-card p { margin: 0; color: var(--muted); }
 .welcome-card button { justify-self: start; }
-.welcome-card.gift { border-color: var(--accent); }
-.welcome > .today-section > p.muted { margin: 4px 0 0; }
-.welcome .link { text-align: left; }
 p.small, span.small { font-size: 0.85rem; }
 .sound-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pos-failed { margin: 0; font-size: 0.85rem; }

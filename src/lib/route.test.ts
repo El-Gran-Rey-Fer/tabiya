@@ -4,6 +4,7 @@ import { HOME_PATH, parseRoute, pathFor, type Route } from './route';
 
 describe('rutas de la app', () => {
   const casos: [string, Route][] = [
+    ['/home', { name: 'home' }],
     ['/repertoires', { name: 'reps' }],
     ['/repertoires/abc-123', { name: 'rep', id: 'abc-123' }],
     ['/repertoires/abc-123/study', { name: 'rep', id: 'abc-123', mode: 'study' }],
@@ -40,9 +41,9 @@ describe('rutas de la app', () => {
     expect(parseRoute(pathFor(route))).toEqual(route);
   });
 
-  it('la pantalla de entrada es Mis repertorios', () => {
+  it('la pantalla de entrada es Inicio', () => {
     expect(pathFor({ name: 'unknown' })).toBe(HOME_PATH);
-    expect(HOME_PATH).toBe('/repertoires');
+    expect(HOME_PATH).toBe('/home');
   });
 });
 
@@ -52,6 +53,6 @@ describe('vercel.json: cualquier ruta de la app sirve index.html', () => {
     expect(vercel.rewrites).toHaveLength(1);
     expect(vercel.rewrites[0].destination).toBe('/index.html');
   });
-  it.each(['/repertoires', '/repertoires/abc/study', '/settings', '/practice/due'])('%s entra', (p) => expect(regla.test(p)).toBe(true));
+  it.each(['/home', '/repertoires', '/repertoires/abc/study', '/settings', '/practice/due'])('%s entra', (p) => expect(regla.test(p)).toBe(true));
   it.each(['/sw.js', '/manifest.webmanifest', '/assets/index-abc.js', '/logo.png', '/version.json'])('%s no entra (archivos con punto)', (p) => expect(regla.test(p)).toBe(false));
 });

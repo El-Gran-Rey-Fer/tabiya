@@ -21,7 +21,7 @@ const caducar = (page: Page) => page.evaluate(() => {
 
 for (const caso of ['modo avión', 'wifi sin internet', 'wifi que no responde'] as const) {
   test(`${caso}: se entra al momento y se abre un repertorio que no se había abierto`, async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/repertoires');
     await expect(page.locator('.rep-item').first()).toBeVisible();
     const total = await page.locator('.rep-item').count();
     await expect.poll(() => guardados(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(total);

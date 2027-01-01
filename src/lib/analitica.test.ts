@@ -3,6 +3,7 @@ import { rutaParaAnalitica, urlParaAnalitica } from './analitica';
 
 describe('ruta enviada a la analítica', () => {
   it.each([
+    ['/home', '/home'],
     ['/repertoires', '/repertoires'],
     ['/repertoires/', '/repertoires'],
     ['/repertoires/abc-123', '/repertoires/:id'],
