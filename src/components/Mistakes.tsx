@@ -10,6 +10,12 @@ import { useExitsFresh } from '../lib/useExitsFresh';
 import { useOnline } from '../lib/useOnline';
 import { fecha } from '../i18n';
 
+/** "19 de noviembre", con el año si no es el actual. */
+function dayOf(iso: string): string {
+  const d = new Date(iso);
+  return fecha(d, { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+}
+
 /**
  * Los errores que más repites en tus partidas, con un botón para practicar cada posición.
  * Carga aparte: si tarda o falla, el resto del Inicio se ve igual. Sin errores no se pinta nada.
@@ -48,7 +54,8 @@ export function Mistakes({ reps, onTrain, onSeeAll }: {
           <article key={m.epd + m.color} className="mistake">
             <div className="tab"><StaticBoard fen={epdToFen(m.epd)} orientation={m.color} arrows={[{ san: m.played, brush: 'red' }]} /></div>
             <div className="datos">
-              <span className="veces">{m.times > 1 || !m.lastAt ? t('errores_inicio.veces', { count: m.times }) : fecha(new Date(m.lastAt), { day: 'numeric', month: 'long' })}</span>
+              <span className="veces">{t('errores_inicio.veces', { count: m.times })}</span>
+              {m.lastAt && <span className="muted">{t('errores_inicio.ultimaVez', { fecha: dayOf(m.lastAt) })}</span>}
               <span className="muted">{reps.find((r) => r.id === m.repertoireId)?.name ?? t(`color.${m.color}`)}</span>
               <span>{t('errores_inicio.jugaste')} <b>{moveLabel(m.ply, m.played)}</b></span>
               <span className="muted">{t('errores_inicio.pregunta')}</span>

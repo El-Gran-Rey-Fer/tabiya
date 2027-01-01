@@ -666,6 +666,7 @@
     "mes": "En tus partidas del último mes.",
     "veces_one": "{{count}} vez",
     "veces_other": "{{count}} veces",
+    "ultimaVez": "Última vez: {{fecha}}",
     "jugaste": "Jugaste",
     "pregunta": "¿Qué dice tu repertorio?",
     "practicar": "Practicar"

@@ -115,6 +115,7 @@ test('errores repetidos: tarjetas sin la jugada buena, caben en 390 y Practicar 
   await page.goto('/home');
   await expect(page.getByRole('heading', { name: 'Tus errores más repetidos' })).toBeVisible();
   await expect(page.locator('.mistake')).toContainText('4 veces');
+  await expect(page.locator('.mistake')).toContainText(/Última vez: 1 de enero/);
   await expect(page.locator('.mistake')).toContainText('Jugaste 4.d3');
   await expect(page.locator('.mistake')).not.toContainText('Cg5');
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
