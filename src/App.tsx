@@ -217,7 +217,7 @@ export default function App() {
               onExit={() => goBack(HOME_PATH)}
               onLearnNew={practice.newQueue?.length ? () => { setPractice({ mode: 'new', queue: practice.newQueue! }); navigate(pathFor({ name: 'practice', mode: 'new' }), true); } : undefined} />
           )}
-          {route.name === 'home' && <Today uid={session.user.id} onOpen={openRepertoire} onPractice={startPractice} onGetMore={() => go('more')}
+          {route.name === 'home' && <Today uid={session.user.id} onOpen={openRepertoire} onTrain={(id, epd) => { void openRepertoire(id, 'study', epd); }} onPractice={startPractice} onGetMore={() => go('more')}
             onConnect={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} onStats={() => go('stats')} />}
           {route.name === 'reps' && <Library onHome={() => go('home')} onOpen={openRepertoire} onPractice={startPractice} />}
           {route.name === 'stats' && <Stats onTrainAt={(id, epd) => { void openRepertoire(id, 'study', epd); }}
@@ -548,7 +548,8 @@ function OpenRepertoire({ open, routeMode, onBack, onReload, onPatch, onStudying
       <Study key={(studying.branch ?? '') + (studying.onlyImportant ? '*' : '')} repertoireId={open.id} rep={open.repertoire} branch={studying.branch} onlyImportant={studying.onlyImportant}
         title={studying.branch ? t('repertorio.entrenarRama') : studying.onlyImportant ? t('repertorio.estudiarImportante') : t('repertorio.estudiar')}
         subtitle={studying.branch ? `${open.name}: ${lineText(buildTree(open.repertoire), studying.branch)}` : open.name}
-        onExit={() => goUp(treePath)} onShowTree={() => goUp(treePath)}
+        // Quien llegó desde el Inicio (practicar un error) vuelve a él.
+        onExit={() => ((history.state as { prev?: string } | null)?.prev === HOME_PATH ? history.back() : goUp(treePath))} onShowTree={() => goUp(treePath)}
         onSaveNote={async (epd, note) => { await saveNote(open.id, epd, note); onPatch((r) => withNote(r, epd, note)); }} />
     );
 
