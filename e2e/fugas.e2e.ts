@@ -40,6 +40,8 @@ async function mock(page: Page, empty = false) {
     if (path === 'repertoires') return send([{ ...rep, repertoire_moves: [{ count: moves.length }] }]);
     if (path === 'repertoire_moves') return send(url.searchParams.has('or') ? [{ repertoire_id: ID, repertoires: rep }] : moves);
     if (path === 'rpc/exits_stale') return send(false);
+    // Sin datos de Lichess: una lista vacía no es una respuesta posible y puede tirar la pantalla del árbol.
+    if (path === 'rpc/explorer_fetch') return send({ error: 'sin_token' });
     if (path === 'rpc/games_overview') return send({ total_games: 40, global: { games: 40, ac_pct: 78, cob_pct: 72, lle: 8 }, reps: [{ ...rep, games: 40, ac_pct: 78, cob_pct: 72, lle: 8, dep: 10 }] });
     if (path === 'rpc/games_head') return send({ games: 12, ac_pct: 55, cob_pct: 60, lle: 5 });
     if (path === 'rpc/games_evolution') return send([]);
@@ -98,7 +100,10 @@ for (const [jugada, nth] of [['d3', 0], ['f4', 1]] as const) {
     await sec.getByRole('button', { name: 'Elegir respuesta' }).nth(nth).click();
     await expect(page).toHaveURL(new RegExp(`/repertoires/${ID}$`));
     await expect(page.getByRole('button', { name: '✚ Introducir' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: /^Guardar 1/ })).toBeDisabled();
+    // Si falla, que el informe diga qué había en pantalla.
+    await expect(page.getByRole('button', { name: /^Guardar 1/ })).toBeDisabled().catch(async (e: Error) => {
+      throw new Error(`${e.message}\nEn pantalla: ${(await page.locator('body').innerText()).slice(0, 900)}`);
+    });
     await page.locator('button:visible', { hasText: 'Estadísticas' }).first().click();
     expect(seen.writes).toEqual([]);
   });
