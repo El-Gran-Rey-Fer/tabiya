@@ -13,13 +13,13 @@ async function openFirstRepertoire(page: Page) {
   await expect(page).toHaveURL(/\/repertoires\/[^/]+$/);
 }
 
-test('la raíz y una ruta desconocida llevan a Mis repertorios', async ({ page }) => {
+test('la raíz y una ruta desconocida llevan al Inicio', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveURL(/\/repertoires$/);
-  await expect(page.locator('.library').first()).toBeVisible();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.locator('.today').first()).toBeVisible();
   await page.goto('/esta-ruta-no-existe');
-  await expect(page).toHaveURL(/\/repertoires$/);
-  await expect(page.locator('.library').first()).toBeVisible();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.locator('.today').first()).toBeVisible();
 });
 
 test('Atrás desde un repertorio vuelve a Mis repertorios, y Adelante lo reabre', async ({ page }) => {
@@ -67,12 +67,12 @@ test('las secciones tienen su dirección y recargar las conserva', async ({ page
   await expect(page.locator('.settings')).toBeVisible();
 });
 
-test('el logo lleva a Mis repertorios', async ({ page }) => {
+test('el logo lleva al Inicio', async ({ page }) => {
   await openFirstRepertoire(page);
   await brand(page).click();
-  await expect(page).toHaveURL(/\/repertoires$/);
-  await expect(page.locator('.library').first()).toBeVisible();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.locator('.today').first()).toBeVisible();
   await nav(page, 'Ajustes').click();
   await brand(page).click();
-  await expect(page).toHaveURL(/\/repertoires$/);
+  await expect(page).toHaveURL(/\/home$/);
 });

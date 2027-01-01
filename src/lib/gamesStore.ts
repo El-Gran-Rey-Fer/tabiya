@@ -7,7 +7,7 @@ import { supabase } from './supabase';
 import { eloPair, fingerprint, gamePositions, parseGames, userColor, type GameDeviation, type ParsedGame, type Speed } from './games';
 import type { Color, Repertoire } from './repertoire';
 import { cardKey, gameFail, gameHit, grade, isNew, postponed, type CardRow } from './srs';
-import { cached, cachedFast, flushReviews, listRepertoires, loadCards, loadRepertoire, saveReview, type RepertoireSummary } from './store';
+import { cached, cachedFast, flushReviews, listRepertoires, loadCards, loadRepertoire, saveReview, type FastOptions, type RepertoireSummary } from './store';
 import { isNetworkError, localUser, queued } from './local';
 import { gameReview } from './gameReview';
 import { readGamesCountAsReview } from './useStudySettings';
@@ -23,8 +23,8 @@ function db() {
 
 export interface Account { kind: 'lichess' | 'name'; value: string; synced_at: string | null }
 
-export async function listAccounts(): Promise<Account[]> {
-  return cached('accounts', fetchAccounts, (v) => v, (v) => v);
+export async function listAccounts(opts?: FastOptions<Account[]>): Promise<Account[]> {
+  return cachedFast('accounts', fetchAccounts, (v) => v, (v) => v, () => true, opts);
 }
 async function fetchAccounts(): Promise<Account[]> {
   const { data, error } = await db().from('player_accounts').select('kind, value, synced_at').order('created_at');

@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from './Icon';
 import { StaticBoard } from './MiniBoard';
 import { CATALOG, LICHESS_SOURCE, LICHESS_STUDY_URL, PARTNERS, studyUrl, type Partner, type PartnerCourse } from '../data/partners';
-import { fetchCourse } from '../lib/catalog';
-import { alreadyImported, planStudyImport } from '../lib/partnerImport';
+import { addCourse } from '../lib/addCourse';
+import { alreadyImported } from '../lib/partnerImport';
 import {
   APERTURAS, EMPTY_FILTER, aperturaActiva, countWith, featuredPartnerId, filterCourses, isDisabled,
   showLichessCard, toggleApertura, toggleColor, type FilterState,
 } from '../lib/getMoreFilter';
-import { listRepertoires, saveRepertoire } from '../lib/store';
+import { listRepertoires } from '../lib/store';
 import { needsOnline, useOnline } from '../lib/useOnline';
 
 /** Pestaña "Todos": ningún creador marcado. El resto son un partner o Lichess (que no es un curso). */
@@ -78,10 +78,7 @@ export function GetMore() {
     setBusy(course.study);
     setError(null);
     try {
-      const text = await fetchCourse(course.study);
-      const plan = planStudyImport(text, course.title, { white: t('colorMin.white'), black: t('colorMin.black') }, course.color);
-      if (plan.length === 0) throw new Error(t('conseguir.sinColor'));
-      for (const p of plan) await saveRepertoire(p.name, p.repertoire);
+      await addCourse(course, { white: t('colorMin.white'), black: t('colorMin.black') });
       refresh();
     } catch (e) {
       setError({ study: course.study, message: e instanceof Error ? e.message : String(e) });

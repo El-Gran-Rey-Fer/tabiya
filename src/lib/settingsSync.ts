@@ -8,7 +8,7 @@ import { supabase } from './supabase';
 /** Ajustes que viajan con la cuenta. */
 export const SYNCED_SETTINGS = [
   'tabiya-notacion', 'tabiya-ajustes-estudio',
-  'tabiya-porcentajes', 'tabiya-nombres-rama', 'tabiya-arbol-aciertos', 'tabiya-desviaciones-al-repaso', 'tabiya-idioma',
+  'tabiya-porcentajes', 'tabiya-nombres-rama', 'tabiya-arbol-aciertos', 'tabiya-desviaciones-al-repaso', 'tabiya-idioma', 'tabiya-inicio',
 ] as const;
 export type SyncedSetting = (typeof SYNCED_SETTINGS)[number];
 
@@ -68,18 +68,19 @@ export function onSettingsPulled(fn: () => void): () => void {
  * Al entrar: lo que hay en la cuenta manda, salvo lo cambiado aquí sin conexión, que se sube. Lo que solo está en este dispositivo
  * (elegido antes de que los ajustes fueran a la cuenta) se sube.
  */
-let pulling: Promise<void> | null = null;
-export function pullSettings(): Promise<void> {
+let pulling: Promise<boolean> | null = null;
+/** Devuelve si se ha podido leer lo de la cuenta. */
+export function pullSettings(): Promise<boolean> {
   // Al entrar llegan varios avisos de sesión seguidos: una sola consulta.
   pulling ??= doPull().finally(() => { pulling = null; });
   return pulling;
 }
 
-async function doPull() {
-  if (!supabase || navigator.onLine === false) return;
+async function doPull(): Promise<boolean> {
+  if (!supabase || navigator.onLine === false) return false;
   await pushPending();
   const { data, error } = await supabase.from('user_settings').select('data').maybeSingle();
-  if (error) { console.warn('No se pudieron traer los ajustes de la cuenta:', error.message); return; }
+  if (error) { console.warn('No se pudieron traer los ajustes de la cuenta:', error.message); return false; }
   const remote = (data?.data ?? {}) as Record<string, unknown>;
   let changed = false;
   for (const key of SYNCED_SETTINGS) {
@@ -95,4 +96,5 @@ async function doPull() {
     }
   }
   if (changed) window.dispatchEvent(new Event(EVENT));
+  return true;
 }

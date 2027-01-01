@@ -34,8 +34,8 @@ test('desde Ajustes se llega a la privacidad y se vuelve a la app', async ({ pag
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Política de privacidad' })).toBeVisible();
   await page.getByRole('link', { name: 'Volver a Tabiya' }).click();
-  await expect(page).toHaveURL(/\/repertoires$/);
-  await expect(page.locator('.library').first()).toBeVisible();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.locator('.today').first()).toBeVisible();
 });
 
 test('las páginas legales caben en una pantalla de móvil, sin desplazamiento', async ({ page }) => {

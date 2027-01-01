@@ -7,6 +7,7 @@ import { EVENT, parseRoute } from './route';
 export function rutaParaAnalitica(pathname: string): string {
   const r = parseRoute(pathname);
   switch (r.name) {
+    case 'home': return '/home';
     case 'reps': return '/repertoires';
     case 'stats': return '/stats';
     case 'settings': return '/settings';

@@ -6,7 +6,6 @@ import { AddRepertoiresModal, DeleteModal, PropertiesModal } from './RepertoireM
 
 import { downloadPgn } from '../lib/pgnExport';
 import { Icon } from './Icon';
-import { Welcome } from './Welcome';
 import type { PracticeItem, PracticeMode } from './Today';
 import { type Progress, deleteRepertoire, listRepertoires, loadProgress, loadRepertoire, type RepertoireSummary } from '../lib/store';
 
@@ -14,7 +13,8 @@ import { type Progress, deleteRepertoire, listRepertoires, loadProgress, loadRep
 const unseenOf = (r: RepertoireSummary, p?: Progress) => Math.max(0, r.moveCount - (p?.learned ?? 0) - (p?.learning ?? 0));
 
 /** Lista de "Mis repertorios" y botón para añadir uno nuevo. */
-export function Library({ onOpen, onPractice }: {
+export function Library({ onOpen, onPractice, onHome }: {
+  onHome: () => void;
   onOpen: (id: string, mode?: 'study' | 'stats') => void;
   onPractice: (mode: PracticeMode, queue: PracticeItem[], newQueue?: PracticeItem[]) => void;
 }) {
@@ -56,7 +56,7 @@ export function Library({ onOpen, onPractice }: {
           <button disabled={withNew.length === 0} onClick={() => onPractice('new', queue(withNew))}>{t('hoy.aprenderNuevas')}</button>
         </div>
       )}
-      {items?.length === 0 && <Welcome onCreated={(ids) => (ids.length === 1 ? onOpen(ids[0]) : refresh())} />}
+      {items?.length === 0 && <p className="muted">{t('biblioteca.vacia')} <button className="link" onClick={onHome}>{t('biblioteca.irInicio')}</button></p>}
       {items && items.length > 0 && (
         <div className="rep-columns">
           {(['white', 'black'] as const).map((color) => {
