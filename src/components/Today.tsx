@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { FirstSteps } from './FirstSteps';
+import { Mistakes } from './Mistakes';
 import { AddRepertoiresModal } from './RepertoireModals';
 import { gamesPage, listAccounts, type Account } from '../lib/gamesStore';
 import { estadoInicial, leerEstado, pasosHechos, type EstadoInicio } from '../lib/inicio';
@@ -19,9 +20,11 @@ const unseenOf = (r: RepertoireSummary, p?: Progress) => Math.max(0, r.moveCount
  * Inicio: lo que toca hoy en todos los repertorios y, en una cuenta nueva, los primeros pasos.
  * Todo sale primero de la copia del dispositivo; lo nuevo entra por detrás.
  */
-export function Today({ uid, onOpen, onPractice, onGetMore, onConnect, onStats }: {
+export function Today({ uid, onOpen, onTrain, onPractice, onGetMore, onConnect, onStats }: {
   uid: string;
   onOpen: (id: string) => void;
+  /** Practicar desde una posición de un repertorio */
+  onTrain: (id: string, epd: string) => void;
   onPractice: (mode: PracticeMode, queue: PracticeItem[], newQueue?: PracticeItem[]) => void;
   onGetMore: () => void;
   onConnect: () => void;
@@ -127,6 +130,8 @@ export function Today({ uid, onOpen, onPractice, onGetMore, onConnect, onStats }
           onPractice={practiceFirst} onConnect={onConnect} onSeeAll={onGetMore}
           onErrors={() => { save({ ...estado!, errores: true }); onStats(); }} />
       )}
+
+      {reps && reps.length > 0 && <Mistakes reps={reps} onTrain={onTrain} onSeeAll={onStats} />}
 
       {empty && !steps && (
         <section className="today-section">

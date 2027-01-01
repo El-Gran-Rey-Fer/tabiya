@@ -5,7 +5,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'content-range' };
 
 /** Una cuenta inventada: lo que se añade o se guarda se recuerda mientras dura la prueba. */
-async function mockAccount(page: Page, veteran = false) {
+async function mockAccount(page: Page, veteran = false, mistakes: Record<string, unknown>[] = []) {
   const db = {
     reps: veteran ? [{ id: 'rep-1', name: 'Italiana', color: 'black' }] : [] as { id: string; name: string; color: string }[],
     moves: [] as Record<string, unknown>[],
@@ -40,6 +40,8 @@ async function mockAccount(page: Page, veteran = false) {
     if (path === 'rpc/rep_progress') return send(db.reps.map((r) => ({ repertoire_id: r.id, due: 0, learned: 0, learning: 0 })));
     if (path === 'player_accounts') return send(db.accounts);
     if (path === 'rpc/games_page') return send({ total: 0, sum: {}, rows: [] });
+    if (path === 'rpc/recent_mistakes') return send(mistakes);
+    if (path === 'rpc/exits_stale') return send(false);
     if (path === 'user_settings') return send([{ data: db.settings }]);
     if (path === 'rpc/set_user_setting') {
       const b = req.postDataJSON() as { p_key: string; p_value: string };
@@ -100,4 +102,36 @@ test('cuenta nueva en un móvil de 390: sin desplazamiento lateral', async ({ pa
   await expect(page.locator('.cat article')).toHaveCount(3);
   await expect(page.locator('.cat cg-board').first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+});
+
+const ITALIANA = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq -';
+const error = (epd: string, times: number, repeated: boolean) =>
+  ({ epd, color: 'white', played: 'd3', ply: 7, times, last_at: '2027-01-01T00:00:00Z', repertoire_id: 'rep-1', repeated });
+
+test('errores repetidos: tarjetas sin la jugada buena, caben en 390 y Practicar abre el estudio', async ({ page }) => {
+  const db = await mockAccount(page, true, [error(ITALIANA, 4, true)]);
+  db.moves.push({ repertoire_id: 'rep-1', from_epd: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -', uci: 'e2e4', san: 'e4', to_epd: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -', ours: true, priority: 1, important: false, no_study: false });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/home');
+  await expect(page.getByRole('heading', { name: 'Tus errores más repetidos' })).toBeVisible();
+  await expect(page.locator('.mistake')).toContainText('4 veces');
+  await expect(page.locator('.mistake')).toContainText('Jugaste 4.d3');
+  await expect(page.locator('.mistake')).not.toContainText('Cg5');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  await page.locator('.mistake').getByRole('button', { name: 'Practicar' }).click();
+  await expect(page).toHaveURL(/\/repertoires\/rep-1\/study$/);
+  await page.locator('.study-exit').first().click();
+  await expect(page).toHaveURL(/\/home$/);
+});
+
+test('sin errores repetidos se titulan como los últimos; sin errores no hay bloque', async ({ page }) => {
+  await mockAccount(page, true, [error(ITALIANA, 1, false)]);
+  await page.goto('/home');
+  await expect(page.getByRole('heading', { name: 'Tus últimos errores' })).toBeVisible();
+  await page.unrouteAll();
+  await mockAccount(page, true);
+  await page.evaluate(() => indexedDB.deleteDatabase('tabiya'));
+  await page.reload();
+  await expect(page.locator('.hero')).toBeVisible();
+  await expect(page.locator('.mistake')).toHaveCount(0);
 });
