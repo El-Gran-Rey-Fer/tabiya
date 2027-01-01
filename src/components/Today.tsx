@@ -97,10 +97,10 @@ export function Today({ uid, onOpen, onTrain, onPractice, onGetMore, onConnect, 
     <div className="today">
       {!(empty && steps) && <p className="today-date">{today.charAt(0).toUpperCase() + today.slice(1)}</p>}
 
-      {reps === null && !error && <p className="muted">{t('comun.cargando')}</p>}
+      {(reps === null || (reps.length > 0 && progress === null)) && !error && <p className="muted">{t('comun.cargando')}</p>}
       {error && <p className="error">{error}</p>}
 
-      {reps && reps.length > 0 && (
+      {reps && reps.length > 0 && progress && (
         <section className="hero">
           <div className="hero-main">
             {totalDue > 0 ? (
