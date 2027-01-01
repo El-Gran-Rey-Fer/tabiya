@@ -45,6 +45,8 @@ interface Open {
   id: string;
   /** Abrir el árbol en esta posición (EPD), p. ej. donde se salió una partida */
   startAt?: string;
+  /** Con startAt: jugada del rival puesta como provisional, para elegir respuesta */
+  answer?: string;
   name: string;
   repertoire: Repertoire;
 }
@@ -120,7 +122,7 @@ export default function App() {
    * `fresh`: descarga y espera (tras añadir un PGN o cambiar propiedades). Si no, con copia en el móvil
    * se abre al instante y se actualiza por detrás; estudiando se espera a lo último (hasta 2 s).
    */
-  async function openRepertoire(id: string, mode?: 'study' | 'stats', startAt?: string, fresh = false) {
+  async function openRepertoire(id: string, mode?: 'study' | 'stats', startAt?: string, fresh = false, answer?: string) {
     setError(null);
     loadingRef.current = id;
     if (!fresh) navigate(pathFor({ name: 'rep', id, mode }));
@@ -132,7 +134,7 @@ export default function App() {
       });
       if (loadingRef.current !== id) return; // se fue a otra pantalla mientras cargaba
       loadingRef.current = null;
-      setOpen({ id, name, repertoire, startAt });
+      setOpen({ id, name, repertoire, startAt, answer });
     } catch (e) {
       if (loadingRef.current !== id) return;
       loadingRef.current = null;
@@ -221,6 +223,7 @@ export default function App() {
             onConnect={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} onStats={() => go('stats')} />}
           {route.name === 'reps' && <Library onHome={() => go('home')} onOpen={openRepertoire} onPractice={startPractice} />}
           {route.name === 'stats' && <Stats onTrainAt={(id, epd) => { void openRepertoire(id, 'study', epd); }}
+            onAnswerAt={(id, epd, san) => { void openRepertoire(id, undefined, epd, false, san); }}
             onPractice={startPractice}
             onGoReps={() => go('reps')} onGoSettings={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} />}
           {route.name === 'get-more' && <GetMore />}
@@ -538,7 +541,11 @@ function OpenRepertoire({ open, routeMode, onBack, onReload, onPatch, onStudying
   const isStudying = !!studying;
   useEffect(() => { onStudying(isStudying); return () => onStudying(false); }, [isStudying, onStudying]);
   const hasImportant = useMemo(() => [...open.repertoire.moves.values()].some((l) => l.some((m) => m.important)), [open.repertoire]);
-  const [startAt] = useState(open.startAt);
+  // Dónde se abre el árbol (y, si se viene a elegir respuesta, con qué jugada del rival puesta).
+  const [target, setTarget] = useState({ startAt: open.startAt, answer: open.answer });
+  const { startAt } = target;
+  // Al salir del árbol, la jugada provisional ya no vuelve a ponerse.
+  useEffect(() => { if (routeMode) setTarget((x) => (x.answer ? { ...x, answer: undefined } : x)); }, [routeMode]);
   const [branchTarget, setBranchTarget] = useState<string | null>(null);
   const online = useOnline();
   const cards = [...open.repertoire.moves.values()].some((l) => l.some((m) => m.ours));
@@ -562,7 +569,8 @@ function OpenRepertoire({ open, routeMode, onBack, onReload, onPatch, onStudying
           <h2>{t('repertorio.estadisticas')}</h2>
         </div>
         <Stats repertoire={{ id: open.id, rep: open.repertoire }}
-          onTrainAt={(_id, epd) => { const branch = buildTree(open.repertoire).canonical.get(epd); setStudying(branch ? { branch } : {}); }} />
+          onTrainAt={(_id, epd) => { const branch = buildTree(open.repertoire).canonical.get(epd); setStudying(branch ? { branch } : {}); }}
+          onAnswerAt={(_id, epd, san) => { setTarget({ startAt: epd, answer: san }); navigate(treePath); }} />
       </>
     );
 
@@ -580,7 +588,7 @@ function OpenRepertoire({ open, routeMode, onBack, onReload, onPatch, onStudying
         <button onClick={() => downloadPgn(open.repertoire, open.name)} disabled={open.repertoire.moves.size === 0} className="icon" title={t('repertorio.exportarPgn')} aria-label={t('repertorio.exportarPgn')}><Icon name="download" /></button>
         <button className="danger icon" disabled={!online} title={online ? t('repertorio.borrar') : needsOnline()} onClick={() => setModal('delete')} aria-label={t('repertorio.borrar')}><Icon name="trash" /></button>
       </div>
-      <Explorer key={startAt ?? ''} onBranchTarget={setBranchTarget} rep={open.repertoire} repertoireId={open.id} startAt={startAt} onOpenOther={onOpenOther} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { const saved = await addMoves(open.id, moves, open.repertoire); onPatch((r) => withAdded(r, saved)); }}
+      <Explorer key={startAt ?? ''} answer={target.answer} onBranchTarget={setBranchTarget} rep={open.repertoire} repertoireId={open.id} startAt={startAt} onOpenOther={onOpenOther} canEdit={online} onTrainBranch={(branch) => setStudying({ branch })} onSave={async (moves) => { const saved = await addMoves(open.id, moves, open.repertoire); onPatch((r) => withAdded(r, saved)); }}
         onDelete={async (move) => { const gone = await deleteFrom(open.id, open.repertoire, move); onPatch((r) => withoutMoves(r, gone)); return gone; }}
         onRestore={async (moves) => { const saved = await addMoves(open.id, moves); onPatch((r) => withAdded(r, saved)); }}
         onPromote={async (move) => { const moved = await promoteMove(open.id, open.repertoire, move); onPatch((r) => withPriorities(r, [moved])); }}

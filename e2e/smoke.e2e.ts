@@ -103,17 +103,16 @@ test('el estudio arranca y pide una jugada', async ({ page }) => {
  */
 async function expectStatsWork(page: Page, root: string, errors: string[], consoleErrors: string[] = []) {
   const sec = page.locator(root);
-  const ok = await sec.locator('h2#h-erep, .empty').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  // Estadísticas se abre en Partidas: primero se mira Estudio.
+  await sec.getByRole('button', { name: 'Estudio', exact: true }).click();
+  const ok = await sec.locator('h2#h-erep, .empty:visible').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
   const shown = (await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ');
   expect(ok, `Estudio no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
   await sec.getByRole('button', { name: 'Partidas', exact: true }).click();
-  const part = await sec.locator('h2#h-srep, h2#h-ep, .empty').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  const part = await sec.locator('h2#h-fugas, .empty:visible').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
   expect(part, `Partidas no termina de cargar. Se ve: «${(await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ')}»`).toBe(true);
   const trimestre = sec.getByRole('button', { name: 'Trimestre', exact: true });
   if (await trimestre.count()) await trimestre.click();
-  // El árbol de calor se pide al entrar en pantalla: hay que bajar hasta él para que termine de cargar.
-  const arbol = sec.locator('#h-tree');
-  if (await arbol.count()) await arbol.scrollIntoViewIfNeeded();
   await expect(sec.locator('[aria-busy="true"], .sk')).toHaveCount(0, { timeout: 30_000 });
   const avisos = await sec.locator('p.error').allInnerTexts();
   expect(avisos, `Estadísticas enseña un error: «${avisos.join(' | ')}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toEqual([]);
@@ -124,7 +123,6 @@ test('las estadísticas de un repertorio se abren', async ({ page }) => {
   await page.goto('/');
   await openFirstRepertoire(page);
   await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
-  await page.locator('section.estx').getByRole('button', { name: 'Estudio', exact: true }).click();
   await expectStatsWork(page, 'section.estx', errors);
   expect(errors).toEqual([]);
 });
@@ -229,17 +227,18 @@ for (const width of [412, 360]) test(`en el móvil (${width} px), ajustes (con l
   await openFirstRepertoire(page);
   await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
   await page.locator('section.estx').getByRole('button', { name: 'Estudio', exact: true }).click();
-  await expect(page.locator('section.estx h2#h-erep, section.estx .empty').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('section.estx h2#h-erep, section.estx .empty:visible').first()).toBeVisible({ timeout: 30_000 });
   await expectNoSideScroll(page, 'Estadísticas del repertorio, estudio');
   await page.locator('section.estx').getByRole('button', { name: 'Partidas', exact: true }).click();
-  await expect(page.locator('section.estx h2#h-srep, section.estx h2#h-ep, section.estx .empty').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('section.estx h2#h-fugas, section.estx .empty:visible').first()).toBeVisible({ timeout: 30_000 });
   await expectNoSideScroll(page, 'Estadísticas del repertorio, partidas');
 
   await nav(page, 'Estadísticas').click();
-  await expect(page.locator('.global-stats h2#h-erep, .global-stats .empty').first()).toBeVisible({ timeout: 30_000 });
+  await page.locator('.global-stats').getByRole('button', { name: 'Estudio', exact: true }).click();
+  await expect(page.locator('.global-stats h2#h-erep, .global-stats .empty:visible').first()).toBeVisible({ timeout: 30_000 });
   await expectNoSideScroll(page, 'Estadísticas generales');
   await page.locator('.global-stats').getByRole('button', { name: 'Partidas', exact: true }).click();
-  await expect(page.locator('.global-stats h2#h-srep, .global-stats h2#h-ep, .global-stats .empty').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.global-stats h2#h-fugas, .global-stats .empty:visible').first()).toBeVisible({ timeout: 30_000 });
   await expectNoSideScroll(page, 'Estadísticas generales, partidas');
   expect(errors).toEqual([]);
 });

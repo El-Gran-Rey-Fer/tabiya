@@ -19,10 +19,7 @@ async function stub(page: Page, failing: string) {
         reps: [{ id: R1, name: 'Italiana', color: 'white', games: 100, ac_pct: 85, cob_pct: 78, lle: 11, dep: 16 }],
       },
       games_evolution: [],
-      games_to_study: { games: [], study: [] },
-      games_gaps: [],
-      games_by_branch: [],
-      games_heat: { total: 0, nodes: [] },
+      games_leaks: { mine: [], gap: [] },
     };
     return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(table[name] ?? null) });
   });
@@ -36,7 +33,6 @@ test('Partidas: si falla el resumen, los demás bloques se ven y cada uno tiene 
   await page.locator('button:visible', { hasText: 'Estadísticas' }).first().click();
   await sec.getByRole('button', { name: 'Partidas', exact: true }).click();
   await expect(sec.getByText('Sin datos')).toBeVisible({ timeout: 30_000 });
-  await expect(sec.getByRole('heading', { name: 'Para estudiar' })).toBeVisible();
-  await expect(sec.getByRole('heading', { name: 'Jugadas del rival sin cubrir' })).toBeVisible();
+  await expect(sec.getByRole('heading', { name: 'Dónde pierdes puntos' })).toBeVisible();
   await expect(sec.getByRole('button', { name: 'Reintentar' }).first()).toBeVisible();
 });

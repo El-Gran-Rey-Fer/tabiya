@@ -23,6 +23,8 @@ import { boardInView } from '../lib/saltoArbol';
 import { branchStartId, buildTree, lineText, moveKey, moveLabel, type TreeNode } from '../lib/tree';
 import { fmtSan } from '../lib/notation';
 import { useAjusteArbol } from '../lib/arbolAjustes';
+import { gapMove } from '../lib/gapMove';
+import { epdToFen } from '../lib/store';
 
 type Added = NonNullable<ReturnType<typeof boardMove>>;
 
@@ -33,7 +35,7 @@ const parentId = (id: string) => id.split(' ').slice(0, -1).join(' ');
  * Con onSave se puede activar el modo introducir: las jugadas que no están en el
  * libro se añaden como provisionales hasta que se guardan o se descartan.
  */
-export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorder, onMark, repertoireId, onTrainBranch, onBranchTarget, onSaveNote, onSaveBranchName, onOpenOther, canEdit = true, startAt }: {
+export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorder, onMark, repertoireId, onTrainBranch, onBranchTarget, onSaveNote, onSaveBranchName, onOpenOther, canEdit = true, startAt, answer }: {
   rep: Repertoire; onSave?: (moves: RepMove[]) => Promise<void>;
   /** Borrar una jugada y lo que cuelga de ella; devuelve lo borrado (para deshacer) */
   onDelete?: (move: RepMove) => Promise<RepMove[]>;
@@ -59,6 +61,8 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   canEdit?: boolean;
   /** Empezar en esta posición (EPD), si está en el árbol */
   startAt?: string;
+  /** Jugada del rival desde startAt que falta en el libro: entra como provisional, en modo introducir */
+  answer?: string;
   /** Abre otro repertorio tuyo en esa posición (desde «en «nombre»» de Lichess). */
   onOpenOther?: (repertoireId: string, epd: string) => void;
 }) {
@@ -114,8 +118,16 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   const [nameSaving, setNameSaving] = useState(false);
   const [nameErr, setNameErr] = useState<string | null>(null);
   const canonicalOf = (n: TreeNode) => (n.transposedTo !== undefined ? tree.byId.get(n.transposedTo)! : n);
-  const [introducing, setIntroducing] = useState(false);
-  const [pending, setPending] = useState<Added[]>([]);
+  // La jugada del rival que se viene a contestar: no se guarda hasta que el usuario guarde la suya.
+  const [asked] = useState(() => {
+    if (!answer || !startAt || !onSave || !canEdit) return undefined;
+    // La posición tiene que estar en el árbol: si no, quedaría una jugada suelta que no se ve.
+    if (![...buildTree(rep).byId.values()].some((n) => n.epd === startAt)) return undefined;
+    const move = gapMove(startAt, answer);
+    return move && !(rep.moves.get(startAt) ?? []).some((m) => m.to === move.to) ? { move, fen: epdToFen(move.to) } : undefined;
+  });
+  const [introducing, setIntroducing] = useState(!!asked);
+  const [pending, setPending] = useState<Added[]>(asked ? [asked] : []);
   const [confirm, setConfirm] = useState<Added | null>(null);
   const [saving, setSaving] = useState(false);
   const shown = useMemo(() => withMoves(rep, pending), [rep, pending]);
@@ -124,7 +136,12 @@ export function Explorer({ rep, onSave, onDelete, onRestore, onPromote, onReorde
   const marks = useMemo(() => marksOf(tree), [tree]);
   const [current, setCurrent] = useState(() => {
     if (!startAt) return '';
-    for (const n of tree.byId.values()) if (n.epd === startAt && n.transposedTo === undefined) return n.id;
+    for (const n of tree.byId.values()) {
+      if (n.epd !== startAt || n.transposedTo !== undefined) continue;
+      // Si hay jugada provisional, el tablero queda detrás de ella: toca responder.
+      const child = answer ? n.children.find((c) => c.move!.san === answer) : undefined;
+      return child?.id ?? n.id;
+    }
     return '';
   });
   const [notice, setNotice] = useState<string | null>(null);
