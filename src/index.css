@@ -608,6 +608,23 @@ div.otras .link { text-align: left; }
   .cat button { justify-self: start; }
 }
 
+/* Errores del Inicio */
+.mistakes p { margin: 0; }
+.mistake-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.mistake { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; grid-template-rows: auto 1fr auto; gap: 12px; }
+.mistake .tab { aspect-ratio: 1; border-radius: 8px; overflow: hidden; }
+.mistake .cg-wrap { width: 100%; height: 100%; }
+.mistake .datos { display: grid; gap: 5px; align-content: start; font-size: 0.95rem; }
+.mistake .datos b { color: var(--bad); }
+.mistake .veces { font-weight: 700; font-size: 1.05rem; }
+.mistake button { justify-content: center; }
+@media (max-width: 899px) {
+  .mistake-list { grid-template-columns: minmax(0, 1fr); }
+  .mistake { grid-template-columns: 124px minmax(0, 1fr); grid-template-rows: auto auto; gap: 8px 12px; }
+  .mistake .tab { width: 124px; grid-row: 1 / span 2; align-self: start; }
+  .mistake button { justify-self: start; }
+}
+
 /* Tarjetas */
 .welcome-card { display: grid; gap: 10px; align-content: start; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
 .welcome-card h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 1.05rem; }

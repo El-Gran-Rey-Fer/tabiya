@@ -5,6 +5,7 @@ import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import { makeUci } from 'chessops/util';
 import { parseSan, makeSan } from 'chessops/san';
+import { englishNotation } from './english-notation';
 
 /** Líneas de prueba (blancas): 1.e4 e5 2.Nf3 Nc6 / 2...Nf6, 1...c5 2.Nf3 d6 / 2...Nc6. Bifurcan 1.e4 (e5 frente a c5), 2.Nf3 tras 1...e5 y 2.Nf3 tras 1...c5. */
 function line() {
@@ -41,6 +42,7 @@ async function reply(route: Route, body: unknown) {
 }
 
 async function mockData(page: Page) {
+  await englishNotation(page);
   const { epds, rows } = line();
   const [start] = epds;
   const only = (match: (u: URL) => boolean, body: unknown) => async (route: Route) => {

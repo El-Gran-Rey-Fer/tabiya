@@ -870,5 +870,44 @@ do $$ declare f text; begin
   assert has_table_privilege('authenticated', 'public.game_positions', 'select') and not has_table_privilege('anon', 'public.game_positions', 'select'), 'permisos de game_positions';
 end $$;
 
+-- Errores del Inicio (20261310000000): agrupar por posición y color, fecha, jugada más repetida y solo lo propio.
+\i supabase/migrations/20261310000000_ultimos_errores.sql
+\i supabase/migrations/20261310000000_ultimos_errores.sql
+do $$
+declare
+  yo uuid := '00000000-0000-0000-0000-00000000000f';
+  otro uuid := '00000000-0000-0000-0000-00000000000e';
+  r record; g uuid;
+begin
+  delete from public.games;
+  for r in select * from (values
+      (yo, 'P1', 'white', 'd3', 'mine', 1), (yo, 'P1', 'white', 'd3', 'mine', 2), (yo, 'P1', 'white', 'h3', 'mine', 3),
+      (yo, 'P2', 'black', 'e6', 'mine', 4), (yo, 'P2', 'black', 'e6', 'mine', 5),
+      (yo, 'P3', 'white', 'a3', 'mine', 1),                                            -- una sola vez
+      (yo, 'P4', 'white', 'b3', 'gap', 1), (yo, 'P4', 'white', 'b3', 'gap', 1),      -- no es error tuyo
+      (yo, 'P5', 'white', 'c3', 'mine', 90), (yo, 'P5', 'white', 'c3', 'mine', 91),  -- de hace tres meses
+      (otro, 'P9', 'white', 'g4', 'mine', 1), (otro, 'P9', 'white', 'g4', 'mine', 1)) v(uid, epd, color, played, kind, dias)
+  loop
+    insert into public.games (id, user_id, played_at, user_color) values (gen_random_uuid(), r.uid, current_date - r.dias, r.color) returning id into g;
+    insert into public.game_exit_cache (game_id, user_id, kind, ply, epd, expected, played) values (g, r.uid, r.kind, 7, r.epd, array['zz'], r.played);
+  end loop;
+end $$;
+set role authenticated;
+do $$ begin
+  assert (select string_agg(epd || ':' || color || ':' || played || ':' || times || ':' || repeated, ',') from public.recent_mistakes(now() - interval '30 days'))
+    = 'P1:white:d3:3:true,P2:black:e6:2:true', 'las repetidas del último mes, de más a menos, sin las de otro usuario';
+  -- Sin ninguna repetida desde la fecha: las más recientes, aunque sean anteriores.
+  assert (select string_agg(epd || ':' || repeated, ',') from public.recent_mistakes(now() + interval '1 day'))
+    = 'P1:false,P3:false,P2:false', 'sin repetidas, las 3 más recientes';
+  perform set_config('tests.uid', '00000000-0000-0000-0000-00000000000e', true);
+  assert (select string_agg(epd, ',') from public.recent_mistakes(now() - interval '30 days')) = 'P9', 'cada uno ve solo lo suyo';
+end $$;
+reset role;
+do $$ begin
+  assert has_function_privilege('authenticated', 'public.recent_mistakes(timestamptz, integer)', 'execute')
+     and not has_function_privilege('anon', 'public.recent_mistakes(timestamptz, integer)', 'execute'), 'permisos de recent_mistakes';
+end $$;
+delete from public.games;
+
 \o
 \echo 'Estadísticas: todas las pruebas pasan'

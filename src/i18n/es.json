@@ -231,7 +231,7 @@
     "sinNuevas": "No quedan jugadas nuevas",
     "alDiaNota": "Has repasado todo lo que tocaba hoy en tus repertorios.",
     "sinNuevasNota": "Has visto todas las posiciones nuevas hasta la profundidad elegida.",
-    "volverHoy": "Volver a Hoy"
+    "volverHoy": "Volver"
   },
   "colorMin": {
     "white": "blancas",
@@ -621,7 +621,7 @@
   },
   "errores": {
     "pantalla": "Algo ha fallado al enseñar esta pantalla.",
-    "volverInicio": "Volver a Hoy",
+    "volverInicio": "Volver a Inicio",
     "sinSupabase": "Supabase no está configurado",
     "sinUsuario": "Sin usuario",
     "sinCopia": "Sin conexión, y este dispositivo aún no tiene copia de esto. Ábrelo una vez con conexión.",
@@ -658,6 +658,18 @@
     "vacio": "Escribe algo antes de enviar",
     "sinConexion": "Para enviar un comentario necesitas conexión",
     "ajustesNota": "¿Algo no funciona o se te ocurre una mejora? Cuéntanoslo."
+  },
+  "errores_inicio": {
+    "repetidos": "Tus errores más repetidos",
+    "ultimos": "Tus últimos errores",
+    "verTodos": "Ver todos",
+    "mes": "En tus partidas del último mes.",
+    "veces_one": "{{count}} vez",
+    "veces_other": "{{count}} veces",
+    "ultimaVez": "Última vez: {{fecha}}",
+    "jugaste": "Jugaste",
+    "pregunta": "¿Qué dice tu repertorio?",
+    "practicar": "Practicar"
   },
   "pasos": {
     "titulo": "Termina de configurar tu cuenta",
