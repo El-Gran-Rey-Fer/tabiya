@@ -32,9 +32,8 @@ function stubs(over: { total_games?: number; fail?: string } = {}) {
     }),
     games_evolution: (p) => (p.p_period === 'quarter' ? evo(KEYS_Q, 'ac_pct', 'cob_pct') : evo(KEYS_M, 'ac_pct', 'cob_pct')),
     games_by_branch: () => [{ rep: R1, rep_name: 'Italiana', epd: 'x', name: 'Italiana principal', games: 40, ac_pct: 83 }],
-    games_to_study: () => ({ games: [], study: [] }),
-    games_gaps: () => [],
-    games_heat: () => ({ total: 0, nodes: [] }),
+    games_leaks: () => ({ mine: [], gap: [] }),
+    games_head: () => ({ games: 60, ac_pct: 85, cob_pct: 78, lle: 11 }),
   };
   return { calls, table, fail: over.fail };
 }
@@ -78,18 +77,15 @@ test('Estudio: cifras, repertorios por color y evolución con cambio a Trimestre
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('Partidas: las tres cifras, hasta dónde llegas y por rama', async ({ page }) => {
+test('Partidas: las tres cifras y dónde pierdes puntos', async ({ page }) => {
   await stub(page);
   const sec = await abrir(page);
   await sec.getByRole('button', { name: 'Partidas', exact: true }).click();
   await expect(sec.locator('.kpi.main .num')).toHaveText('78%', { timeout: 30_000 });
   await expect(sec.locator('.kpi').nth(1).locator('.num')).toHaveText('72%');
   await expect(sec.locator('.kpi').nth(2).locator('.num')).toHaveText('8');
-  await expect(sec.locator('h2#h-ep')).toBeVisible();
-  await expect(sec.locator('.dtr')).toHaveCount(1);
-  await expect(sec.locator('.row2')).toContainText('Italiana principal');
-  await expect(sec.getByText('Nada que estudiar')).toBeVisible();
-  await expect(sec.getByText('Sin huecos')).toBeVisible();
+  await expect(sec.getByRole('heading', { name: 'Dónde pierdes puntos' })).toBeVisible();
+  await expect(sec.locator('article.rep')).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

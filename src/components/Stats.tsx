@@ -17,9 +17,10 @@ const TABS: Tab[] = ['partidas', 'estudio'];
  * tu libro). Dentro de un repertorio (`repertoire`) es lo mismo pero solo de ese repertorio. Todo el cálculo
  * está en el servidor; aquí solo se pintan los números que llegan.
  */
-export function Stats({ repertoire, onTrainAt, onPractice, onGoReps, onGoSettings }: {
+export function Stats({ repertoire, onTrainAt, onAnswerAt, onPractice, onGoReps, onGoSettings }: {
   repertoire?: { id: string; rep: Repertoire };
   onTrainAt?: (repertoireId: string, epd: string) => void;
+  onAnswerAt?: (repertoireId: string, epd: string, san: string) => void;
   onPractice?: (mode: PracticeMode, queue: PracticeItem[], newQueue?: PracticeItem[]) => void;
   onGoReps?: () => void;
   onGoSettings?: () => void;
@@ -62,7 +63,7 @@ export function Stats({ repertoire, onTrainAt, onPractice, onGoReps, onGoSetting
       )}
       {tab === 'estudio'
         ? <EstudioPantalla fixedId={fixed} onPractice={onPractice} onGoReps={onGoReps} />
-        : <PartidasPantalla fixed={repertoire} onTrainAt={onTrainAt} onGoSettings={onGoSettings} onBookChanged={exits.recheck} exitsTick={exits.tick} />}
+        : <PartidasPantalla fixed={repertoire} onTrainAt={onTrainAt} onAnswerAt={onAnswerAt} onGoSettings={onGoSettings} exitsTick={exits.tick} />}
     </section>
   );
 }

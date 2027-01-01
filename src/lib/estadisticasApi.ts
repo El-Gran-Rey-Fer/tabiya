@@ -84,37 +84,21 @@ export const normGamesBranches = (v: unknown): GameBranchRow[] =>
     games: int(r.games), ac_pct: num(r.ac_pct) }));
 export const gamesByBranch = (color: Color) => rpc('games_by_branch', { p_color: color }, normGamesBranches);
 
-export interface StudySpot { kind: 'mine' | 'gap'; rep: string; rep_name: string; epd: string; ply: number; played: string; games: number; win: number; draw: number; loss: number }
-export interface StudyFail { rep: string; rep_name: string; epd: string; san: string; failures: number; attempts: number }
-export interface ToStudy { games: StudySpot[]; study: StudyFail[] }
-export const normToStudy = (v: unknown): ToStudy => {
+/** Una posición donde pierdes puntos: donde te sales tú (mine) o una jugada del rival que no tienes (gap). */
+export interface Leak { rep: string | null; rep_name: string; color: Color; epd: string; ply: number; played: string; games: number; win: number; draw: number; loss: number }
+export interface Leaks { mine: Leak[]; gap: Leak[] }
+const leak = (r: Record<string, unknown>): Leak => ({
+  rep: typeof r.rep === 'string' ? r.rep : null, rep_name: str(r.rep_name), color: r.color === 'black' ? 'black' : 'white',
+  epd: str(r.epd), ply: int(r.ply), played: str(r.played), games: int(r.games), win: int(r.win), draw: int(r.draw), loss: int(r.loss),
+});
+export const normLeaks = (v: unknown): Leaks => {
   const d = obj(v);
-  return {
-    games: list(d.games).map((r) => ({ kind: r.kind === 'gap' ? 'gap' : 'mine', rep: str(r.rep), rep_name: str(r.rep_name), epd: str(r.epd), ply: int(r.ply), played: str(r.played),
-      games: int(r.games), win: int(r.win), draw: int(r.draw), loss: int(r.loss) })),
-    study: list(d.study).map((r) => ({ rep: str(r.rep), rep_name: str(r.rep_name), epd: str(r.epd), san: str(r.san), failures: int(r.failures), attempts: int(r.attempts) })),
-  };
+  return { mine: list(d.mine).map(leak), gap: list(d.gap).map(leak) };
 };
-export const gamesToStudy = (color: Color, rep?: string) => rpc('games_to_study', { p_color: color, p_rep: rep ?? null }, normToStudy);
+export const gamesLeaks = (color?: Color, rep?: string) => rpc('games_leaks', { p_color: color ?? null, p_rep: rep ?? null }, normLeaks);
 
-export interface GapRow { rep: string; rep_name: string; epd: string; ply: number; played: string; games: number }
-export const normGaps = (v: unknown): GapRow[] =>
-  list(v).map((r) => ({ rep: str(r.rep), rep_name: str(r.rep_name), epd: str(r.epd), ply: int(r.ply), played: str(r.played), games: int(r.games) }));
-export const gamesGaps = (color: Color, rep?: string) => rpc('games_gaps', { p_color: color, p_rep: rep ?? null }, normGaps);
-
-export interface Heat { total: number; nodes: Map<string, number> }
-export const normHeat = (v: unknown): Heat => {
-  const d = obj(v);
-  return { total: int(d.total), nodes: new Map(list(d.nodes).map((r) => [str(r.epd), int(r.n)] as [string, number])) };
-};
-export const gamesHeat = async (rep: string) => {
-  // Un Map no se guarda tal cual en la copia local: se guarda la lista y se rehace.
-  const raw = await rpc('games_heat', { p_rep: rep }, (v) => {
-    const h = normHeat(v);
-    return { total: h.total, nodes: [...h.nodes].map(([epd, n]) => ({ epd, n })) };
-  });
-  return { total: raw.total, nodes: new Map(raw.nodes.map((x) => [x.epd, x.n] as [string, number])) };
-};
+/** Las cifras de cabecera de un solo color. */
+export const gamesHead = (color: Color) => rpc('games_head', { p_color: color }, (v) => gcounts(obj(v)));
 
 /** ¿Lo guardado de las salidas del libro está al día? Si no, hay que pedir refreshGameExits() antes de fiarse de los números. */
 export async function exitsStale(): Promise<boolean> {

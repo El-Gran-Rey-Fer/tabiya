@@ -2,12 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { Chess } from 'chessops/chess';
 import { parseSan } from 'chessops/san';
 import {
-  delta, normGamesOverview, normHeat, normStudyEvolution, normStudyOverview, normToStudy, periodLabel, seriesOf, trimLeading,
+  delta, normGamesOverview, normLeaks, normStudyEvolution, normStudyOverview, periodLabel, seriesOf, trimLeading,
 } from './estadisticasApi';
 import { gapMove } from './gapMove';
-import { heatMax, heatTree } from './heatTree';
-import { buildTree } from './tree';
-import { epd, INITIAL_EPD, type Repertoire } from './repertoire';
+import { epd, INITIAL_EPD } from './repertoire';
 
 describe('lo que llega del servidor', () => {
   it('lo que falta es null, nunca un cero inventado', () => {
@@ -24,10 +22,10 @@ describe('lo que llega del servidor', () => {
     const e = normStudyEvolution([{ rep: null, key: '2026-12', dom_pct: 50, ret_n: 9, ret_pct: null }]);
     expect(e[0]).toEqual({ rep: null, key: '2026-12', games: 9, a: 50, b: null });
   });
-  it('to_study y heat', () => {
-    expect(normToStudy({}).games).toEqual([]);
-    const h = normHeat({ total: 3, nodes: [{ epd: 'a', n: 2 }] });
-    expect(h.nodes.get('a')).toBe(2);
+  it('fugas: sin repertorio es null y sin datos son dos listas vacías', () => {
+    expect(normLeaks(null)).toEqual({ mine: [], gap: [] });
+    const l = normLeaks({ gap: [{ rep: null, rep_name: null, color: 'black', epd: 'x', ply: 1, played: 'f4', games: 5, win: 2, loss: 3 }] });
+    expect(l.gap[0]).toMatchObject({ rep: null, rep_name: '', color: 'black', draw: 0, games: 5 });
   });
 });
 
@@ -63,27 +61,5 @@ describe('jugada del rival que falta', () => {
   });
   it('una jugada ilegal no se añade', () => {
     expect(gapMove(INITIAL_EPD, 'Cf6')).toBeUndefined();
-  });
-});
-
-describe('árbol de calor', () => {
-  const rep = (): Repertoire => {
-    const pos = Chess.default();
-    const from = epd(pos);
-    const mv = (san: string) => { const p = Chess.default(); const m = parseSan(p, san)!; return { p, m }; };
-    const a = mv('e4'); const b = mv('d4');
-    const rows = [a, b].map(({ p, m }, i) => { const f = epd(Chess.default()); const san = i ? 'd4' : 'e4'; p.play(m); return { from: f, to: epd(p), san, uci: i ? 'd2d4' : 'e2e4', ours: true }; });
-    return { color: 'white', root: from, moves: new Map([[from, rows]]), notes: new Map(), names: new Map() } as unknown as Repertoire;
-  };
-  it('solo las posiciones con partidas, de más a menos, y abre el primer nivel', () => {
-    const r = rep();
-    const tree = buildTree(r);
-    const [e4, d4] = r.moves.get(r.root)!;
-    const nodes = heatTree(tree, new Map([[e4.to, 3], [d4.to, 9]]));
-    expect(nodes.map((n) => n.san)).toEqual(['d4', 'e4']);
-    expect(heatMax(nodes)).toBe(9);
-    expect(heatTree(tree, new Map([[e4.to, 3]])).map((n) => n.san)).toEqual(['e4']);
-    expect(heatTree(tree, new Map())).toEqual([]);
-    expect(heatTree(tree, new Map([[e4.to, 3]]), 0)).toEqual([]);
   });
 });
