@@ -26,7 +26,7 @@ async function stub(page: Page, failing: string) {
 }
 
 test('Partidas: si falla el resumen, los demás bloques se ven y cada uno tiene Reintentar', async ({ page }) => {
-  await stub(page, 'games_overview');
+  await stub(page, 'games_rep_summary');
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('/');
   const sec = page.locator('.global-stats');

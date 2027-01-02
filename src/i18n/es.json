@@ -782,7 +782,6 @@
     "dePartidas": "{{done}} de {{of}} partidas",
     "porRama": "Por rama",
     "sinRamas": "Aún no hay jugadas que estudiar en estas ramas",
-    "sinRamasPartidas": "Aún no hay partidas en estas ramas",
     "pctDominado": "{{pct}}% dominado",
     "verTodas": "Ver las {{count}}",
     "verMenos": "Ver menos",
@@ -791,15 +790,9 @@
     "sinPartidas": "Aún no hay partidas",
     "importarPartidas": "Importar partidas",
     "aciertos": "Aciertos en libro",
-    "aciertosAria": "{{pct}}% de aciertos en libro",
-    "cobertura": "Cobertura de lo que te juegan",
     "coberturaCorta": "Cobertura",
-    "hastaDonde": "Hasta dónde llegas",
-    "jugadaMedia": "jugada media",
     "nPartidas_one": "{{count}} partida",
     "nPartidas_other": "{{count}} partidas",
-    "nPartidasMin_one": "{{count}} partida",
-    "nPartidasMin_other": "{{count}} partidas",
     "sinSalidas": "Sin salidas aún",
     "jugadaDe": "jugada {{lle}} de {{dep}}",
     "llegas": "Hasta donde llegas",
@@ -824,6 +817,25 @@
       "practicar": "Practicar",
       "elegir": "Elegir respuesta",
       "nada": "Nada por ahora"
+    },
+    "salidas": {
+      "recientes_one": "{{count}} partida · 3 meses",
+      "recientes_other": "{{count}} partidas · 3 meses",
+      "comparar": "Si te sales tú: {{mine}}% de los puntos. Si no: {{other}}%.",
+      "deDiez": "Te sales tú en {{of10}} de cada 10 partidas.",
+      "end": "Llegas al final",
+      "gap": "Se sale el rival",
+      "mine": "Te sales tú",
+      "aria": "Llegas al final {{end}}%, se sale el rival {{gap}}%, te sales tú {{mine}}%"
+    },
+    "reps": {
+      "titulo": "Tus repertorios",
+      "partidas_one": "{{count}} partida · {{pct}}%",
+      "partidas_other": "{{count}} partidas · {{pct}}%",
+      "elo": "{{n}} Elo",
+      "pocas": "Pocas partidas",
+      "ver": "Ver los {{count}}",
+      "resto": "Resto"
     }
   },
   "legal": {

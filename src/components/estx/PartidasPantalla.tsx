@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { numero } from '../../i18n';
-import { Hueco, Nada, Pocos, Seg, SinDatos, Sw, Vacio } from './Primitives';
+import { Hueco, Pocos, Seg, SinDatos, Vacio } from './Primitives';
 import { EvoBlock, type EvoSeries } from './Evo';
 import { Fugas } from './Fugas';
+import { Cabecera, Ramas, RepTitulo, Repertorios } from './Reps';
 import {
-  MIN_PARTIDAS_EVOLUCION, MIN_PARTIDAS_PANTALLA, gamesByBranch, gamesEvolution, gamesHead, gamesLeaks, gamesOverview, seriesOf,
+  MIN_PARTIDAS_EVOLUCION, gamesEvolution, gamesLeaks, gamesOverview, gamesSummary, seriesOf,
   type Leak, type Period,
 } from '../../lib/estadisticasApi';
 import { useLoad } from '../../lib/useLoad';
@@ -27,15 +27,17 @@ function BloqueError({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
- * Pantalla de partidas (Estadísticas): aciertos en libro, cobertura y hasta dónde llegas; dónde pierdes puntos,
- * por repertorio y evolución. El filtro de color de arriba manda sobre todos los bloques.
+ * Pantalla de partidas (Estadísticas): cómo acaba el libro, dónde pierdes puntos, tus repertorios (o las ramas
+ * de uno) y evolución. El filtro de color de arriba manda sobre todos los bloques.
  */
-export function PartidasPantalla({ fixed, onTrainAt, onAnswerAt, onGoSettings, exitsTick }: {
+export function PartidasPantalla({ fixed, onTrainAt, onAnswerAt, onOpenRep, onGoSettings, exitsTick }: {
   /** Dentro de un repertorio: solo ese */
   fixed?: { id: string; rep: Repertoire };
   onTrainAt?: (repertoireId: string, epd: string) => void;
   /** Abrir el árbol en esa posición, con la jugada del rival puesta, para elegir respuesta */
   onAnswerAt?: (repertoireId: string, epd: string, san: string) => void;
+  /** Abrir las estadísticas de un repertorio */
+  onOpenRep?: (repertoireId: string) => void;
   onGoSettings?: () => void;
   /** Sube cuando las salidas del libro se han recalculado */
   exitsTick: number;
@@ -47,20 +49,15 @@ export function PartidasPantalla({ fixed, onTrainAt, onAnswerAt, onGoSettings, e
   const [side, setSide] = useState<Side>('all');
   const [period, setPeriod] = useState<Period>('month');
   const [sel, setSel] = useState('global');
-  const fixedRep = fixedId ? over.data?.reps.find((r) => r.id === fixedId) : undefined;
   const color: Color | undefined = fixedId ? undefined : side === 'all' ? undefined : side;
   const reps = useMemo(() => (over.data?.reps ?? []).filter((r) => (fixedId ? r.id === fixedId : !color || r.color === color)), [over.data, fixedId, color]);
 
   const turn1 = !over.loading;
-  const colorHead = useLoad(`par-head:${color ?? ''}`, () => loadWithRetry(() => gamesHead(color!)), exitsTick, turn1 && !!color);
-  const turn2 = turn1 && (!color || !colorHead.loading);
+  const summary = useLoad(`par-sum:${color ?? ''}:${fixedId ?? ''}`, () => loadWithRetry(() => gamesSummary(color, fixedId)), exitsTick, turn1);
+  const turn2 = turn1 && !summary.loading;
   const leaks = useLoad(`par-fugas:${color ?? ''}:${fixedId ?? ''}`, () => loadWithRetry(() => gamesLeaks(color, fixedId)), exitsTick, turn2);
   const turn3 = turn2 && !leaks.loading;
   const evo = useLoad(`par-evo:${period}`, () => loadWithRetry(() => gamesEvolution(period)), exitsTick, turn3);
-  const turn4 = turn3 && !evo.loading;
-  // Por rama solo dentro de un repertorio.
-  const branchColor = fixedRep?.color ?? fixed?.rep.color ?? 'white';
-  const branches = useLoad(`par-br:${branchColor}`, () => loadWithRetry(() => gamesByBranch(branchColor)), exitsTick, !!fixedId && turn4);
 
   // Sin repertorio: se elige cuál de los que tienen la posición (y la jugada del rival viaja aparte).
   const answerSan = useRef('');
@@ -77,10 +74,7 @@ export function PartidasPantalla({ fixed, onTrainAt, onAnswerAt, onGoSettings, e
 
   if (over.data && over.data.total_games === 0) return <Vacio title={t('est.sinPartidas')} action={t('est.importarPartidas')} onAction={onGoSettings} />;
 
-  const head = over.data ? (fixedRep ?? (color ? colorHead.data : over.data.global)) : undefined;
-  const few = (head?.games ?? 0) < MIN_PARTIDAS_PANTALLA;
-  const val = (v: number | null, suffix = '') => (v === null ? '–' : `${numero(v)}${suffix}`);
-  const lleFmt = (v: number | null) => (v === null ? '–' : numero(Math.round(v)));
+  const mine = fixedId ? summary.data?.reps.find((r) => r.id === fixedId) : undefined;
 
   const series: EvoSeries[] = [
     ...(fixedId || color ? [] : [{ id: 'global', name: t('est.global'), ...seriesOf(evo.data ?? [], null) }]),
@@ -105,17 +99,10 @@ export function PartidasPantalla({ fixed, onTrainAt, onAnswerAt, onGoSettings, e
         </div>
       )}
 
+      {mine && <RepTitulo rep={mine} />}
+
       <section aria-label={t('est.resumen')}>
-        {over.loading || (color && colorHead.loading) ? <Hueco h={110} /> : !head ? <SinDatos onRetry={color ? colorHead.retry : over.retry} /> : (
-          <>
-            <div className="kpis">
-              <div className="card kpi main"><span className="num">{val(head.ac_pct, '%')}</span><span className="lab">{t('est.aciertos')}</span></div>
-              <div className="card kpi"><span className="num">{val(head.cob_pct, '%')}</span><span className="lab">{t('est.cobertura')}</span></div>
-              <div className="card kpi"><span className="num">{lleFmt(head.lle)}</span><span className="lab">{t('est.hastaDonde')}</span><span className="muted small">{t('est.jugadaMedia')}</span></div>
-            </div>
-            {few && <span className="chip" style={{ alignSelf: 'flex-start', margin: 0 }}>{t('est.nPartidas', { count: head.games })}</span>}
-          </>
-        )}
+        {summary.loading ? <Hueco h={190} /> : !summary.data ? <SinDatos onRetry={summary.retry} /> : <Cabecera total={summary.data.total} recent={summary.data.recent} />}
       </section>
 
       <section aria-labelledby="h-fugas">
@@ -126,23 +113,12 @@ export function PartidasPantalla({ fixed, onTrainAt, onAnswerAt, onGoSettings, e
         {picker}
       </section>
 
-      {!fixedId && (
-        <section aria-labelledby="h-srep">
-          <h2 id="h-srep">{t('est.porRepertorio')}</h2>
-          <div className="reps">
-            {reps.map((r) => (
-              <article key={r.id} className="card rep">
-                <div className="rep-top"><span className="rep-name"><Sw color={r.color} />{r.name}</span><span className="muted small">{t('est.nPartidasMin', { count: r.games })}</span></div>
-                <div className="stat3">
-                  <div><span className="num">{val(r.ac_pct, '%')}</span><span className="lab">{t('est.aciertos')}</span></div>
-                  <div><span className="num">{val(r.cob_pct, '%')}</span><span className="lab">{t('est.coberturaCorta')}</span></div>
-                  <div><span className="num">{lleFmt(r.lle)}</span><span className="lab">{t('est.hastaDonde')}</span></div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
+      {!fixedId && summary.data && summary.data.reps.length > 0 && (
+        <Repertorios reps={summary.data.reps} total={summary.data.total.games} onOpen={(id) => onOpenRep?.(id)} />
       )}
+      {!fixedId && summary.loading && <Hueco h={300} />}
+
+      {fixedId && summary.data && <Ramas branches={summary.data.branches} />}
 
       {evo.loading ? <Hueco h={420} /> : evo.error || !evo.data ? <BloqueError onRetry={evo.retry} /> : !enough ? (
         <section aria-labelledby="h-ss">
@@ -152,29 +128,6 @@ export function PartidasPantalla({ fixed, onTrainAt, onAnswerAt, onGoSettings, e
       ) : (
         <EvoBlock id="ss" title={t('est.tuEvolucion')} nameA={t('est.aciertos')} nameB={t('est.coberturaCorta')} period={period} onPeriod={setPeriod}
           series={trimmed} selected={selected} onSelect={setSel} hideList={!!fixedId} />
-      )}
-
-      {fixedId && (
-        <section aria-labelledby="h-ape">
-          <h2 id="h-ape">{t('est.porRama')}</h2>
-          {branches.loading ? <Hueco h={200} /> : branches.error || !branches.data ? <BloqueError onRetry={branches.retry} /> : (() => {
-            const rows = branches.data.filter((b) => b.rep === fixedId);
-            return rows.length === 0 ? <Nada text={t('est.sinRamasPartidas')} /> : (
-              <div className="card list" style={{ gap: 14 }}>
-                {rows.map((b) => (
-                  <div key={`${b.rep}|${b.epd}`}>
-                    <div className="row2">
-                      <span className="nm"><Sw color={branchColor} />{b.name ?? b.rep_name}</span>
-                      <span className="t" role="img" aria-label={t('est.aciertosAria', { pct: b.ac_pct ?? 0 })}><span style={{ width: `${b.ac_pct ?? 0}%` }} /></span>
-                      <b>{b.ac_pct === null ? '–' : `${b.ac_pct}%`}</b>
-                    </div>
-                    <div className="muted small">{t('est.nPartidasMin', { count: b.games })}</div>
-                  </div>
-                ))}
-              </div>
-            );
-          })()}
-        </section>
       )}
     </>
   );
