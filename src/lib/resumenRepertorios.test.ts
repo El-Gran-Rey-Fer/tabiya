@@ -46,11 +46,11 @@ describe('frase de la cabecera', () => {
 
 describe('migración del resumen por repertorio', () => {
   const code = sql.replace(/^--.*$/gm, '');
-  it('solo añade una función nueva, con permisos y recarga del esquema', () => {
+  it('no borra nada; funciones con permisos y recarga del esquema', () => {
     expect(code).not.toMatch(/\bdrop\b|\bdelete from\b|\btruncate\b|\balter\b/i);
-    expect([...code.matchAll(/create or replace function public\.(\w+)/g)].map((m) => m[1])).toEqual(['games_rep_summary']);
-    expect(code).toMatch(/^security invoker$/m);
-    expect(code).toMatch(/^set search_path = ''$/m);
+    expect([...code.matchAll(/create or replace function public\.(\w+)/g)].map((m) => m[1])).toEqual(['rep_key_positions', 'games_rep_summary']);
+    expect(code.match(/^security invoker$/gm)?.length).toBe(2);
+    expect(code.match(/^set search_path = ''$/gm)?.length).toBe(2);
     expect(code).toContain('revoke execute on function public.games_rep_summary(text, uuid) from public, anon;');
     expect(sql.trim().endsWith("notify pgrst, 'reload schema';")).toBe(true);
   });

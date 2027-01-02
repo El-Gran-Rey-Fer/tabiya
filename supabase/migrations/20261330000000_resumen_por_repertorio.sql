@@ -1,9 +1,41 @@
 -- Estadísticas, cabecera y "Tus repertorios". Mismas definiciones que "dónde pierdes puntos" (20261320):
--- posición clave, un solo repertorio por partida, periodo de 3 meses y salidas guardadas. Solo añade una
--- función nueva y se puede repetir. security invoker: cada uno ve solo sus partidas y sus repertorios.
+-- posición clave, un solo repertorio por partida, periodo de 3 meses y salidas guardadas. Añade una función
+-- nueva y hace más rápida rep_key_positions (mismo resultado). Se puede repetir. security invoker: cada uno ve solo sus partidas y sus repertorios.
 --   p_color: solo ese color. p_rep: solo las partidas de ese repertorio, y además sus ramas.
 --   total y reps: partidas por salida (end = llegas al final, gap = se sale el rival, mine = te sales tú).
 --   n_elo, pts y exp: partidas con resultado y los dos Elos, sus puntos y los esperados (diferencia en Elo).
+
+-- La posición clave, leyendo solo las jugadas por las que se avanza. Antes leía todas las jugadas de todos los
+-- repertorios, y el permiso se comprueba fila a fila: con 29 repertorios tardaba 1,7 s; así, 30 ms.
+create or replace function public.rep_key_positions()
+returns table (rep_id uuid, color text, key_epd text)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with recursive
+  -- nxt: hasta dos posiciones siguientes (basta para saber si hay una sola o más).
+  walk(rep_id, color, ply, epd, nxt, seen) as (
+    select r.id, r.color, 0, r.root_epd,
+           array(select distinct m.to_epd from public.repertoire_moves m
+                  where m.repertoire_id = r.id and m.from_epd = r.root_epd limit 2),
+           array[r.root_epd]
+      from public.repertoires r
+    union all
+    select w.rep_id, w.color, w.ply + 1, w.nxt[1],
+           array(select distinct m.to_epd from public.repertoire_moves m
+                  where m.repertoire_id = w.rep_id and m.from_epd = w.nxt[1] limit 2),
+           w.seen || w.nxt[1]
+      from walk w
+     where cardinality(w.nxt) = 1 and w.ply < 150 and w.nxt[1] <> all (w.seen)
+  )
+  select distinct on (w.rep_id) w.rep_id, w.color, w.epd
+    from walk w
+   order by w.rep_id, (cardinality(w.nxt) >= 2) desc, (w.ply <= 8) desc, w.ply desc;
+$$;
+revoke execute on function public.rep_key_positions() from public, anon;
+grant execute on function public.rep_key_positions() to authenticated;
 
 create or replace function public.games_rep_summary(p_color text default null, p_rep uuid default null)
 returns jsonb
