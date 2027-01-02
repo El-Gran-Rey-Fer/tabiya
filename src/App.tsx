@@ -221,7 +221,7 @@ export default function App() {
               onLearnNew={practice.newQueue?.length ? () => { setPractice({ mode: 'new', queue: practice.newQueue! }); navigate(pathFor({ name: 'practice', mode: 'new' }), true); } : undefined} />
           )}
           {route.name === 'home' && <Today uid={session.user.id} onOpen={openRepertoire} onTrain={(id, epd) => { void openRepertoire(id, 'study', epd); }} onPractice={startPractice} onGetMore={() => go('more')}
-            onConnect={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} onStats={() => go('stats')} />}
+            onConnect={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} onStats={() => go('stats')} onReps={() => go('reps')} />}
           {route.name === 'reps' && <Library onHome={() => go('home')} onOpen={openRepertoire} onPractice={startPractice} />}
           {route.name === 'stats' && <Stats onTrainAt={(id, epd) => { void openRepertoire(id, 'study', epd); }}
             onOpenRep={(id) => { void openRepertoire(id, 'stats'); }}

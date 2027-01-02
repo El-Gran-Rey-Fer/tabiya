@@ -2,7 +2,6 @@
 // hecho y se reparten por repertorio para estudiarlas.
 import { t } from '../i18n';
 import type { PracticeItem } from '../components/Today';
-import { normLeaks, type Leak } from './estadisticasApi';
 import { flushReviews } from './store';
 import { supabase } from './supabase';
 
@@ -15,10 +14,7 @@ export interface SessionItem { epd: string; kind: SessionKind; reps: string[] }
 export interface Session {
   /** Posiciones ya repasadas hoy estudiando */
   done: number;
-  /** Hay fugas en tus partidas, acertadas o no */
-  hasLeaks: boolean;
   items: SessionItem[];
-  urgent: Leak[];
 }
 
 export function normSession(v: unknown): Session {
@@ -26,9 +22,7 @@ export function normSession(v: unknown): Session {
   const items = Array.isArray(d.items) ? (d.items as Partial<SessionItem>[]) : [];
   return {
     done: typeof d.done === 'number' ? d.done : 0,
-    hasLeaks: d.has_leaks === true,
     items: items.flatMap((i) => (i.epd && i.kind && KINDS.includes(i.kind) && Array.isArray(i.reps) ? [{ epd: i.epd, kind: i.kind, reps: i.reps }] : [])),
-    urgent: normLeaks({ mine: d.urgent }).mine,
   };
 }
 

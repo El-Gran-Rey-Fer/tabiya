@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from './Icon';
 import { StaticBoard } from './MiniBoard';
@@ -6,8 +6,6 @@ import { useOpenAt } from './PickRepertoire';
 import { moveLabel } from './Cuentas';
 import { loadMistakes, type Mistake } from '../lib/mistakes';
 import { epdToFen, type RepertoireSummary } from '../lib/store';
-import { Fuga } from './estx/Fugas';
-import type { Leak } from '../lib/estadisticasApi';
 import { fecha } from '../i18n';
 
 /** "19 de noviembre", con el año si no es el actual. */
@@ -18,27 +16,30 @@ function dayOf(iso: string): string {
 
 /**
  * Los errores que más repites en tus partidas, con un botón para practicar cada posición.
- * Carga aparte: si tarda o falla, el resto del Inicio se ve igual. Sin errores no se pinta nada.
+ * Carga aparte: si tarda o falla, el resto del Inicio se ve igual. Sin errores pinta `none`.
  */
-export function Mistakes({ reps, tick, onTrain, onSeeAll }: {
+export function Mistakes({ reps, tick, onTrain, onSeeAll, none }: {
   reps: RepertoireSummary[];
   /** Sube cuando las salidas del libro se han recalculado */
   tick: number;
+  /** Lo que se enseña si no hay ningún error */
+  none?: ReactNode;
   onTrain: (repertoireId: string, epd: string) => void;
   onSeeAll: () => void;
 }) {
   const { t } = useTranslation();
-  const [list, setList] = useState<Mistake[]>([]);
+  const [list, setList] = useState<Mistake[] | null>(null); // null: aún no se sabe
   const { go, picker } = useOpenAt({ open: onTrain, train: onTrain });
 
   useEffect(() => {
     let live = true;
     const set = (l: Mistake[]) => { if (live) setList(l); };
-    loadMistakes({ onFresh: set }).then(set).catch(() => undefined);
+    loadMistakes({ onFresh: set }).then(set).catch(() => { if (live) setList((l) => l ?? []); });
     return () => { live = false; };
   }, [tick]);
 
-  if (!list.length) return null;
+  if (!list) return null;
+  if (!list.length) return none;
   const repeated = list[0].repeated;
 
   return (
@@ -61,30 +62,6 @@ export function Mistakes({ reps, tick, onTrain, onSeeAll }: {
             </div>
             <button className="with-ico" onClick={() => void go('train', m.epd, m.color, m.repertoireId)}><Icon name="play" />{t('errores_inicio.practicar')}</button>
           </article>
-        ))}
-      </div>
-      {picker}
-    </section>
-  );
-}
-
-/** "Lo que más urge": donde te sales tú y aún no has acertado estudiando (las mismas tarjetas que Estadísticas). */
-export function Urgent({ leaks, onTrain, onSeeAll }: {
-  leaks: Leak[];
-  onTrain: (repertoireId: string, epd: string) => void;
-  onSeeAll: () => void;
-}) {
-  const { t } = useTranslation();
-  const { go, picker } = useOpenAt({ open: onTrain, train: onTrain });
-  return (
-    <section className="today-section mistakes">
-      <div className="today-head">
-        <h2>{t('hoy.urge')}</h2>
-        <button className="link" onClick={onSeeAll}>{t('errores_inicio.verTodos')}</button>
-      </div>
-      <div className="estx urge">
-        {leaks.map((l) => (
-          <Fuga key={`${l.color}|${l.epd}`} leak={l} kind="mine" onAct={() => (l.rep ? onTrain(l.rep, l.epd) : void go('train', l.epd, l.color))} />
         ))}
       </div>
       {picker}

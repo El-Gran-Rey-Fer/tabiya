@@ -24,7 +24,7 @@ describe('la tarjeta de hoy', () => {
     expect(sessionKinds([item('1', 'pending'), item('2', 'fail'), item('3', 'pending')])).toEqual([['fail', 1], ['pending', 2]]);
   });
   it('lo que llega mal del servidor no rompe nada', () => {
-    expect(normSession(null)).toEqual({ done: 0, hasLeaks: false, items: [], urgent: [] });
+    expect(normSession(null)).toEqual({ done: 0, items: [] });
   });
 });
 

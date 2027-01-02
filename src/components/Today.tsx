@@ -2,7 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { FirstSteps } from './FirstSteps';
-import { Mistakes, Urgent } from './Mistakes';
+import { Mistakes } from './Mistakes';
+import { HomeReps } from './HomeReps';
 import { AddRepertoiresModal } from './RepertoireModals';
 import { gamesPage, listAccounts, type Account } from '../lib/gamesStore';
 import { loadSession, planToday, sessionKinds, sessionQueue, type Session } from '../lib/sesion';
@@ -23,7 +24,7 @@ const unseenOf = (r: RepertoireSummary, p?: Progress) => Math.max(0, r.moveCount
  * Inicio: lo que toca hoy en todos los repertorios y, en una cuenta nueva, los primeros pasos.
  * Todo sale primero de la copia del dispositivo; lo nuevo entra por detrás.
  */
-export function Today({ uid, onOpen, onTrain, onPractice, onGetMore, onConnect, onStats }: {
+export function Today({ uid, onOpen, onTrain, onPractice, onGetMore, onConnect, onStats, onReps }: {
   uid: string;
   onOpen: (id: string) => void;
   /** Practicar desde una posición de un repertorio */
@@ -32,6 +33,7 @@ export function Today({ uid, onOpen, onTrain, onPractice, onGetMore, onConnect, 
   onGetMore: () => void;
   onConnect: () => void;
   onStats: () => void;
+  onReps: () => void;
 }) {
   const { t } = useTranslation();
   const online = useOnline();
@@ -105,6 +107,11 @@ export function Today({ uid, onOpen, onTrain, onPractice, onGetMore, onConnect, 
   const names = new Map((reps ?? []).map((r) => [r.id, r.name]));
   const start = () => onPractice('due', sessionQueue(plan!.items, names), queue(withNew));
   const learnButton = <button className="hero-btn ghost" disabled={totalNew === 0} onClick={() => onPractice('new', queue(withNew))}>{t('hoy.aprenderNuevas')}</button>;
+  // Debajo de la tarjeta siempre hay algo: sin fallos que arreglar, tus repertorios.
+  const myReps = reps && progress && (
+    <HomeReps reps={reps} progress={progress} onSeeAll={onReps}
+      onPick={(r, what) => (what === 'open' ? onOpen(r.id) : onPractice(what, queue([r])))} />
+  );
   const today = fecha(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
   const empty = reps?.length === 0;
   const created = (ids: string[]) => (ids.length === 1 ? onOpen(ids[0]) : load());
@@ -172,10 +179,8 @@ export function Today({ uid, onOpen, onTrain, onPractice, onGetMore, onConnect, 
           onErrors={() => { save({ ...estado!, errores: true }); onStats(); }} />
       )}
 
-      {/* Lo que más urge; sin ninguna fuga (pocas partidas aún) o sin conexión, los últimos errores. */}
-      {reps && reps.length > 0 && (session?.urgent.length
-        ? <Urgent leaks={session.urgent} onTrain={onTrain} onSeeAll={onStats} />
-        : (session === null || session?.hasLeaks === false || !online) && <Mistakes reps={reps} tick={tick} onTrain={onTrain} onSeeAll={onStats} />)}
+      {/* Tus errores; si no hay ninguno que enseñar, tus repertorios: Inicio nunca queda vacío. */}
+      {reps && reps.length > 0 && <Mistakes reps={reps} tick={tick} onTrain={onTrain} onSeeAll={onStats} none={myReps} />}
 
       {empty && !steps && (
         <section className="today-section">

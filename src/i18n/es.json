@@ -228,7 +228,6 @@
     "otras_one": "Otra más",
     "otras_other": "Otras {{count}}",
     "empezar": "Empezar",
-    "urge": "Lo que más urge",
     "tipo": {
       "fail_one": "{{count}} que fallas",
       "fail_other": "{{count}} que fallas",
@@ -236,7 +235,13 @@
       "frequent_other": "{{count}} frecuentes",
       "pending_one": "{{count}} pendiente",
       "pending_other": "{{count}} pendientes"
-    }
+    },
+    "tusRepertorios": "Tus repertorios",
+    "repPorRepasar_one": "{{count}} por repasar",
+    "repPorRepasar_other": "{{count}} por repasar",
+    "repNuevas_one": "{{count}} por aprender",
+    "repNuevas_other": "{{count}} por aprender",
+    "repAlDia": "Al día"
   },
   "practica": {
     "practicarTodo": "Practicar todo",

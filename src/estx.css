@@ -152,6 +152,3 @@
 .estx .aprendido p { margin: 0; }
 .estx .aprendido .grande { font-size: 2.8rem; line-height: 1; }
 .estx .aprendido .medio { font-size: 1.5rem; }
-
-/* Inicio: lo que más urge */
-.estx.urge { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 10px; }
