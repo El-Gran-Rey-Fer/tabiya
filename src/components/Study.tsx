@@ -37,7 +37,7 @@ function arrowOf(m: RepMove) {
  * jugada. Acierto o fallo se puntúa solo; la línea sigue mientras haya algo
  * pendiente debajo. El árbol no se ve.
  */
-export function Study({ repertoireId, rep, onExit, branch, only, onFinished, title, subtitle, onShowTree, onlyImportant, onSaveNote }: {
+export function Study({ repertoireId, rep, onExit, branch, only, onFinished, title, subtitle, onShowTree, onlyImportant, onSaveNote, ask, progress, onAnswered }: {
   repertoireId: string; rep: Repertoire; onExit: () => void;
   /** Encabezado de la sesión ("Estudiar", "Practicar todo"…) y debajo, el repertorio o la rama */
   title: string; subtitle?: string;
@@ -53,6 +53,12 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   onlyImportant?: boolean;
   /** Guardar la nota del plan de una posición (una nota vacía la borra) y recargar el repertorio */
   onSaveNote?: (epd: string, note: PositionNote) => Promise<void>;
+  /** Sesión de hoy: solo se piden estas posiciones (EPD), una vez cada una */
+  ask?: string[];
+  /** Avance de toda la sesión ("7 de 20") */
+  progress?: { done: number; total: number };
+  /** Se ha respondido (bien o mal) una de las de `ask` */
+  onAnswered?: () => void;
 }) {
   const { t } = useTranslation();
   const tree = useMemo(() => buildTree(rep), [rep]);
@@ -137,9 +143,11 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   }, [wantsLichess, rep, tree]);
   const reach = useMemo(() => (wantsLichess && lichess.size ? reachOf(tree, (epd) => lichess.get(epd)) : undefined), [wantsLichess, lichess, tree]);
   if (reach || !wantsLichess) reachRef.current = reach;
+  const askRef = useRef(ask ? new Set(ask) : undefined);
   const planOpts = (s: typeof settings, now: Date): PlanOptions => ({
-    maxDepth: s.limit === 'depth' ? s.maxDepth : 0, now, branch, only, reach: reachRef.current, marks, onlyImportant: onlyImportant && marks.any,
-    byFrequency: s.order === 'frequent', minShare: s.limit === 'freq' ? s.minSharePct / 100 : 0,
+    // En la sesión de hoy el límite no quita nada: son posiciones ya estudiadas o falladas en partidas.
+    maxDepth: s.limit === 'depth' && !ask ? s.maxDepth : 0, now, branch, only, reach: reachRef.current, marks, onlyImportant: onlyImportant && marks.any,
+    byFrequency: s.order === 'frequent', minShare: s.limit === 'freq' && !ask ? s.minSharePct / 100 : 0, list: askRef.current,
   });
   const planOptsRef = useRef(planOpts);
   planOptsRef.current = planOpts;
@@ -338,6 +346,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
       return;
     }
     setSession((s) => (correct ? { ...s, ok: s.ok + 1 } : { ...s, fail: s.fail + 1 }));
+    if (askRef.current?.delete(here.epd)) onAnswered?.();
     saveReview(repertoireId, row, { correct, source, responseMs: performance.now() - startedAt.current, log: source === 'review', played })
       .catch((e) => setError(t('estudio.errorGuardar', { error: e instanceof Error ? e.message : String(e) })));
     if (correct) postponeOthers(move, row.due!);
@@ -483,7 +492,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
   })();
   const done = session.ok + session.fail;
   const left = c?.due ?? 0;
-  const pct = done + left > 0 ? (100 * done) / (done + left) : 0;
+  const pct = progress ? (100 * progress.done) / (progress.total || 1) : done + left > 0 ? (100 * done) / (done + left) : 0;
 
   // Varias jugadas tuyas en la misma posición: cualquiera vale.
   const options = new Set(ours.map((c) => c.move!.san)).size;
@@ -512,7 +521,7 @@ export function Study({ repertoireId, rep, onExit, branch, only, onFinished, tit
             <span className="study-title">{title}</span>
             {/* En el móvil, arriba va el repertorio (y la etiqueta de debajo se oculta): una línea menos. */}
             <span className="study-title-mobile">{chip}</span>
-            {c && <span className="muted">{done > 0 ? t('estudio.hechas', { count: done }) : ''}{t('estudio.porRepasar', { count: left })}</span>}
+            {progress ? <span className="muted">{t('estudio.sesion', progress)}</span> : c && <span className="muted">{done > 0 ? t('estudio.hechas', { count: done }) : ''}{t('estudio.porRepasar', { count: left })}</span>}
           </div>
           <div className="study-track" aria-hidden="true"><div style={{ width: `${pct}%` }} /></div>
         </div>

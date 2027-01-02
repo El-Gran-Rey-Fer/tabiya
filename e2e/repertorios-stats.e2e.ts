@@ -21,7 +21,7 @@ async function mock(page: Page) {
     if (path === 'repertoires') return send([{ ...row, repertoire_moves: [{ count: 0 }] }]);
     if (path === 'rpc/exits_stale') return send(false);
     if (path === 'rpc/games_overview') return send({ total_games: 160, global: {}, reps: [] });
-    if (path === 'rpc/games_evolution') return send([]);
+    if (path === 'rpc/games_months') return send({ keys: [], rows: [] });
     if (path === 'rpc/games_leaks') return send({ mine: [], gap: [] });
     if (path === 'rpc/games_rep_summary') {
       const one = /"p_rep":"([^"]+)"/.exec(req.postData() ?? '')?.[1];

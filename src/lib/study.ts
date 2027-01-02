@@ -40,6 +40,8 @@ export interface PlanOptions {
   branch?: string;
   /** Solo lo que toca hoy, o solo lo nuevo: lo demás cuenta como "más adelante" (no se pide ni alarga la línea). */
   only?: 'due' | 'new';
+  /** Sesión de hoy: solo se piden estas posiciones (EPD), toquen o no; el resto cuenta como "más adelante". */
+  list?: Set<string>;
   /** Frecuencia con la que se llega a cada nodo (reachOf). Sin ella, todo como si fuera 1. */
   reach?: Map<string, number>;
   /** Lo nuevo, de lo más frecuente a lo menos (necesita `reach`); si no, en el orden del libro. */
@@ -159,19 +161,21 @@ export function buildPlan(tree: Tree, cards: Map<string, CardRow>, opts: PlanOpt
         important ||= !!opts.marks?.toward.has(target);
         const c = cards.get(cardKey(n.epd, child.move!.to));
         const real: Status = isNew(c) ? 'new' : isDue(c, opts.now) ? 'due' : 'later';
-        const status: Status = opts.only && real !== opts.only ? 'later' : real;
+        const listed = !!opts.list?.has(n.epd);
+        const status: Status = opts.list ? (listed ? 'due' : 'later') : opts.only && real !== opts.only ? 'later' : real;
         // A mano: siempre hasta los primeros aciertos; luego, si no está aprendida y no la acertaste hace poco.
         // Una nueva nunca se pide a mano sin haberla visto con la flecha.
         const firstTimes = (c?.successes ?? 0) < MANUAL_FIRST_SUCCESSES;
         const otherKnown = known.size > (known.has(child.id) ? 1 : 0);
-        const weakMove = status === 'later' && !isNew(c) && !otherKnown && (firstTimes || (!isLearned(c) && !recentlyCorrect(c, opts.now)));
+        const weakMove = !opts.list && status === 'later' && !isNew(c) && !otherKnown && (firstTimes || (!isLearned(c) && !recentlyCorrect(c, opts.now)));
         moveInfo.set(child.id, { status, weak: weakMove, learned: isLearned(c), card: c });
         statuses.push(status);
         anyWeak ||= weakMove;
         if (c && !isNew(c)) { const d = dueOf(c).getTime(); if (due === undefined || d < due) due = d; }
         learned &&= isLearned(c);
         failed ||= (c?.failures ?? 0) > 0;
-        const rank = status === 'due' ? 0 : status === 'new' ? 1 : weakMove ? 2 : 3;
+        // En la sesión, entre varias jugadas tuyas manda la que de verdad toca.
+        const rank = listed ? (real === 'due' ? 0 : real === 'later' ? 0.5 : 0.7) : status === 'due' ? 0 : status === 'new' ? 1 : weakMove ? 2 : 3;
         if (rank < 3 && (!pick || rank < pick.rank)) pick = { id: child.id, rank };
       }
       if (statuses.length) {

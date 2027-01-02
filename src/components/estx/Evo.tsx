@@ -1,16 +1,13 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Seg } from './Primitives';
-import { delta, filled, periodLabel, type Period } from '../../lib/estadisticasApi';
+import { monthLabel } from '../../lib/estadisticasApi';
 
-const MINUS = '−';
-const sgn = (n: number) => `${n >= 0 ? '+' : MINUS}${Math.abs(Math.round(n))}`;
-
-export interface EvoSeries { id: string; name: string; keys: string[]; a: (number | null)[]; b: (number | null)[] }
+export interface EvoSeries { id: string; name: string; values: (number | null)[] }
 
 const W_MIN = 280;
-const H = 230;
-const PAD = { l: 36, r: 46, t: 14, b: 26 };
+const H = 200;
+const PAD = { l: 38, r: 84, t: 14, b: 26 };
+const COLORS = ['var(--chart)', 'var(--title)'];
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -28,120 +25,101 @@ function useWidth() {
   return [ref, w] as const;
 }
 
-/** Gráfica de la maqueta: línea principal con área, segunda línea discontinua y el último valor a la derecha. */
-export function EvoChart({ keys, a, b, period, label }: { keys: string[]; a: (number | null)[]; b: (number | null)[]; period: Period; label: string }) {
+/** Los límites del eje: los % ajustados a las decenas; los números, desde 0. */
+export function ejes(values: number[], unit: '%' | ''): [number, number] {
+  const max = values.length ? Math.max(...values) : 0;
+  if (unit === '%') {
+    const min = values.length ? Math.min(...values) : 0;
+    const lo = Math.max(0, Math.floor((min - 5) / 10) * 10);
+    const hi = Math.min(100, Math.ceil((max + 5) / 10) * 10);
+    return [lo, hi];
+  }
+  if (max <= 4) return [0, 4];
+  const step = 10 ** Math.floor(Math.log10(max));
+  const hi = Math.ceil(max / step) * step;
+  return [0, hi % 2 ? hi + step : hi];
+}
+
+/** Una o dos líneas por mes, con el último valor y su nombre a la derecha. Un mes sin dato no lleva punto. */
+function Chart({ keys, lines, unit, label }: { keys: string[]; lines: (EvoSeries & { color: string })[]; unit: '%' | ''; label: string }) {
   const [ref, W] = useWidth();
-  const all = [...filled(a), ...filled(b)];
-  const lo = Math.max(0, Math.floor((Math.min(...all) - 3) / 10) * 10);
-  const hi = Math.min(100, Math.ceil((Math.max(...all) + 3) / 10) * 10);
+  const [lo, hi] = ejes(lines.flatMap((l) => l.values.filter((v): v is number => v !== null)), unit);
   const x = (i: number) => PAD.l + (i * (W - PAD.l - PAD.r)) / Math.max(1, keys.length - 1);
   const y = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo || 1)) * (H - PAD.t - PAD.b);
-  const pts = (v: (number | null)[]) => v.flatMap((val, i) => (val === null ? [] : [{ i, x: x(i), y: y(val), v: val }]));
-  const pa = pts(a);
-  const pb = pts(b);
-  const line = (p: { x: number; y: number }[]) => p.map((q, i) => `${i ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(' ');
-  const base = H - PAD.b;
-  const ticks: number[] = [];
-  for (let v = lo; v <= hi; v += 10) ticks.push(v);
-  const lastA = pa[pa.length - 1];
-  const lastB = pb[pb.length - 1];
-  let ly = lastA?.y ?? 0;
-  let ey = lastB?.y ?? 0;
-  if (lastA && lastB && Math.abs(lastA.y - lastB.y) < 14) {
-    if (lastA.y <= lastB.y) { ly = lastA.y - 7; ey = lastB.y + 9; } else { ly = lastA.y + 9; ey = lastB.y - 7; }
+  const drawn = lines.map((l) => {
+    const pts = l.values.flatMap((v, i) => (v === null ? [] : [{ x: x(i), y: y(v), v }]));
+    return { ...l, pts, last: pts[pts.length - 1] };
+  });
+  // Si los dos finales casi coinciden, las etiquetas se separan.
+  const [a, b] = drawn;
+  const shift = [0, 0];
+  if (a?.last && b?.last && Math.abs(a.last.y - b.last.y) < 30) {
+    const d = (30 - Math.abs(a.last.y - b.last.y)) / 2;
+    const up = a.last.y <= b.last.y ? 0 : 1;
+    shift[up] = -d; shift[1 - up] = d;
   }
   return (
     <div className="chart-wrap" ref={ref}>
       <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
-        {ticks.map((v) => (
+        {[lo, (lo + hi) / 2, hi].map((v) => (
           <g key={v}>
             <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="var(--line)" />
-            <text x={PAD.l - 6} y={y(v) + 4} textAnchor="end">{v}%</text>
+            <text x={PAD.l - 6} y={y(v) + 4} textAnchor="end">{v}{unit}</text>
           </g>
         ))}
-        {pa.length > 1 && <path d={`${line(pa)} L${lastA.x} ${base} L${pa[0].x} ${base} Z`} fill="var(--chart)" opacity=".14" />}
-        {pb.length > 1 && <path d={line(pb)} fill="none" stroke="var(--title)" strokeWidth="2.5" strokeDasharray="6 5" strokeLinecap="round" />}
-        {pa.length > 1 && <path d={line(pa)} fill="none" stroke="var(--chart)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />}
-        {pa.map((q, i) => (
-          <g key={q.i}>
-            <circle cx={q.x} cy={q.y} r={i === pa.length - 1 ? 5 : 3} fill="var(--chart)" />
-            {i === pa.length - 1 && <circle cx={q.x} cy={q.y} r={9} fill="var(--chart)" opacity=".2" />}
+        {keys.map((k, i) => <text key={k} x={x(i)} y={H - 6} textAnchor="middle">{monthLabel(k)}</text>)}
+        {drawn.map((l, n) => (
+          <g key={l.id}>
+            <path d={l.pts.map((q, i) => `${i ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(' ')} fill="none" stroke={l.color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+            {l.pts.map((q, i) => <circle key={q.x} cx={q.x} cy={q.y} r={i === l.pts.length - 1 ? 5 : 3} fill={l.color} />)}
+            {l.last && (
+              <>
+                <text className="endl" x={l.last.x + 10} y={l.last.y + shift[n] + 1} style={{ fill: l.color }}>{l.last.v}{unit}</text>
+                <text x={l.last.x + 10} y={l.last.y + shift[n] + 14} style={{ fill: l.color }}>{l.name.length > 11 ? `${l.name.slice(0, 10)}…` : l.name}</text>
+              </>
+            )}
           </g>
         ))}
-        {keys.map((k, i) => <text key={k} x={x(i)} y={H - 8} textAnchor="middle">{periodLabel(k, period)}</text>)}
-        {lastA && <text className="endl" x={W - PAD.r + 8} y={ly + 4} style={{ fill: 'var(--chart)' }}>{Math.round(lastA.v)}%</text>}
-        {lastB && <text className="endl" x={W - PAD.r + 8} y={ey + 4} style={{ fill: 'var(--title)' }}>{Math.round(lastB.v)}%</text>}
       </svg>
     </div>
   );
 }
 
-/** Línea pequeña de una serie con su variación, para la lista de abajo. */
-function Spark({ a }: { a: (number | null)[] }) {
-  const f = filled(a);
-  if (f.length < 2) return <svg width="84" height="30" viewBox="0 0 84 30" aria-hidden="true" />;
-  const lo = Math.min(...f) - 1;
-  const hi = Math.max(...f) + 1;
-  const pts = a.flatMap((v, i) => (v === null ? [] : [[3 + (i * 78) / Math.max(1, a.length - 1), 4 + (1 - (v - lo) / (hi - lo)) * 22]]));
-  const col = f[f.length - 1] - f[0] >= 0 ? 'var(--chart)' : 'var(--bad)';
-  const last = pts[pts.length - 1];
-  return (
-    <svg width="84" height="30" viewBox="0 0 84 30" aria-hidden="true">
-      <path d={pts.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' ')} fill="none" stroke={col} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={last[0]} cy={last[1]} r="3" fill={col} />
-    </svg>
-  );
-}
-
 /**
- * Bloque "Tu dominio" / "Tu evolución": selector de periodo, gráfica de la serie elegida y una línea pequeña por
- * serie (Global y cada repertorio) para cambiar de una a otra.
+ * Bloque de evolución por mes con dos desplegables: la serie (la primera, "Todos") y otra para comparar.
+ * Con una sola serie (dentro de un repertorio) no hay desplegables.
  */
-export function EvoBlock({ id, title, nameA, nameB, period, onPeriod, series, selected, onSelect, hideList, extra }: {
-  id: string; title: string; nameA: string; nameB: string; period: Period; onPeriod: (p: Period) => void;
-  series: EvoSeries[]; selected: string; onSelect: (id: string) => void; hideList?: boolean; extra?: ReactNode;
+export function EvoBlock({ id, title, keys, series, unit, empty }: {
+  id: string; title: string; keys: string[]; series: EvoSeries[]; unit: '%' | ''; empty: string;
 }) {
   const { t } = useTranslation();
-  const sel = series.find((s) => s.id === selected) ?? series[0];
-  const shown = sel && filled(sel.a).length >= 1 ? sel : undefined;
-  const d = shown ? delta(shown.a) : null;
-  const firstKey = shown ? shown.keys[shown.a.findIndex((v) => v !== null)] : undefined;
-  const lastVal = shown ? filled(shown.a).pop() : undefined;
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+  const a = series.find((s) => s.id === first) ?? series[0];
+  const b = series.find((s) => s.id === second && s.id !== a?.id);
+  const lines = [a, b].flatMap((s, i) => (s ? [{ ...s, color: COLORS[i] }] : []));
+  const pick = (value: string, color: string | undefined, label: string, onChange: (v: string) => void, options: { id: string; name: string }[]) => (
+    <label className="des">
+      {color && <i style={{ background: color }} />}
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+      </select>
+    </label>
+  );
+  const hasData = lines.some((l) => l.values.some((v) => v !== null));
   return (
     <section aria-labelledby={`h-${id}`}>
-      <div className="head">
-        <h2 id={`h-${id}`}>{title}</h2>
-        <Seg label={t('est.periodo')} value={period} onChange={onPeriod} options={[{ value: 'month', label: t('est.mes') }, { value: 'quarter', label: t('est.trimestre') }]} />
-      </div>
+      <h2 id={`h-${id}`}>{title}</h2>
       <div className="card">
-        <div className="head" style={{ marginBottom: 6 }}>
-          <b>{sel?.name}</b>
-          {lastVal !== undefined && (
-            <span className="num" style={{ fontSize: '1.4rem' }}>
-              {Math.round(lastVal)}%{' '}
-              {d !== null && firstKey && <span className={d >= 0 ? 'pos' : 'neg'} style={{ fontSize: '.9rem', fontFamily: 'var(--font)' }}>{t('est.desde', { delta: sgn(d), desde: periodLabel(firstKey, period) })}</span>}
-            </span>
-          )}
-        </div>
-        {shown ? <EvoChart keys={shown.keys} a={shown.a} b={shown.b} period={period} label={title} />
-          : <p className="muted small" style={{ margin: '12px 0' }}>{t('est.sinPuntos')}</p>}
-        <div className="legend"><span><i />{nameA}</span><span><i className="l2" />{nameB}</span></div>
-        {extra}
+        {series.length > 1 && (
+          <div className="chips">
+            {pick(a?.id ?? '', COLORS[0], t('est.evo.serie'), setFirst, series)}
+            {pick(b?.id ?? '', b ? COLORS[1] : undefined, t('est.evo.comparar'), setSecond,
+              [{ id: '', name: t('est.evo.comparar') }, ...series.filter((s) => s.id !== a?.id)])}
+          </div>
+        )}
+        {hasData ? <Chart keys={keys} lines={lines} unit={unit} label={title} /> : <p className="muted small" style={{ margin: '8px 0' }}>{empty}</p>}
       </div>
-      {!hideList && (
-        <div className="spark-list">
-          {series.map((s) => {
-            const dl = delta(s.a);
-            return (
-              <button key={s.id} type="button" className="spark" aria-pressed={s.id === sel?.id} onClick={() => onSelect(s.id)}>
-                <span className="nm">{s.name}</span>
-                <Spark a={s.a} />
-                <span className={`v ${dl === null ? 'muted' : dl >= 0 ? 'pos' : 'neg'}`}>{dl === null ? '–' : sgn(dl)}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
     </section>
   );
 }

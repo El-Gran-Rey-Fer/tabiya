@@ -18,7 +18,7 @@ async function stub(page: Page, failing: string) {
         global: { games: 100, ac_pct: 78, cob_pct: 72, lle: 8 },
         reps: [{ id: R1, name: 'Italiana', color: 'white', games: 100, ac_pct: 85, cob_pct: 78, lle: 11, dep: 16 }],
       },
-      games_evolution: [],
+      games_months: { keys: ['2027-01'], rows: [] },
       games_leaks: { mine: [], gap: [] },
     };
     return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(table[name] ?? null) });

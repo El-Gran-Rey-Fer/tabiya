@@ -27,8 +27,6 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
-export type Period = 'month' | 'quarter';
-
 // --- Estudio ---------------------------------------------------------------
 
 export interface StudyCounts { total: number; learned: number; learning: number; new: number; due: number; ret_n: number; ret_pct: number | null }
@@ -48,11 +46,11 @@ export const normStudyOverview = (v: unknown): StudyOverview => {
 };
 export const studyOverview = () => rpc('study_overview', undefined, normStudyOverview);
 
-/** Un punto de una evolución. rep null = global. Un % null es "sin datos" en ese periodo. */
-export interface EvoRow { rep: string | null; key: string; games: number; a: number | null; b: number | null }
-export const normStudyEvolution = (v: unknown): EvoRow[] =>
-  list(v).map((r) => ({ rep: typeof r.rep === 'string' ? r.rep : null, key: str(r.key), games: int(r.ret_n), a: num(r.dom_pct), b: num(r.ret_pct) }));
-export const studyEvolution = (period: Period) => rpc('study_evolution', { p_period: period }, normStudyEvolution);
+/** La tarjeta de Estudio de un solo color. */
+export const studyHead = (color: Color) => rpc('study_head', { p_color: color }, (v) => counts(obj(v)));
+
+/** La posición clave de cada repertorio (id -> EPD), la del tablero de su ficha. */
+export const repKeys = () => rpc('rep_key_positions', undefined, (v) => Object.fromEntries(list(v).map((r) => [str(r.rep_id), str(r.key_epd)])));
 
 export interface BranchRow { rep: string; rep_name: string; epd: string | null; name: string | null; total: number; learned: number; learning: number; new: number }
 export const normStudyBranches = (v: unknown): BranchRow[] =>
@@ -74,10 +72,6 @@ export const normGamesOverview = (v: unknown): GamesOverview => {
   };
 };
 export const gamesOverview = () => rpc('games_overview', undefined, normGamesOverview);
-
-export const normGamesEvolution = (v: unknown): EvoRow[] =>
-  list(v).map((r) => ({ rep: typeof r.rep === 'string' ? r.rep : null, key: str(r.key), games: int(r.games), a: num(r.ac_pct), b: num(r.cob_pct) }));
-export const gamesEvolution = (period: Period) => rpc('games_evolution', { p_period: period }, normGamesEvolution);
 
 /** Una posición donde pierdes puntos: donde te sales tú (mine) o una jugada del rival que no tienes (gap). */
 export interface Leak { rep: string | null; rep_name: string; color: Color; epd: string; ply: number; played: string; games: number; win: number; draw: number; loss: number }
@@ -162,37 +156,36 @@ export async function exitsStale(): Promise<boolean> {
   return data === true;
 }
 
-// --- Reglas de lo que se enseña (en un sitio, con su prueba) -----------------
+// --- Evolución por mes -------------------------------------------------------
 
-/** Con menos partidas que estas, las gráficas de partidas dicen "faltan datos". */
-export const MIN_PARTIDAS_EVOLUCION = 30;
-/** Con menos repasos que estos en el periodo mostrado, la gráfica de estudio dice "faltan datos". */
-export const MIN_REPASOS_EVOLUCION = 20;
+/** Con menos partidas que estas en un mes, ese mes no tiene punto. */
+export const MIN_PARTIDAS_MES = 5;
+/** keys: los 6 últimos meses ("2027-01"). rows: rep null es el total. */
+export interface Months<T> { keys: string[]; rows: (T & { rep: string | null; key: string })[] }
+const months = <T,>(v: unknown, row: (r: Record<string, unknown>) => T): Months<T> => {
+  const d = obj(v);
+  return {
+    keys: Array.isArray(d.keys) ? d.keys.map(str) : [],
+    rows: list(d.rows).map((r) => ({ ...row(r), rep: typeof r.rep === 'string' ? r.rep : null, key: str(r.key) })),
+  };
+};
+export const normGamesMonths = (v: unknown) => months(v, (r) => ({ games: int(r.games), ok: int(r.ok) }));
+export const normStudyMonths = (v: unknown) => months(v, (r) => ({ learned: int(r.learned) }));
+export const gamesMonths = (color?: Color) => rpc('games_months', { p_color: color ?? null }, normGamesMonths);
+export const studyMonths = (color?: Color) => rpc('study_months', { p_color: color ?? null }, normStudyMonths);
 
-/** Trimestre o mes de una clave del servidor, para el eje: "2026-12" es Dic, "2026-4" es T4. */
+/** % de partidas sin salirte tú, mes a mes (null: pocas partidas ese mes). */
+export function sinSalirte(m: ReturnType<typeof normGamesMonths>, rep: string | null): (number | null)[] {
+  return m.keys.map((key) => {
+    const r = m.rows.find((x) => x.rep === rep && x.key === key);
+    return r && r.games >= MIN_PARTIDAS_MES ? Math.round((100 * r.ok) / r.games) : null;
+  });
+}
+/** Jugadas aprendidas al final de cada mes (sin fila, ninguna). */
+export function aprendidasPorMes(m: ReturnType<typeof normStudyMonths>, rep: string | null): number[] {
+  return m.keys.map((key) => m.rows.find((x) => x.rep === rep && x.key === key)?.learned ?? 0);
+}
+
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-export function periodLabel(key: string, period: Period): string {
-  if (period === 'quarter') return `T${key.split('-')[1] ?? ''}`;
-  return MESES[Number(key.split('-')[1]) - 1] ?? key;
-}
-
-/** Los dos valores de la serie de un repertorio (o global con rep null), por periodo y en orden. */
-export function seriesOf(rows: EvoRow[], rep: string | null): { keys: string[]; a: (number | null)[]; b: (number | null)[]; games: number[] } {
-  const mine = rows.filter((r) => r.rep === rep).sort((x, y) => x.key.localeCompare(y.key));
-  return { keys: mine.map((r) => r.key), a: mine.map((r) => r.a), b: mine.map((r) => r.b), games: mine.map((r) => r.games) };
-}
-
-/** Quita los periodos vacíos del principio (aún no había nada): la gráfica empieza donde hay datos. */
-export function trimLeading<T extends { a: number | null }>(points: T[]): T[] {
-  const first = points.findIndex((p) => p.a !== null);
-  return first < 0 ? [] : points.slice(first);
-}
-
-/** Puntos con valor de una serie (sin los huecos). */
-export const filled = (v: (number | null)[]): number[] => v.filter((x): x is number => x !== null);
-
-/** Cambio entre el primer y el último valor con dato (null si no hay dos). */
-export function delta(v: (number | null)[]): number | null {
-  const f = filled(v);
-  return f.length < 2 ? null : f[f.length - 1] - f[0];
-}
+/** "2026-12" es Dic. */
+export const monthLabel = (key: string): string => MESES[Number(key.split('-')[1]) - 1] ?? key;

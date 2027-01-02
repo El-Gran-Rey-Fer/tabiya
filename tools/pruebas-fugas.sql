@@ -195,3 +195,73 @@ begin
   assert uno->'branches'->0->>'name' = 'Nxd4' and (uno->'branches'->0->>'mine')::int = 5, 'la rama: ' || (uno->'branches')::text;
   assert (select sum((b->>'games')::int) from jsonb_array_elements(uno->'branches') b) = (uno->'total'->>'games')::int, 'ramas y resto suman el total';
 end $$;
+
+-- Evolución, Estudio e Inicio (20261340).
+alter table public.repertoire_moves add column if not exists no_study boolean not null default false;
+alter table public.move_cards add column if not exists due timestamptz;
+alter table public.move_cards add column if not exists seen_at timestamptz;
+alter table public.review_log add column if not exists id uuid not null default gen_random_uuid();
+alter table public.review_log add column if not exists epd text;
+alter table public.review_log add column if not exists to_epd text;
+alter table public.review_log add column if not exists source text not null default 'review';
+\i supabase/migrations/20261340000000_evolucion_estudio_e_inicio.sql
+\i supabase/migrations/20261340000000_evolucion_estudio_e_inicio.sql
+
+-- Tarjetas y repasos: las jugadas de la escocesa donde te sales (nx b) y de la italiana (it w) están vencidas.
+insert into public.move_cards (user_id, epd, to_epd, fsrs, due, successes, failures)
+select auth.uid(), m.from_epd, m.to_epd, jsonb_build_object('state', 2, 'scheduled_days', 1, 'due', now() - interval '1 day'), now() - interval '1 day', 1, 0
+  from (select distinct from_epd, to_epd from public.repertoire_moves) m;
+update public.move_cards set fsrs = fsrs || jsonb_build_object('scheduled_days', 8, 'due', now() + interval '8 days') where epd = 'S w';
+
+create function pg_temp.hoy(p_limit int default 20) returns jsonb language sql as
+$$ select public.today_session(date_trunc('day', now()), now(), p_limit) $$;
+
+do $$
+declare s jsonb := pg_temp.hoy();
+begin
+  assert (s->>'done')::int = 0 and (s->>'has_leaks')::boolean, 'sin repasos hoy y con fugas';
+  assert jsonb_array_length(s->'urgent') between 1 and 3, 'urgentes: ' || (s->'urgent')::text;
+  assert s->'items'->0->>'kind' = 'fail' and s->'items'->0->>'epd' = s->'urgent'->0->>'epd', 'primero lo que fallas';
+  assert (select count(*) = count(distinct i->>'epd') from jsonb_array_elements(s->'items') i), 'sin repetidos';
+  assert (select string_agg(left(k, 2), '' order by o) from (select i->>'kind' as k, o from jsonb_array_elements(s->'items') with ordinality x(i, o)) y) ~ '^(fa)*(fr)*(pe)*$', 'orden: ' || (s->'items')::text;
+  assert exists (select 1 from jsonb_array_elements(s->'items') i where i->>'kind' = 'pending'), 'hay pendientes';
+  assert jsonb_array_length(pg_temp.hoy(2)->'items') = 2, 'tope';
+  assert not exists (select 1 from jsonb_array_elements(s->'items') i where i->>'epd' = 'S w'), 'lo que no toca no entra';
+end $$;
+
+-- Acertar estudiando quita la fuga; cuenta como hecha hoy.
+insert into public.review_log (user_id, repertoire_id, grade, epd, source, reviewed_at)
+select auth.uid(), '00000000-0000-0000-0000-0000000000e5', 'good', pg_temp.hoy()->'urgent'->0->>'epd', 'review', now();
+do $$
+declare s jsonb := pg_temp.hoy();
+begin
+  assert (s->>'done')::int = 1, 'hecha hoy';
+  assert not exists (select 1 from jsonb_array_elements(s->'urgent') u, public.review_log v where v.epd = u->>'epd'), 'acertada: fuera de lo urgente';
+end $$;
+
+-- Sin estudiar: ni la jugada ni lo que cuelga de ella.
+update public.repertoire_moves set no_study = true where from_epd = 'S w';
+do $$
+declare s jsonb := pg_temp.hoy();
+begin
+  assert jsonb_array_length(s->'items') = 2 or not exists (select 1 from jsonb_array_elements(s->'items') i where i->>'epd' like '%b'), 'negras sin estudiar desde 1.e4: ' || (s->'items')::text;
+  assert jsonb_array_length(s->'urgent') = 0 and not (s->>'has_leaks')::boolean, 'tampoco lo urgente';
+end $$;
+update public.repertoire_moves set no_study = false;
+
+do $$
+declare
+  g jsonb := public.games_months();
+  m jsonb := public.study_months();
+  h jsonb := public.study_head('black');
+  last text := to_char(now(), 'YYYY-MM');
+begin
+  assert jsonb_array_length(g->'keys') = 6 and g->'keys'->>5 = last, 'seis meses';
+  assert (select sum((r->>'games')::int) from jsonb_array_elements(g->'rows') r where r->>'rep' is not null)
+      <= (select sum((r->>'games')::int) from jsonb_array_elements(g->'rows') r where r->>'rep' is null), 'cada partida en un repertorio como mucho';
+  assert (select bool_and((r->>'ok')::int <= (r->>'games')::int) from jsonb_array_elements(g->'rows') r), 'sin salirte tú';
+  assert jsonb_array_length(public.games_months('white')->'rows') = 0, 'filtro de color';
+  assert jsonb_array_length(m->'keys') = 6, 'seis meses de estudio';
+  assert (select (r->>'learned')::int from jsonb_array_elements(m->'rows') r where r->>'rep' is null and r->>'key' = last) = 2, 'aprendidas hoy: solo las dos de 8 días, una vez aunque las compartan varios: ' || (m->'rows')::text;
+  assert (h->>'total')::int = (h->>'learned')::int + (h->>'learning')::int + (h->>'new')::int and (h->>'total')::int > 0, 'cabecera por color: ' || h::text;
+end $$;
