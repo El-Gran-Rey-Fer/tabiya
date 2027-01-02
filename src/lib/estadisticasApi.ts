@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { supabase } from './supabase';
 import { cached } from './store';
 import type { Color } from './repertoire';
+import { percentsSumming100 } from './stats';
 
 function db() {
   if (!supabase) throw new Error(t('errores.sinSupabase'));
@@ -78,12 +79,6 @@ export const normGamesEvolution = (v: unknown): EvoRow[] =>
   list(v).map((r) => ({ rep: typeof r.rep === 'string' ? r.rep : null, key: str(r.key), games: int(r.games), a: num(r.ac_pct), b: num(r.cob_pct) }));
 export const gamesEvolution = (period: Period) => rpc('games_evolution', { p_period: period }, normGamesEvolution);
 
-export interface GameBranchRow { rep: string; rep_name: string; epd: string | null; name: string | null; games: number; ac_pct: number | null }
-export const normGamesBranches = (v: unknown): GameBranchRow[] =>
-  list(v).map((r) => ({ rep: str(r.rep), rep_name: str(r.rep_name), epd: typeof r.epd === 'string' ? r.epd : null, name: typeof r.name === 'string' ? r.name : null,
-    games: int(r.games), ac_pct: num(r.ac_pct) }));
-export const gamesByBranch = (color: Color) => rpc('games_by_branch', { p_color: color }, normGamesBranches);
-
 /** Una posición donde pierdes puntos: donde te sales tú (mine) o una jugada del rival que no tienes (gap). */
 export interface Leak { rep: string | null; rep_name: string; color: Color; epd: string; ply: number; played: string; games: number; win: number; draw: number; loss: number }
 export interface Leaks { mine: Leak[]; gap: Leak[] }
@@ -97,8 +92,67 @@ export const normLeaks = (v: unknown): Leaks => {
 };
 export const gamesLeaks = (color?: Color, rep?: string) => rpc('games_leaks', { p_color: color ?? null, p_rep: rep ?? null }, normLeaks);
 
-/** Las cifras de cabecera de un solo color. */
-export const gamesHead = (color: Color) => rpc('games_head', { p_color: color }, (v) => gcounts(obj(v)));
+/** Partidas por cómo acaba el libro: llegas al final, se sale el rival o te sales tú. */
+export interface ExitCounts { games: number; end: number; gap: number; mine: number }
+/** Lo que hace falta para la diferencia en Elo: partidas con resultado y los dos Elos, sus puntos y los esperados. */
+export interface EloSums { n_elo: number; pts: number; exp: number }
+export type SummaryTotal = ExitCounts;
+export interface SummaryRep extends ExitCounts, EloSums { id: string; name: string; color: Color; key_epd: string }
+/** Una rama de un repertorio; epd null es el resto. */
+export interface SummaryBranch extends ExitCounts, EloSums { epd: string | null; name: string | null }
+export interface Summary { recent: boolean; total: SummaryTotal; reps: SummaryRep[]; branches: SummaryBranch[] }
+const exits = (r: Record<string, unknown>): ExitCounts => ({ games: int(r.games), end: int(r.end), gap: int(r.gap), mine: int(r.mine) });
+const sums = (r: Record<string, unknown>): EloSums => ({ n_elo: int(r.n_elo), pts: int(r.pts), exp: int(r.exp) });
+export const normSummary = (v: unknown): Summary => {
+  const d = obj(v);
+  const total = obj(d.total);
+  return {
+    recent: d.recent === true,
+    total: exits(total),
+    reps: list(d.reps).map((r) => ({ ...exits(r), ...sums(r), id: str(r.id), name: str(r.name), color: r.color === 'black' ? 'black' : 'white', key_epd: str(r.key_epd) })),
+    branches: list(d.branches).map((r) => ({ ...exits(r), ...sums(r), epd: typeof r.epd === 'string' ? r.epd : null, name: typeof r.name === 'string' ? r.name : null })),
+  };
+};
+export const gamesSummary = (color?: Color, rep?: string) => rpc('games_rep_summary', { p_color: color ?? null, p_rep: rep ?? null }, normSummary);
+
+/** Partidas con Elo a partir de las que se enseña la diferencia: con menos, baila demasiado. */
+export const MIN_PARTIDAS_ELO = 30;
+export interface EloDiff { value: number; tone: 'good' | 'bad' | 'flat' }
+/**
+ * Cuánto Elo rindes de más o de menos respecto a lo esperado, a la decena. null: pocas partidas. Solo lleva
+ * color si supera el margen de la suerte (327 / raíz de n).
+ */
+export function eloDiff({ n_elo: n, pts, exp }: EloSums): EloDiff | null {
+  if (n < MIN_PARTIDAS_ELO) return null;
+  // Con todo ganado o todo perdido la cuenta se va a infinito: se deja a media partida del extremo.
+  const clamp = (p: number) => Math.min(1 - 0.5 / n, Math.max(0.5 / n, p));
+  const elo = (p: number) => 400 * Math.log10(p / (1 - p));
+  const raw = elo(clamp(pts / n)) - elo(exp / n);
+  const value = Math.round(raw / 10) * 10 || 0;
+  return { value, tone: value !== 0 && Math.abs(raw) > 327 / Math.sqrt(n) ? (raw > 0 ? 'good' : 'bad') : 'flat' };
+}
+/** "−40", "+20", "0": con el signo menos de verdad. */
+export const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : '0');
+
+/** Peor diferencia primero; las de pocas partidas al final, la de más partidas antes. */
+export function byElo<T extends EloSums & { games: number; name: string | null }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => {
+    const x = eloDiff(a);
+    const y = eloDiff(b);
+    if (x && y) return x.value - y.value || b.games - a.games;
+    if (x || y) return x ? -1 : 1;
+    return b.games - a.games || (a.name ?? '').localeCompare(b.name ?? '');
+  });
+}
+
+/** La frase de la tarjeta: el trozo más grande de la barra, de cada 10 partidas. Empate: rival, tú, final. */
+export type Frase = { kind: 'gap' | 'mine' | 'end'; of10: number };
+export function fraseSalidas(c: ExitCounts): Frase {
+  const [end, gap, mine] = percentsSumming100([c.end, c.gap, c.mine]);
+  const top = Math.max(gap, mine, end);
+  const kind = gap === top ? 'gap' : mine === top ? 'mine' : 'end';
+  return { kind, of10: Math.round(top / 10) };
+}
 
 /** ¿Lo guardado de las salidas del libro está al día? Si no, hay que pedir refreshGameExits() antes de fiarse de los números. */
 export async function exitsStale(): Promise<boolean> {
@@ -114,8 +168,6 @@ export async function exitsStale(): Promise<boolean> {
 export const MIN_PARTIDAS_EVOLUCION = 30;
 /** Con menos repasos que estos en el periodo mostrado, la gráfica de estudio dice "faltan datos". */
 export const MIN_REPASOS_EVOLUCION = 20;
-/** Con menos partidas que estas la pantalla de partidas enseña el aviso de "pocas partidas". */
-export const MIN_PARTIDAS_PANTALLA = 30;
 
 /** Trimestre o mes de una clave del servidor, para el eje: "2026-12" es Dic, "2026-4" es T4. */
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];

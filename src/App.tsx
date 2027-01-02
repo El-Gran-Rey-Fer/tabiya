@@ -223,6 +223,7 @@ export default function App() {
             onConnect={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} onStats={() => go('stats')} />}
           {route.name === 'reps' && <Library onHome={() => go('home')} onOpen={openRepertoire} onPractice={startPractice} />}
           {route.name === 'stats' && <Stats onTrainAt={(id, epd) => { void openRepertoire(id, 'study', epd); }}
+            onOpenRep={(id) => { void openRepertoire(id, 'stats'); }}
             onAnswerAt={(id, epd, san) => { void openRepertoire(id, undefined, epd, false, san); }}
             onPractice={startPractice}
             onGoReps={() => go('reps')} onGoSettings={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} />}
@@ -536,6 +537,7 @@ function OpenRepertoire({ open, routeMode, onBack, onReload, onPatch, onStudying
   const studying = routeMode === 'study' ? studyOpts : false;
   const stats = routeMode === 'stats';
   const treePath = pathFor({ name: 'rep', id: open.id });
+  const fromStats = (history.state as { prev?: string } | null)?.prev === pathFor({ name: 'stats' });
   const setStudying = (o: { branch?: string; onlyImportant?: boolean }) => { setStudyOpts(o); navigate(pathFor({ name: 'rep', id: open.id, mode: 'study' })); };
   // Se avisa a quien está arriba de si se está estudiando: con una versión nueva, no se recarga en pleno estudio.
   const isStudying = !!studying;
@@ -564,9 +566,12 @@ function OpenRepertoire({ open, routeMode, onBack, onReload, onPatch, onStudying
     return (
       <>
         <div className="rep-header">
-          <button className="with-ico" onClick={onBack}><Icon name="back" />{t('repertorio.misRepertorios')}</button>
+          {/* Quien llegó desde Estadísticas vuelve a ellas (y el botón ya dice dónde está). */}
+          {fromStats
+            ? <button className="with-ico" onClick={() => history.back()}><Icon name="back" />{t('estadisticas.titulo')}</button>
+            : <button className="with-ico" onClick={onBack}><Icon name="back" />{t('repertorio.misRepertorios')}</button>}
           <button className="with-ico" onClick={() => goUp(treePath)} title={t('repertorio.volverArbol', { name: open.name })}><Icon name="tree" />{t('repertorio.verArbol')}</button>
-          <h2>{t('repertorio.estadisticas')}</h2>
+          {!fromStats && <h2>{t('repertorio.estadisticas')}</h2>}
         </div>
         <Stats repertoire={{ id: open.id, rep: open.repertoire }}
           onTrainAt={(_id, epd) => { const branch = buildTree(open.repertoire).canonical.get(epd); setStudying(branch ? { branch } : {}); }}

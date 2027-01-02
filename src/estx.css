@@ -69,6 +69,53 @@
 /* filtro de color, fijo arriba */
 .estx .filtro { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 8px 0; margin: -8px 0; display: flex; }
 
+/* título y pestañas en la misma fila */
+.estx .titulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.estx .titulo .seg.tabs button { flex: none; }
+
+/* cabecera: cómo acaba el libro */
+.estx .panel { background: var(--hero); color: var(--on-hero); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.estx .panel p { margin: 0; }
+.estx .panel .frase { font: 700 1.3rem/1.3 var(--font-title); text-wrap: balance; }
+.estx .tres { display: flex; height: 12px; gap: 3px; border-radius: 6px; overflow: hidden; background: var(--surface-2); }
+.estx .tres .e, .estx .ley i.e, .estx .tri i.e { background: #92b8be; }
+.estx .tres .g, .estx .ley i.g, .estx .tri i.g { background: #cbbd95; }
+.estx .tres .m, .estx .ley i.m { background: #c2564a; }
+.estx .panel .tres { height: 26px; background: none; }
+.estx .panel .tres .m, .estx .tri i.m { background: #e58a7c; }
+.estx .tri { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.estx .tri b { display: block; font: 700 1.9rem/1.1 var(--font-title); font-variant-numeric: tabular-nums; }
+.estx .tri span { display: block; font-size: 0.9rem; font-weight: 600; line-height: 1.25; }
+.estx .tri i, .estx .ley i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.estx .ley { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.82rem; color: var(--muted); }
+
+/* tus repertorios */
+.estx .fichas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.estx button.ficha { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px 12px; align-content: space-between; align-items: start; text-align: left; width: 100%; }
+.estx button.ficha:hover:not(:disabled) { border-color: var(--line-strong); }
+.estx .ficha .tab, .estx .rep-titulo .tab { width: 92px; aspect-ratio: 1; border-radius: 8px; overflow: hidden; }
+.estx .ficha .cg-wrap, .estx .rep-titulo .cg-wrap { width: 100%; height: 100%; }
+.estx .ficha .datos, .estx .rep-titulo .datos { display: grid; gap: 4px; justify-items: start; overflow-wrap: anywhere; min-width: 0; }
+.estx .ficha .nombre { font-weight: 600; }
+.estx .ficha .tres { grid-column: 1 / -1; }
+.estx .elo { font: 700 1.3rem/1.2 var(--font-title); color: var(--muted); white-space: nowrap; }
+.estx .elo.good { color: var(--good); }
+.estx .elo.bad { color: var(--bad); }
+.estx .elo.pocas { font: 500 0.85rem/1.4 var(--font); }
+.estx button.enlace { align-self: flex-start; color: var(--link, var(--chart)); font-weight: 600; padding: 6px 0; }
+.estx .rep-titulo { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 14px; align-items: center; }
+.estx .rep-titulo .tab { width: 128px; }
+.estx .ramas { display: flex; flex-direction: column; gap: 16px; }
+.estx .rama { display: flex; flex-direction: column; gap: 6px; }
+.estx .rama .linea { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.estx .rama .nombre { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+@media (min-width: 900px) {
+  .estx .fichas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .estx .panel { padding: 26px; }
+  .estx .panel .frase { font-size: 1.6rem; }
+  .estx .tri b { font-size: 2.6rem; }
+}
+
 /* dónde pierdes puntos */
 .estx .fugas-tabs { display: flex; }
 .estx .fugas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -127,14 +174,6 @@
 .estx .ph { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; padding: 22px 16px; }
 .estx .ph .t { width: 100%; max-width: 260px; height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .estx .ph .t span { display: block; height: 100%; background: var(--chart); border-radius: 999px; }
-.estx .stat3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: left; }
-.estx .stat3 .num { font-size: 1.35rem; line-height: 1.1; display: block; }
-.estx .stat3 .lab { font-size: 0.74rem; color: var(--muted); line-height: 1.2; display: block; }
-.estx .row2 { display: grid; grid-template-columns: 1fr 5.5rem 3rem; gap: 10px; align-items: center; }
-.estx .row2 .nm { font-weight: 600; overflow-wrap: anywhere; }
-.estx .row2 .t { height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-.estx .row2 .t span { display: block; height: 100%; border-radius: 999px; background: var(--chart); }
-.estx .row2 b { text-align: right; font-variant-numeric: tabular-nums; }
 .estx .estado { min-height: 1.2em; margin: 0; font-size: 0.82rem; color: var(--muted); }
 /* Vacío no ocupa sitio (ni el hueco del flex), pero sigue en la página para los lectores de pantalla. */
 .estx .estado:empty { position: absolute; min-height: 0; }

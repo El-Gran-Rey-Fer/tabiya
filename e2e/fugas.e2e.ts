@@ -43,7 +43,10 @@ async function mock(page: Page, empty = false) {
     // Sin datos de Lichess: una lista vacía no es una respuesta posible y puede tirar la pantalla del árbol.
     if (path === 'rpc/explorer_fetch') return send({ error: 'sin_token' });
     if (path === 'rpc/games_overview') return send({ total_games: 40, global: { games: 40, ac_pct: 78, cob_pct: 72, lle: 8 }, reps: [{ ...rep, games: 40, ac_pct: 78, cob_pct: 72, lle: 8, dep: 10 }] });
-    if (path === 'rpc/games_head') return send({ games: 12, ac_pct: 55, cob_pct: 60, lle: 5 });
+    if (path === 'rpc/games_rep_summary') {
+      const games = req.postData()?.includes('"p_color":"black"') ? 12 : 40;
+      return send({ recent: true, total: { games, end: games, gap: 0, mine: 0 }, reps: [], branches: [] });
+    }
     if (path === 'rpc/games_evolution') return send([]);
     if (path === 'rpc/games_leaks') return send(empty ? { mine: [], gap: [] } : {
       mine: [leak({ epd: AFTER_E5, played: 'Nf3' })],
@@ -74,7 +77,7 @@ test('las dos listas, las pestañas del móvil y el filtro de color', async ({ p
   expect(await sinDesplazamiento(page)).toBe(true);
   await sec.getByRole('group', { name: 'Color' }).getByRole('button', { name: 'Negras' }).click();
   await expect.poll(() => seen.rpc.some((c) => c.startsWith('games_leaks') && c.includes('"p_color":"black"'))).toBe(true);
-  await expect(sec.locator('.kpi.main .num')).toHaveText('55%');
+  await expect(sec.locator('.panel')).toContainText('12 partidas · 3 meses');
 });
 
 test('en el ordenador, las dos listas a la vez', async ({ page }) => {

@@ -43,6 +43,11 @@ reset check_function_bodies;
 \i supabase/migrations/20261320000000_fugas_de_puntos.sql
 -- Se puede repetir.
 \i supabase/migrations/20261320000000_fugas_de_puntos.sql
+-- Cabecera y "Tus repertorios" (20261330) usa además las ramas con nombre.
+create table public.branch_names (repertoire_id uuid, epd text, name text, primary key (repertoire_id, epd));
+alter table public.rep_position_cache add column branch_epd text;
+\i supabase/migrations/20261330000000_resumen_por_repertorio.sql
+\i supabase/migrations/20261330000000_resumen_por_repertorio.sql
 
 -- Una línea del libro: 'S e4 e4b e5 e5w' = posición, jugada, posición, jugada, posición. Las posiciones
 -- acaban en _w o _b (quién mueve).
@@ -156,4 +161,37 @@ select pg_temp.refresh();
 do $$ begin
   assert not exists (select 1 from jsonb_array_elements(pg_temp.leaks()->'gap') g where g->>'played' = 'b4'), 'lo de hace más de 3 meses no cuenta';
   assert (public.games_head('black')->>'games')::int > 0 and (public.games_head('white')->>'games')::int = 0, 'cabecera por color';
+end $$;
+
+-- Cabecera y "Tus repertorios".
+do $$
+declare
+  s jsonb := public.games_rep_summary();
+  n int := (select count(*) from public.games_exit_rows());
+  t jsonb := s->'total';
+  e5 uuid := '00000000-0000-0000-0000-0000000000e5';
+  uno jsonb;
+begin
+  assert (t->>'games')::int = n, 'todas las partidas del periodo: ' || t::text;
+  assert (t->>'end')::int + (t->>'gap')::int + (t->>'mine')::int = n, 'las tres salidas suman el total';
+  assert (t->>'mine_n')::int + (t->>'other_n')::int = n, 'los dos lados de la frase';
+  assert (s->>'recent')::boolean, 'periodo de 3 meses';
+  assert jsonb_array_length(s->'reps') = 5, 'todos los repertorios, también sin partidas';
+  assert (select sum((r->>'games')::int) from jsonb_array_elements(s->'reps') r) <= n, 'ninguna partida cuenta dos veces';
+  assert (select r->>'key_epd' from jsonb_array_elements(s->'reps') r where r->>'id' = e5::text) = 'ex w', 'posición clave en la ficha';
+  assert (public.games_rep_summary('white')->'total'->>'games')::int = 0 and jsonb_array_length(public.games_rep_summary('white')->'reps') = 2, 'filtro de color';
+  uno := public.games_rep_summary(null, e5);
+  assert jsonb_array_length(uno->'reps') = 1 and uno->'total'->>'games' = uno->'reps'->0->>'games', 'dentro de un repertorio, solo sus partidas';
+  assert uno->'reps'->0->>'games' = (select r->>'games' from jsonb_array_elements(s->'reps') r where r->>'id' = e5::text), 'mismas partidas que en su ficha';
+  assert jsonb_array_length(uno->'branches') = 1 and uno->'branches'->0->>'epd' is null, 'sin ramas con nombre, todo es resto';
+end $$;
+
+-- Una rama con nombre: lo que sale dentro de ella va a la rama y lo demás al resto.
+insert into public.branch_names values ('00000000-0000-0000-0000-0000000000e5', 'nx b', 'Nxd4');
+update public.rep_position_cache set branch_epd = 'nx b' where repertoire_id = '00000000-0000-0000-0000-0000000000e5' and epd = 'nx b';
+do $$
+declare uno jsonb := public.games_rep_summary(null, '00000000-0000-0000-0000-0000000000e5');
+begin
+  assert uno->'branches'->0->>'name' = 'Nxd4' and (uno->'branches'->0->>'mine')::int = 5, 'la rama: ' || (uno->'branches')::text;
+  assert (select sum((b->>'games')::int) from jsonb_array_elements(uno->'branches') b) = (uno->'total'->>'games')::int, 'ramas y resto suman el total';
 end $$;

@@ -5,6 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 const R1 = '10000000-0000-0000-0000-000000000001';
 const R2 = '10000000-0000-0000-0000-000000000002';
+const EPD = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq -';
 const KEYS_M = ['2026-09', '2026-10', '2026-11', '2026-12'];
 const KEYS_Q = ['2026-1', '2026-2', '2026-3', '2026-4'];
 const evo = (keys: string[], a: string, b: string) => [null, R1, R2].flatMap((rep) => keys.map((key, i) => ({ rep, key, games: 20, [a]: 60 + i * 5, [b]: 50 + i * 4 })));
@@ -31,9 +32,16 @@ function stubs(over: { total_games?: number; fail?: string } = {}) {
       ],
     }),
     games_evolution: (p) => (p.p_period === 'quarter' ? evo(KEYS_Q, 'ac_pct', 'cob_pct') : evo(KEYS_M, 'ac_pct', 'cob_pct')),
-    games_by_branch: () => [{ rep: R1, rep_name: 'Italiana', epd: 'x', name: 'Italiana principal', games: 40, ac_pct: 83 }],
+    games_rep_summary: () => ({
+      recent: true,
+      total: { games: 100, end: 34, gap: 41, mine: 25 },
+      reps: [
+        { id: R1, name: 'Italiana', color: 'white', key_epd: EPD, games: 60, end: 20, gap: 25, mine: 15, n_elo: 60, pts: 24, exp: 30 },
+        { id: R2, name: 'Caro-Kann', color: 'black', key_epd: EPD, games: 40, end: 14, gap: 16, mine: 10, n_elo: 10, pts: 5, exp: 5 },
+      ],
+      branches: [],
+    }),
     games_leaks: () => ({ mine: [], gap: [] }),
-    games_head: () => ({ games: 60, ac_pct: 85, cob_pct: 78, lle: 11 }),
   };
   return { calls, table, fail: over.fail };
 }
@@ -77,15 +85,16 @@ test('Estudio: cifras, repertorios por color y evolución con cambio a Trimestre
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('Partidas: las tres cifras y dónde pierdes puntos', async ({ page }) => {
+test('Partidas: la cabecera, dónde pierdes puntos y los repertorios', async ({ page }) => {
   await stub(page);
   const sec = await abrir(page);
   await sec.getByRole('button', { name: 'Partidas', exact: true }).click();
-  await expect(sec.locator('.kpi.main .num')).toHaveText('78%', { timeout: 30_000 });
-  await expect(sec.locator('.kpi').nth(1).locator('.num')).toHaveText('72%');
-  await expect(sec.locator('.kpi').nth(2).locator('.num')).toHaveText('8');
+  await expect(sec.locator('.panel .frase')).toHaveText('En 4 de cada 10 partidas, el rival juega algo que no tienes.', { timeout: 30_000 });
+  await expect(sec.locator('.panel .tri b')).toHaveText(['34%', '41%', '25%']);
   await expect(sec.getByRole('heading', { name: 'Dónde pierdes puntos' })).toBeVisible();
-  await expect(sec.locator('article.rep')).toHaveCount(2);
+  await expect(sec.locator('.ficha')).toHaveCount(2);
+  await expect(sec.locator('.ficha').first()).toContainText('\u221270 Elo');
+  await expect(sec.locator('.ficha').nth(1)).toContainText('Pocas partidas');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

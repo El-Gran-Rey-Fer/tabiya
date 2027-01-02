@@ -17,10 +17,11 @@ const TABS: Tab[] = ['partidas', 'estudio'];
  * tu libro). Dentro de un repertorio (`repertoire`) es lo mismo pero solo de ese repertorio. Todo el cálculo
  * está en el servidor; aquí solo se pintan los números que llegan.
  */
-export function Stats({ repertoire, onTrainAt, onAnswerAt, onPractice, onGoReps, onGoSettings }: {
+export function Stats({ repertoire, onTrainAt, onAnswerAt, onOpenRep, onPractice, onGoReps, onGoSettings }: {
   repertoire?: { id: string; rep: Repertoire };
   onTrainAt?: (repertoireId: string, epd: string) => void;
   onAnswerAt?: (repertoireId: string, epd: string, san: string) => void;
+  onOpenRep?: (repertoireId: string) => void;
   onPractice?: (mode: PracticeMode, queue: PracticeItem[], newQueue?: PracticeItem[]) => void;
   onGoReps?: () => void;
   onGoSettings?: () => void;
@@ -49,10 +50,12 @@ export function Stats({ repertoire, onTrainAt, onAnswerAt, onPractice, onGoReps,
 
   return (
     <section className={`estx${fixed ? '' : ' global-stats'}`}>
-      {!fixed && <h1>{t('estadisticas.titulo')}</h1>}
-      <div ref={tabs} onKeyDown={onKey} style={{ display: 'flex' }}>
-        <Seg className="tabs" label={t('estadisticas.pestanas')} value={tab} onChange={setTab}
-          options={TABS.map((k) => ({ value: k, label: t(`est.pestana.${k}`) }))} />
+      <div className={fixed ? undefined : 'titulo'}>
+        {!fixed && <h1>{t('estadisticas.titulo')}</h1>}
+        <div ref={tabs} onKeyDown={onKey} style={{ display: 'flex' }}>
+          <Seg className="tabs" label={t('estadisticas.pestanas')} value={tab} onChange={setTab}
+            options={TABS.map((k) => ({ value: k, label: t(`est.pestana.${k}`) }))} />
+        </div>
       </div>
       {onGames && fill.running && <p className="estado">{t('partidas.preparando', { done: fill.done, total: fill.total })}</p>}
       {onGames && <p className="estado" role="status">{exits.busy ? (exits.progress && exits.progress.total > exits.progress.done ? t('estadisticas.actualizandoSalidasProgreso', exits.progress) : t('estadisticas.actualizandoSalidas')) : ''}</p>}
@@ -63,7 +66,7 @@ export function Stats({ repertoire, onTrainAt, onAnswerAt, onPractice, onGoReps,
       )}
       {tab === 'estudio'
         ? <EstudioPantalla fixedId={fixed} onPractice={onPractice} onGoReps={onGoReps} />
-        : <PartidasPantalla fixed={repertoire} onTrainAt={onTrainAt} onAnswerAt={onAnswerAt} onGoSettings={onGoSettings} exitsTick={exits.tick} />}
+        : <PartidasPantalla fixed={repertoire} onTrainAt={onTrainAt} onAnswerAt={onAnswerAt} onOpenRep={onOpenRep} onGoSettings={onGoSettings} exitsTick={exits.tick} />}
     </section>
   );
 }
