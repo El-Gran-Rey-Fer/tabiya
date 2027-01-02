@@ -1,12 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Hueco, Pocos, Seg, SinDatos, Vacio } from './Primitives';
+import { Hueco, Seg, SinDatos, Vacio } from './Primitives';
 import { EvoBlock, type EvoSeries } from './Evo';
 import { Fugas } from './Fugas';
 import { Cabecera, Ramas, RepTitulo, Repertorios } from './Reps';
 import {
-  MIN_PARTIDAS_EVOLUCION, gamesEvolution, gamesLeaks, gamesOverview, gamesSummary, seriesOf,
-  type Leak, type Period,
+  gamesLeaks, gamesMonths, gamesOverview, gamesSummary, sinSalirte,
+  type Leak,
 } from '../../lib/estadisticasApi';
 import { useLoad } from '../../lib/useLoad';
 import { loadWithRetry } from '../../lib/loadRetry';
@@ -47,17 +47,14 @@ export function PartidasPantalla({ fixed, onTrainAt, onAnswerAt, onOpenRep, onGo
   // Las cargas van de una en una: primero el resumen; cada bloque sigue cuando termina el anterior.
   const over = useLoad('par-over', () => loadWithRetry(gamesOverview), exitsTick);
   const [side, setSide] = useState<Side>('all');
-  const [period, setPeriod] = useState<Period>('month');
-  const [sel, setSel] = useState('global');
   const color: Color | undefined = fixedId ? undefined : side === 'all' ? undefined : side;
-  const reps = useMemo(() => (over.data?.reps ?? []).filter((r) => (fixedId ? r.id === fixedId : !color || r.color === color)), [over.data, fixedId, color]);
 
   const turn1 = !over.loading;
   const summary = useLoad(`par-sum:${color ?? ''}:${fixedId ?? ''}`, () => loadWithRetry(() => gamesSummary(color, fixedId)), exitsTick, turn1);
   const turn2 = turn1 && !summary.loading;
   const leaks = useLoad(`par-fugas:${color ?? ''}:${fixedId ?? ''}`, () => loadWithRetry(() => gamesLeaks(color, fixedId)), exitsTick, turn2);
   const turn3 = turn2 && !leaks.loading;
-  const evo = useLoad(`par-evo:${period}`, () => loadWithRetry(() => gamesEvolution(period)), exitsTick, turn3);
+  const evo = useLoad(`par-mes:${color ?? ''}`, () => loadWithRetry(() => gamesMonths(color)), exitsTick, turn3);
 
   // Sin repertorio: se elige cuál de los que tienen la posición (y la jugada del rival viaja aparte).
   const answerSan = useRef('');
@@ -76,25 +73,19 @@ export function PartidasPantalla({ fixed, onTrainAt, onAnswerAt, onOpenRep, onGo
 
   const mine = fixedId ? summary.data?.reps.find((r) => r.id === fixedId) : undefined;
 
-  const series: EvoSeries[] = [
-    ...(fixedId || color ? [] : [{ id: 'global', name: t('est.global'), ...seriesOf(evo.data ?? [], null) }]),
-    ...reps.map((r) => ({ id: r.id, name: r.name, ...seriesOf(evo.data ?? [], r.id) })),
-  ];
-  const mainId = fixedId ?? sel;
-  const selected = series.some((s) => s.id === mainId) ? mainId : series[0]?.id ?? '';
-  // Con un color, la serie que manda es la del repertorio de ese color con más partidas.
-  const evoRep = fixedId ?? (color ? [...reps].sort((a, b) => b.games - a.games)[0]?.id ?? '' : null);
-  const evoKeys = evo.data ? seriesOf(evo.data, evoRep) : undefined;
-  const evoGames = evoKeys ? evoKeys.games.reduce((n, g) => n + g, 0) : 0;
-  const firstIdx = evoKeys ? evoKeys.games.findIndex((g) => g > 0) : -1;
-  const trimmed = series.map((s) => (firstIdx > 0 ? { ...s, keys: s.keys.slice(firstIdx), a: s.a.slice(firstIdx), b: s.b.slice(firstIdx) } : s));
-  const enough = evoGames >= MIN_PARTIDAS_EVOLUCION && trimmed.some((s) => s.a.filter((v) => v !== null).length >= 2);
+  const months = evo.data;
+  const series: EvoSeries[] = !months ? [] : fixedId
+    ? [{ id: fixedId, name: '', values: sinSalirte(months, fixedId) }]
+    : [
+      { id: 'all', name: t('est.evo.todos'), values: sinSalirte(months, null) },
+      ...(summary.data?.reps ?? []).map((r) => ({ id: r.id, name: r.name, values: sinSalirte(months, r.id) })),
+    ];
 
   return (
     <>
       {!fixedId && (
         <div className="filtro">
-          <Seg label={t('est.color')} value={side} onChange={(v) => { setSide(v); setSel('global'); }}
+          <Seg label={t('est.color')} value={side} onChange={setSide}
             options={[{ value: 'all', label: t('est.todas') }, { value: 'white', label: t('color.white') }, { value: 'black', label: t('color.black') }]} />
         </div>
       )}
@@ -120,14 +111,8 @@ export function PartidasPantalla({ fixed, onTrainAt, onAnswerAt, onOpenRep, onGo
 
       {fixedId && summary.data && <Ramas branches={summary.data.branches} />}
 
-      {evo.loading ? <Hueco h={420} /> : evo.error || !evo.data ? <BloqueError onRetry={evo.retry} /> : !enough ? (
-        <section aria-labelledby="h-ss">
-          <div className="head"><h2 id="h-ss">{t('est.tuEvolucion')}</h2></div>
-          <Pocos text={t('est.faltanDatos')} done={evoGames} of={MIN_PARTIDAS_EVOLUCION} count={t('est.dePartidas', { done: evoGames, of: MIN_PARTIDAS_EVOLUCION })} />
-        </section>
-      ) : (
-        <EvoBlock id="ss" title={t('est.tuEvolucion')} nameA={t('est.aciertos')} nameB={t('est.coberturaCorta')} period={period} onPeriod={setPeriod}
-          series={trimmed} selected={selected} onSelect={setSel} hideList={!!fixedId} />
+      {evo.loading ? <Hueco h={300} /> : evo.error || !evo.data ? <BloqueError onRetry={evo.retry} /> : (
+        <EvoBlock id="ss" title={t('est.evo.sinSalirte')} keys={evo.data.keys} series={series} unit="%" empty={t('est.faltanDatos')} />
       )}
     </>
   );

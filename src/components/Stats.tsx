@@ -7,7 +7,6 @@ import { useExitsFresh } from '../lib/useExitsFresh';
 import { EstudioPantalla } from './estx/EstudioPantalla';
 import { PartidasPantalla } from './estx/PartidasPantalla';
 import { Seg } from './estx/Primitives';
-import type { PracticeItem, PracticeMode } from './Today';
 
 type Tab = 'estudio' | 'partidas';
 const TABS: Tab[] = ['partidas', 'estudio'];
@@ -17,12 +16,11 @@ const TABS: Tab[] = ['partidas', 'estudio'];
  * tu libro). Dentro de un repertorio (`repertoire`) es lo mismo pero solo de ese repertorio. Todo el cálculo
  * está en el servidor; aquí solo se pintan los números que llegan.
  */
-export function Stats({ repertoire, onTrainAt, onAnswerAt, onOpenRep, onPractice, onGoReps, onGoSettings }: {
+export function Stats({ repertoire, onTrainAt, onAnswerAt, onOpenRep, onGoReps, onGoSettings }: {
   repertoire?: { id: string; rep: Repertoire };
   onTrainAt?: (repertoireId: string, epd: string) => void;
   onAnswerAt?: (repertoireId: string, epd: string, san: string) => void;
   onOpenRep?: (repertoireId: string) => void;
-  onPractice?: (mode: PracticeMode, queue: PracticeItem[], newQueue?: PracticeItem[]) => void;
   onGoReps?: () => void;
   onGoSettings?: () => void;
 }) {
@@ -65,7 +63,7 @@ export function Stats({ repertoire, onTrainAt, onAnswerAt, onOpenRep, onPractice
         <p className="error" role="alert">{exits.error} <button type="button" className="link" onClick={exits.recheck}>{t('estadisticas.reintentarSalidas')}</button></p>
       )}
       {tab === 'estudio'
-        ? <EstudioPantalla fixedId={fixed} onPractice={onPractice} onGoReps={onGoReps} />
+        ? <EstudioPantalla fixedId={fixed} onGoReps={onGoReps} />
         : <PartidasPantalla fixed={repertoire} onTrainAt={onTrainAt} onAnswerAt={onAnswerAt} onOpenRep={onOpenRep} onGoSettings={onGoSettings} exitsTick={exits.tick} />}
     </section>
   );

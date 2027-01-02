@@ -215,17 +215,17 @@ export default function App() {
           {stale && <p className="error stale">{stale} <button className="link" onClick={() => setStale(null)}>{t('comun.cerrar')}</button></p>}
           <ErrorBoundary key={route.name + (route.name === 'rep' ? route.id : '') + (route.name === 'practice' ? route.mode : '')} message={t('errores.pantalla')} action={t('errores.volverInicio')} onReset={() => go('home')}>
           {showPractice && practice && (
-            <Practice key={practice.mode + practice.queue.map((q) => q.id).join()} mode={practice.mode} queue={practice.queue}
+            <Practice key={practice.mode + practice.queue.map((q) => q.id + (q.ask?.join() ?? '')).join()} mode={practice.mode} queue={practice.queue}
               onExit={() => goBack(HOME_PATH)}
+              onMore={(queue) => setPractice({ mode: 'due', queue, newQueue: practice.newQueue })}
               onLearnNew={practice.newQueue?.length ? () => { setPractice({ mode: 'new', queue: practice.newQueue! }); navigate(pathFor({ name: 'practice', mode: 'new' }), true); } : undefined} />
           )}
           {route.name === 'home' && <Today uid={session.user.id} onOpen={openRepertoire} onTrain={(id, epd) => { void openRepertoire(id, 'study', epd); }} onPractice={startPractice} onGetMore={() => go('more')}
-            onConnect={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} onStats={() => go('stats')} />}
+            onConnect={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} onStats={() => go('stats')} onReps={() => go('reps')} />}
           {route.name === 'reps' && <Library onHome={() => go('home')} onOpen={openRepertoire} onPractice={startPractice} />}
           {route.name === 'stats' && <Stats onTrainAt={(id, epd) => { void openRepertoire(id, 'study', epd); }}
             onOpenRep={(id) => { void openRepertoire(id, 'stats'); }}
             onAnswerAt={(id, epd, san) => { void openRepertoire(id, undefined, epd, false, san); }}
-            onPractice={startPractice}
             onGoReps={() => go('reps')} onGoSettings={() => navigate(pathFor({ name: 'settings', tab: 'partidas' }))} />}
           {route.name === 'get-more' && <GetMore />}
           {route.name === 'settings' && <Settings session={session} tab={route.tab ?? 'general'} onFeedback={() => setFeedback(true)} />}

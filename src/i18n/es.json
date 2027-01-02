@@ -221,7 +221,27 @@
     "nuevas_one": "{{count}} jugada nueva por aprender",
     "nuevas_other": "{{count}} jugadas nuevas por aprender",
     "practicar": "Practicar",
-    "aprenderNuevas": "Aprender nuevas"
+    "aprenderNuevas": "Aprender nuevas",
+    "paraHoy_one": "posición para hoy",
+    "paraHoy_other": "posiciones para hoy",
+    "hecho": "Hecho por hoy",
+    "otras_one": "Otra más",
+    "otras_other": "Otras {{count}}",
+    "empezar": "Empezar",
+    "tipo": {
+      "fail_one": "{{count}} que fallas",
+      "fail_other": "{{count}} que fallas",
+      "frequent_one": "{{count}} frecuente",
+      "frequent_other": "{{count}} frecuentes",
+      "pending_one": "{{count}} pendiente",
+      "pending_other": "{{count}} pendientes"
+    },
+    "tusRepertorios": "Tus repertorios",
+    "repPorRepasar_one": "{{count}} por repasar",
+    "repPorRepasar_other": "{{count}} por repasar",
+    "repNuevas_one": "{{count}} por aprender",
+    "repNuevas_other": "{{count}} por aprender",
+    "repAlDia": "Al día"
   },
   "practica": {
     "practicarTodo": "Practicar todo",
@@ -231,7 +251,9 @@
     "sinNuevas": "No quedan jugadas nuevas",
     "alDiaNota": "Has repasado todo lo que tocaba hoy en tus repertorios.",
     "sinNuevasNota": "Has visto todas las posiciones nuevas hasta la profundidad elegida.",
-    "volverHoy": "Volver"
+    "volverHoy": "Volver",
+    "sesion": "Sesión de hoy",
+    "volverInicio": "Volver a Inicio"
   },
   "colorMin": {
     "white": "blancas",
@@ -479,7 +501,7 @@
     "aprendiendo": "Aprendiendo",
     "aprendidas": "Aprendidas",
     "sinVer": "Sin ver",
-    "sesion": "Esta sesión: {{ok}} aciertos · {{fail}} fallos"
+    "sesion": "{{done}} de {{total}}"
   },
   "ritmo": {
     "bullet": "Bala",
@@ -754,32 +776,12 @@
     "reintentar": "Reintentar",
     "noCargaBloque": "Este bloque no se ha podido cargar.",
     "resumen": "Resumen",
-    "dominado": "Dominado",
-    "dominadoMin": "dominado",
-    "retencion": "Retención",
-    "porRepasar": "por repasar",
-    "nuevas": "nuevas",
-    "repasarHoy": "Repasar hoy",
-    "aprenderNuevas": "Aprender nuevas",
-    "porRepertorio": "Por repertorio",
     "color": "Color",
-    "jugadas_one": "{{count}} jugada",
-    "jugadas_other": "{{count}} jugadas",
     "barraAria": "{{a}} aprendidas, {{l}} aprendiendo, {{n}} sin empezar",
     "aprendidas": "Aprendidas",
-    "aprendiendo": "En aprendizaje",
+    "aprendiendo": "Aprendiendo",
     "sinEmpezar": "Sin empezar",
-    "tuDominio": "Tu dominio",
-    "tuEvolucion": "Tu evolución",
-    "periodo": "Periodo",
-    "mes": "Mes",
-    "trimestre": "Trimestre",
-    "global": "Global",
-    "desde": "{{delta}} desde {{desde}}",
-    "sinPuntos": "Aún no hay datos de este repertorio.",
-    "faltanDatos": "Faltan datos para ver tu evolución",
-    "deRepasos": "{{done}} de {{of}} repasos",
-    "dePartidas": "{{done}} de {{of}} partidas",
+    "faltanDatos": "Faltan datos",
     "porRama": "Por rama",
     "sinRamas": "Aún no hay jugadas que estudiar en estas ramas",
     "pctDominado": "{{pct}}% dominado",
@@ -789,8 +791,6 @@
     "crearRepertorio": "Crear repertorio",
     "sinPartidas": "Aún no hay partidas",
     "importarPartidas": "Importar partidas",
-    "aciertos": "Aciertos en libro",
-    "coberturaCorta": "Cobertura",
     "nPartidas_one": "{{count}} partida",
     "nPartidas_other": "{{count}} partidas",
     "sinSalidas": "Sin salidas aún",
@@ -837,6 +837,20 @@
       "pocas": "Pocas partidas",
       "ver": "Ver los {{count}}",
       "resto": "Resto"
+    },
+    "evo": {
+      "sinSalirte": "Partidas sin salirte tú",
+      "todos": "Todos",
+      "comparar": "Comparar",
+      "serie": "Repertorio"
+    },
+    "estudio": {
+      "deAprendidas_one": "de {{total}} jugada aprendida",
+      "deAprendidas_other": "de {{total}} jugadas aprendidas",
+      "aciertosRepaso": "de aciertos al repasar",
+      "de": "{{a}} de {{total}}",
+      "aciertos": "{{pct}}% de aciertos",
+      "porMes": "Jugadas aprendidas"
     }
   },
   "legal": {

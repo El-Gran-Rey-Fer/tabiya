@@ -105,7 +105,7 @@ async function expectStatsWork(page: Page, root: string, errors: string[], conso
   const sec = page.locator(root);
   // Estadísticas se abre en Partidas: primero se mira Estudio.
   await sec.getByRole('button', { name: 'Estudio', exact: true }).click();
-  const ok = await sec.locator('h2#h-erep, .empty:visible').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  const ok = await sec.locator('h2#h-erep, h2#h-erama, .empty:visible').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
   const shown = (await sec.innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ');
   expect(ok, `Estudio no termina de cargar. Se ve: «${shown}». Errores: ${[...errors, ...consoleErrors].join(' | ')}`).toBe(true);
   await sec.getByRole('button', { name: 'Partidas', exact: true }).click();
@@ -227,7 +227,7 @@ for (const width of [412, 360]) test(`en el móvil (${width} px), ajustes (con l
   await openFirstRepertoire(page);
   await page.locator('.app button:visible', { hasText: 'Estadísticas' }).first().click();
   await page.locator('section.estx').getByRole('button', { name: 'Estudio', exact: true }).click();
-  await expect(page.locator('section.estx h2#h-erep, section.estx .empty:visible').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('section.estx h2#h-erama, section.estx .empty:visible').first()).toBeVisible({ timeout: 30_000 });
   await expectNoSideScroll(page, 'Estadísticas del repertorio, estudio');
   await page.locator('section.estx').getByRole('button', { name: 'Partidas', exact: true }).click();
   await expect(page.locator('section.estx h2#h-fugas, section.estx .empty:visible').first()).toBeVisible({ timeout: 30_000 });

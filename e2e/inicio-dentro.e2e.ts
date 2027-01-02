@@ -5,7 +5,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'content-range' };
 
 /** Una cuenta inventada: lo que se añade o se guarda se recuerda mientras dura la prueba. */
-async function mockAccount(page: Page, veteran = false, mistakes: Record<string, unknown>[] = []) {
+async function mockAccount(page: Page, veteran = false, mistakes: Record<string, unknown>[] = [], session: Record<string, unknown> = { done: 0, items: [] }) {
   const db = {
     reps: veteran ? [{ id: 'rep-1', name: 'Italiana', color: 'black' }] : [] as { id: string; name: string; color: string }[],
     moves: [] as Record<string, unknown>[],
@@ -41,6 +41,7 @@ async function mockAccount(page: Page, veteran = false, mistakes: Record<string,
     if (path === 'player_accounts') return send(db.accounts);
     if (path === 'rpc/games_page') return send({ total: 0, sum: {}, rows: [] });
     if (path === 'rpc/recent_mistakes') return send(mistakes);
+    if (path === 'rpc/today_session') return send(session);
     if (path === 'rpc/exits_stale') return send(false);
     if (path === 'user_settings') return send([{ data: db.settings }]);
     if (path === 'rpc/set_user_setting') {
@@ -142,4 +143,70 @@ test('las jugadas de las tarjetas siguen la notación de Ajustes, también con f
   db.settings['tabiya-notacion'] = 'fig';
   await page.goto('/home');
   await expect(page.locator('.mistake')).toContainText('Jugaste 4.♘c3');
+});
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
+const item = (epd: string, kind: string) => ({ epd, kind, reps: ['rep-1'] });
+
+test('sesión de hoy: menos de 20, tus errores debajo y el avance de la sesión', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const db = await mockAccount(page, true, [error(ITALIANA, 4, true)], { done: 0, items: [item(START, 'fail'), item('x', 'frequent'), item('y', 'pending'), item('z', 'pending')] });
+  db.reps[0].color = 'white';
+  db.moves.push({ repertoire_id: 'rep-1', from_epd: START, uci: 'e2e4', san: 'e4', to_epd: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -', ours: true, priority: 1, important: false, no_study: false });
+  await page.goto('/home');
+  await expect(page.locator('.hero-num')).toHaveText('4');
+  await expect(page.locator('.hero-sub')).toHaveText('1 que fallas · 1 frecuente · 2 pendientes');
+  await expect(page.getByRole('heading', { name: 'Tus errores más repetidos' })).toBeVisible();
+  await expect(page.locator('.mistake')).toContainText('4 veces');
+  await expect(page.locator('.ficha')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await expect(page).toHaveURL(/\/practice\/due$/);
+  await expect(page.locator('.study-top')).toContainText('0 de 4');
+});
+
+test('sesión de hoy: sin partidas, con 20 hechas dice "Hecho por hoy" y ofrece otras', async ({ page }) => {
+  await mockAccount(page, true, [], { done: 20, items: Array.from({ length: 20 }, (_, i) => item(`p${i}`, 'pending')) });
+  await page.goto('/home');
+  await expect(page.locator('.hero')).toContainText('Hecho por hoy');
+  await expect(page.getByRole('button', { name: 'Otras 20' })).toBeEnabled();
+  await expect(page.locator('.mistake')).toHaveCount(0);
+  // Sin fallos, Inicio no se queda vacío: tus repertorios.
+  await expect(page.getByRole('heading', { name: 'Tus repertorios' })).toBeVisible();
+  await expect(page.locator('.ficha')).toContainText('Italiana');
+});
+
+test('sesión de hoy: al responder avanza y al acabar ofrece volver', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const session = { done: 0, items: [item(START, 'pending')] };
+  const db = await mockAccount(page, true, [], session);
+  db.reps[0].color = 'white';
+  db.moves.push({ repertoire_id: 'rep-1', from_epd: START, uci: 'e2e4', san: 'e4', to_epd: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -', ours: true, priority: 1, important: false, no_study: false });
+  await page.goto('/home');
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await expect(page.locator('.study-top')).toContainText('0 de 1');
+  const board = page.locator('cg-board').first();
+  await expect(board).toBeVisible();
+  const { width } = (await board.boundingBox())!;
+  const square = (file: number, rank: number) => ({ position: { x: ((file + 0.5) * width) / 8, y: ((8 - rank + 0.5) * width) / 8 } });
+  session.items = [];
+  await expect(async () => {
+    await board.click(square(4, 2));
+    await board.click(square(4, 4));
+    await expect(page.getByRole('heading', { name: 'Hecho por hoy' })).toBeVisible({ timeout: 3000 });
+  }).toPass();
+  await page.getByRole('button', { name: 'Volver a Inicio' }).click();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.locator('.hero')).toContainText('Lo tienes todo al día');
+});
+
+test('sin errores y nada por repasar salen tus repertorios y se abren', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAccount(page, true, [], { done: 0, items: [] });
+  await page.goto('/home');
+  await expect(page.locator('.hero')).toContainText('Lo tienes todo al día');
+  await expect(page.locator('.ficha cg-board')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  await page.locator('.ficha').click();
+  await expect(page).toHaveURL(/\/(practice\/new|repertoires\/rep-1)$/);
 });

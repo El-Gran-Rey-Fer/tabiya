@@ -61,8 +61,8 @@ export function Cabecera({ total, recent }: { total: SummaryTotal; recent: boole
   );
 }
 
-const Tablero = ({ rep }: { rep: SummaryRep }) => <span className="tab"><StaticBoard fen={epdToFen(rep.key_epd)} orientation={rep.color} /></span>;
-const Lado = ({ color }: { color: 'white' | 'black' }) => {
+export const Tablero = ({ epd, color }: { epd: string; color: 'white' | 'black' }) => <span className="tab">{epd && <StaticBoard fen={epdToFen(epd)} orientation={color} />}</span>;
+export const Lado = ({ color }: { color: 'white' | 'black' }) => {
   const { t } = useTranslation();
   return <span className={`badge ${color}`}>{t(`color.${color}`)}</span>;
 };
@@ -78,7 +78,7 @@ export function Repertorios({ reps, total, onOpen }: { reps: SummaryRep[]; total
       <div className="fichas">
         {(all ? sorted : sorted.slice(0, VISIBLES)).map((r) => (
           <button key={r.id} type="button" className="card ficha" onClick={() => onOpen(r.id)}>
-            <Tablero rep={r} />
+            <Tablero epd={r.key_epd} color={r.color} />
             <span className="datos">
               <span className="nombre">{r.name}</span>
               <Lado color={r.color} />
@@ -103,7 +103,7 @@ export function Repertorios({ reps, total, onOpen }: { reps: SummaryRep[]; total
 export function RepTitulo({ rep }: { rep: SummaryRep }) {
   return (
     <div className="rep-titulo">
-      <Tablero rep={rep} />
+      <Tablero epd={rep.key_epd} color={rep.color} />
       <div className="datos">
         <h2>{rep.name}</h2>
         <Lado color={rep.color} />

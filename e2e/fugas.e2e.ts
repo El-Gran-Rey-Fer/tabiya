@@ -47,7 +47,7 @@ async function mock(page: Page, empty = false) {
       const games = req.postData()?.includes('"p_color":"black"') ? 12 : 40;
       return send({ recent: true, total: { games, end: games, gap: 0, mine: 0 }, reps: [], branches: [] });
     }
-    if (path === 'rpc/games_evolution') return send([]);
+    if (path === 'rpc/games_months') return send({ keys: [], rows: [] });
     if (path === 'rpc/games_leaks') return send(empty ? { mine: [], gap: [] } : {
       mine: [leak({ epd: AFTER_E5, played: 'Nf3' })],
       gap: [leak({ epd: AFTER_E5, played: 'd3' }), leak({ rep: null, rep_name: null, epd: START, ply: 1, played: 'f4', win: 2, draw: 0, loss: 3, games: 5 })],

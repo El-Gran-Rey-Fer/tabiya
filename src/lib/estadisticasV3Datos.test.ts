@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Chess } from 'chessops/chess';
 import { parseSan } from 'chessops/san';
 import {
-  delta, normGamesOverview, normLeaks, normStudyEvolution, normStudyOverview, periodLabel, seriesOf, trimLeading,
+  aprendidasPorMes, monthLabel, normGamesMonths, normGamesOverview, normLeaks, normStudyMonths, normStudyOverview, sinSalirte,
 } from './estadisticasApi';
 import { gapMove } from './gapMove';
 import { epd, INITIAL_EPD } from './repertoire';
@@ -15,12 +15,10 @@ describe('lo que llega del servidor', () => {
     expect(o.reps[0]).toMatchObject({ color: 'black', cob_pct: null, lle: null, dep: 3 });
     expect(normGamesOverview(null).total_games).toBe(0);
   });
-  it('study_overview y la evolución', () => {
+  it('study_overview', () => {
     const o = normStudyOverview({ global: { total: 10, learned: 4, learning: 2, new: 4, due: 1, ret_n: 3, ret_pct: null }, reps: [{ id: 'r', name: 'R', color: 'white', total: 10 }] });
     expect(o.global.ret_pct).toBeNull();
     expect(o.reps[0].learned).toBe(0);
-    const e = normStudyEvolution([{ rep: null, key: '2026-12', dom_pct: 50, ret_n: 9, ret_pct: null }]);
-    expect(e[0]).toEqual({ rep: null, key: '2026-12', games: 9, a: 50, b: null });
   });
   it('fugas: sin repertorio es null y sin datos son dos listas vacías', () => {
     expect(normLeaks(null)).toEqual({ mine: [], gap: [] });
@@ -29,26 +27,19 @@ describe('lo que llega del servidor', () => {
   });
 });
 
-describe('series', () => {
-  const rows = [
-    { rep: null, key: '2026-11', games: 1, a: 60, b: 50 }, { rep: null, key: '2026-10', games: 0, a: null, b: null },
-    { rep: 'r', key: '2026-11', games: 1, a: 10, b: 20 },
-  ];
-  it('ordena por periodo y separa por repertorio', () => {
-    const s = seriesOf(rows, null);
-    expect(s.keys).toEqual(['2026-10', '2026-11']);
-    expect(s.a).toEqual([null, 60]);
-    expect(seriesOf(rows, 'r').a).toEqual([10]);
+describe('evolución por mes', () => {
+  const keys = ['2026-11', '2026-12', '2027-01'];
+  it('un mes con menos de 5 partidas no tiene punto', () => {
+    const m = normGamesMonths({ keys, rows: [{ rep: null, key: '2026-11', games: 4, ok: 4 }, { rep: null, key: '2027-01', games: 6, ok: 4 }, { rep: 'r', key: '2027-01', games: 5, ok: 5 }] });
+    expect(sinSalirte(m, null)).toEqual([null, null, 67]);
+    expect(sinSalirte(m, 'r')).toEqual([null, null, 100]);
+    expect(normGamesMonths(null)).toEqual({ keys: [], rows: [] });
   });
-  it('quita los periodos vacíos del principio y calcula el cambio', () => {
-    expect(trimLeading([{ a: null }, { a: 3 }, { a: null }, { a: 5 }]).length).toBe(3);
-    expect(delta([null, 60, null, 70])).toBe(10);
-    expect(delta([null, 60])).toBeNull();
+  it('las aprendidas van en número y sin fila son 0', () => {
+    const m = normStudyMonths({ keys, rows: [{ rep: null, key: '2026-12', learned: 3 }] });
+    expect(aprendidasPorMes(m, null)).toEqual([0, 3, 0]);
   });
-  it('etiquetas del eje', () => {
-    expect(periodLabel('2026-12', 'month')).toBe('Dic');
-    expect(periodLabel('2026-4', 'quarter')).toBe('T4');
-  });
+  it('etiquetas del eje', () => expect(monthLabel('2026-12')).toBe('Dic'));
 });
 
 describe('jugada del rival que falta', () => {
