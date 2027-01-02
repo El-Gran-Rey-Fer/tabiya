@@ -2,7 +2,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { numeroDePr } from './src/lib/versionPr'
+import { numeroDePr } from './src/lib/versionPr.js'
 
 // Entrada automática con la cuenta de prueba, solo en las vistas previas de Vercel.
 // Las variables no llevan el prefijo VITE_, así que Vite nunca las mete en el
