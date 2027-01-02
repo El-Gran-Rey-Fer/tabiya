@@ -4,7 +4,7 @@ import { Icon } from './Icon';
 import { StaticBoard } from './MiniBoard';
 import { useOpenAt } from './PickRepertoire';
 import { moveLabel } from './Cuentas';
-import { loadMistakes, type Mistake } from '../lib/mistakes';
+import { loadMistakes, todayMistakes, type Mistake } from '../lib/mistakes';
 import { epdToFen, type RepertoireSummary } from '../lib/store';
 import { fecha } from '../i18n';
 
@@ -39,8 +39,9 @@ export function Mistakes({ reps, tick, onTrain, onSeeAll, none }: {
   }, [tick]);
 
   if (!list) return null;
-  if (!list.length) return none;
-  const repeated = list[0].repeated;
+  const shown = todayMistakes(list);
+  if (!shown.length) return none;
+  const repeated = shown[0].repeated;
 
   return (
     <section className="today-section mistakes">
@@ -50,8 +51,9 @@ export function Mistakes({ reps, tick, onTrain, onSeeAll, none }: {
       </div>
       {repeated && <p className="muted">{t('errores_inicio.mes')}</p>}
       <div className="mistake-list">
-        {list.map((m) => (
-          <article key={m.epd + m.color} className="mistake">
+        {shown.map((m) => (
+          <article key={m.epd + m.color} className={m.done ? 'mistake done' : 'mistake'}>
+            {m.done && <span className="hecho" role="img" aria-label={t('errores_inicio.acertado')}><Icon name="check" /></span>}
             <div className="tab"><StaticBoard fen={epdToFen(m.epd)} orientation={m.color} arrows={[{ san: m.played, brush: 'red' }]} /></div>
             <div className="datos">
               <span className="veces">{t('errores_inicio.veces', { count: m.times })}</span>
