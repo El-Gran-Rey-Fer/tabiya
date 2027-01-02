@@ -2,6 +2,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { numeroDePr } from './src/lib/versionPr.js'
 
 // Entrada automática con la cuenta de prueba, solo en las vistas previas de Vercel.
 // Las variables no llevan el prefijo VITE_, así que Vite nunca las mete en el
@@ -15,8 +16,8 @@ const testLogin =
 
 // Versión visible en Ajustes y que va con cada comentario.
 // En producción, el número de la última PR mergeada (el commit de squash
-// acaba en "(#38)") -> "v0.38". En las vistas previas, el número de su PR (v0.87), o la rama si no lo hay. En local, "local".
-const pr = env.VERCEL_GIT_COMMIT_MESSAGE?.split('\n')[0].match(/\(#(\d+)\)\s*$/)?.[1]
+// acaba en "(#38)" o "(PR 38)") -> "v0.38". En las vistas previas, el número de su PR (v0.87), o la rama si no lo hay. En local, "local".
+const pr = env.VERCEL_GIT_COMMIT_MESSAGE ? numeroDePr(env.VERCEL_GIT_COMMIT_MESSAGE) : undefined
 const sha = env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7)
 const version =
   env.VERCEL_ENV === 'production' && pr ? `v0.${pr}`
