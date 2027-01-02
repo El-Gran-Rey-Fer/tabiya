@@ -89,7 +89,7 @@ test('Partidas: la cabecera, dónde pierdes puntos y los repertorios', async ({ 
   await stub(page);
   const sec = await abrir(page);
   await sec.getByRole('button', { name: 'Partidas', exact: true }).click();
-  await expect(sec.locator('.panel .frase')).toHaveText('Si te sales tú: 40% de los puntos. Si no: 60%.', { timeout: 30_000 });
+  await expect(sec.locator('.panel .frase')).toHaveText('En 4 de cada 10 partidas, el rival juega algo que no tienes.', { timeout: 30_000 });
   await expect(sec.locator('.panel .tri b')).toHaveText(['34%', '41%', '25%']);
   await expect(sec.getByRole('heading', { name: 'Dónde pierdes puntos' })).toBeVisible();
   await expect(sec.locator('.ficha')).toHaveCount(2);
