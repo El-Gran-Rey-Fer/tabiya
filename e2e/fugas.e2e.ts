@@ -45,7 +45,7 @@ async function mock(page: Page, empty = false) {
     if (path === 'rpc/games_overview') return send({ total_games: 40, global: { games: 40, ac_pct: 78, cob_pct: 72, lle: 8 }, reps: [{ ...rep, games: 40, ac_pct: 78, cob_pct: 72, lle: 8, dep: 10 }] });
     if (path === 'rpc/games_rep_summary') {
       const games = req.postData()?.includes('"p_color":"black"') ? 12 : 40;
-      return send({ recent: true, total: { games, end: games, gap: 0, mine: 0, mine_n: 0, mine_pts: 0, other_n: games, other_pts: 6 }, reps: [], branches: [] });
+      return send({ recent: true, total: { games, end: games, gap: 0, mine: 0 }, reps: [], branches: [] });
     }
     if (path === 'rpc/games_evolution') return send([]);
     if (path === 'rpc/games_leaks') return send(empty ? { mine: [], gap: [] } : {

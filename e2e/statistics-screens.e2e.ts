@@ -34,7 +34,7 @@ function stubs(over: { total_games?: number; fail?: string } = {}) {
     games_evolution: (p) => (p.p_period === 'quarter' ? evo(KEYS_Q, 'ac_pct', 'cob_pct') : evo(KEYS_M, 'ac_pct', 'cob_pct')),
     games_rep_summary: () => ({
       recent: true,
-      total: { games: 100, end: 34, gap: 41, mine: 25, mine_n: 25, mine_pts: 10, other_n: 75, other_pts: 45 },
+      total: { games: 100, end: 34, gap: 41, mine: 25 },
       reps: [
         { id: R1, name: 'Italiana', color: 'white', key_epd: EPD, games: 60, end: 20, gap: 25, mine: 15, n_elo: 60, pts: 24, exp: 30 },
         { id: R2, name: 'Caro-Kann', color: 'black', key_epd: EPD, games: 40, end: 14, gap: 16, mine: 10, n_elo: 10, pts: 5, exp: 5 },

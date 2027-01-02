@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { supabase } from './supabase';
 import { cached } from './store';
 import type { Color } from './repertoire';
+import { percentsSumming100 } from './stats';
 
 function db() {
   if (!supabase) throw new Error(t('errores.sinSupabase'));
@@ -95,7 +96,7 @@ export const gamesLeaks = (color?: Color, rep?: string) => rpc('games_leaks', { 
 export interface ExitCounts { games: number; end: number; gap: number; mine: number }
 /** Lo que hace falta para la diferencia en Elo: partidas con resultado y los dos Elos, sus puntos y los esperados. */
 export interface EloSums { n_elo: number; pts: number; exp: number }
-export interface SummaryTotal extends ExitCounts { mine_n: number; mine_pts: number; other_n: number; other_pts: number }
+export type SummaryTotal = ExitCounts;
 export interface SummaryRep extends ExitCounts, EloSums { id: string; name: string; color: Color; key_epd: string }
 /** Una rama de un repertorio; epd null es el resto. */
 export interface SummaryBranch extends ExitCounts, EloSums { epd: string | null; name: string | null }
@@ -107,7 +108,7 @@ export const normSummary = (v: unknown): Summary => {
   const total = obj(d.total);
   return {
     recent: d.recent === true,
-    total: { ...exits(total), mine_n: int(total.mine_n), mine_pts: int(total.mine_pts), other_n: int(total.other_n), other_pts: int(total.other_pts) },
+    total: exits(total),
     reps: list(d.reps).map((r) => ({ ...exits(r), ...sums(r), id: str(r.id), name: str(r.name), color: r.color === 'black' ? 'black' : 'white', key_epd: str(r.key_epd) })),
     branches: list(d.branches).map((r) => ({ ...exits(r), ...sums(r), epd: typeof r.epd === 'string' ? r.epd : null, name: typeof r.name === 'string' ? r.name : null })),
   };
@@ -144,17 +145,13 @@ export function byElo<T extends EloSums & { games: number; name: string | null }
   });
 }
 
-/** Partidas a cada lado a partir de las que se comparan los puntos. */
-export const MIN_PARTIDAS_FRASE = 20;
-export type Frase = { kind: 'compare'; mine: number; other: number } | { kind: 'often'; of10: number };
-/** La frase de la tarjeta: comparar puntos solo si hay partidas suficientes y salirte tú se nota (10 o más). */
-export function fraseSalidas(t: SummaryTotal): Frase {
-  if (t.mine_n >= MIN_PARTIDAS_FRASE && t.other_n >= MIN_PARTIDAS_FRASE) {
-    const mine = Math.round((100 * t.mine_pts) / t.mine_n);
-    const other = Math.round((100 * t.other_pts) / t.other_n);
-    if (other - mine >= 10) return { kind: 'compare', mine, other };
-  }
-  return { kind: 'often', of10: t.games ? Math.round((10 * t.mine) / t.games) : 0 };
+/** La frase de la tarjeta: el trozo más grande de la barra, de cada 10 partidas. Empate: rival, tú, final. */
+export type Frase = { kind: 'gap' | 'mine' | 'end'; of10: number };
+export function fraseSalidas(c: ExitCounts): Frase {
+  const [end, gap, mine] = percentsSumming100([c.end, c.gap, c.mine]);
+  const top = Math.max(gap, mine, end);
+  const kind = gap === top ? 'gap' : mine === top ? 'mine' : 'end';
+  return { kind, of10: Math.round(top / 10) };
 }
 
 /** ¿Lo guardado de las salidas del libro está al día? Si no, hay que pedir refreshGameExits() antes de fiarse de los números. */

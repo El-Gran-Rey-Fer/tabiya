@@ -27,7 +27,7 @@ async function mock(page: Page) {
       const one = /"p_rep":"([^"]+)"/.exec(req.postData() ?? '')?.[1];
       return send({
         recent: true,
-        total: { games: one ? 40 : 160, end: 56, gap: 64, mine: 40, mine_n: 10, mine_pts: 4, other_n: 30, other_pts: 18 },
+        total: { games: one ? 40 : 160, end: 56, gap: 64, mine: 40 },
         reps: one ? REPS.filter((r) => r.id === one) : REPS,
         branches: one ? [{ epd: 'x', name: 'Variante Short', ...counts, n_elo: 40, pts: 20, exp: 20 }, { epd: null, name: null, ...counts, n_elo: 3, pts: 1, exp: 1.5 }] : [],
       });
@@ -46,7 +46,7 @@ test('fichas en orden, ver todos, entrar en un repertorio y volver', async ({ pa
   await expect(sec.locator('.ficha')).toHaveCount(3, { timeout: 30_000 });
   await expect(sec.locator('.ficha').first()).toContainText(NAMES[1]);
   await expect(sec.locator('.ficha').first()).toContainText('40 partidas · 25%');
-  await expect(sec.locator('.panel .frase')).toHaveText('Te sales tú en 3 de cada 10 partidas.');
+  await expect(sec.locator('.panel .frase')).toHaveText('En 4 de cada 10 partidas, el rival juega algo que no tienes.');
   await sec.getByRole('button', { name: 'Ver los 4' }).click();
   await expect(sec.locator('.ficha')).toHaveCount(4);
   await expect(sec.locator('.ficha').nth(3)).toContainText('Pocas partidas');

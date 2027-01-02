@@ -821,8 +821,9 @@
     "salidas": {
       "recientes_one": "{{count}} partida · 3 meses",
       "recientes_other": "{{count}} partidas · 3 meses",
-      "comparar": "Si te sales tú: {{mine}}% de los puntos. Si no: {{other}}%.",
-      "deDiez": "Te sales tú en {{of10}} de cada 10 partidas.",
+      "fraseRival": "En {{of10}} de cada 10 partidas, el rival juega algo que no tienes.",
+      "fraseTu": "Te sales tú en {{of10}} de cada 10 partidas.",
+      "fraseFinal": "Llegas al final en {{of10}} de cada 10 partidas.",
       "end": "Llegas al final",
       "gap": "Se sale el rival",
       "mine": "Te sales tú",

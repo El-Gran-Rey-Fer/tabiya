@@ -2,7 +2,7 @@
 // El comportamiento del SQL lo prueba tools/pruebas-fugas.sql sobre un PostgreSQL de verdad.
 import { describe, expect, it } from 'vitest';
 import sql from '../../supabase/migrations/20261330000000_resumen_por_repertorio.sql?raw';
-import { byElo, eloDiff, fraseSalidas, signed, type SummaryTotal } from './estadisticasApi';
+import { byElo, eloDiff, fraseSalidas, signed } from './estadisticasApi';
 
 const s = (n: number, score: number, expected = 0.5) => ({ n_elo: n, pts: n * score, exp: n * expected });
 
@@ -33,14 +33,19 @@ describe('diferencia en Elo', () => {
 });
 
 describe('frase de la cabecera', () => {
-  const total = (o: Partial<SummaryTotal>): SummaryTotal => ({ games: 100, end: 30, gap: 45, mine: 25, mine_n: 25, mine_pts: 10, other_n: 75, other_pts: 45, ...o });
-  it('compara los puntos con 20 partidas o más a cada lado y 10 de diferencia', () => {
-    expect(fraseSalidas(total({}))).toEqual({ kind: 'compare', mine: 40, other: 60 });
+  const c = (end: number, gap: number, mine: number) => ({ games: end + gap + mine, end, gap, mine });
+  it('dice el trozo más grande de la barra, de cada 10 partidas', () => {
+    expect(fraseSalidas(c(30, 45, 25))).toEqual({ kind: 'gap', of10: 5 });
+    expect(fraseSalidas(c(20, 20, 60))).toEqual({ kind: 'mine', of10: 6 });
+    expect(fraseSalidas(c(70, 20, 10))).toEqual({ kind: 'end', of10: 7 });
   });
-  it('si no, cuántas veces de cada 10 te sales', () => {
-    expect(fraseSalidas(total({ mine_n: 19 }))).toEqual({ kind: 'often', of10: 3 });
-    expect(fraseSalidas(total({ mine_pts: 13 }))).toEqual({ kind: 'often', of10: 3 });
-    expect(fraseSalidas(total({ games: 0, mine: 0, mine_n: 0, other_n: 0 }))).toEqual({ kind: 'often', of10: 0 });
+  it('con empate, gana el rival, luego tú, luego el final', () => {
+    expect(fraseSalidas(c(40, 40, 20))).toEqual({ kind: 'gap', of10: 4 });
+    expect(fraseSalidas(c(40, 20, 40))).toEqual({ kind: 'mine', of10: 4 });
+    expect(fraseSalidas(c(50, 25, 25))).toEqual({ kind: 'end', of10: 5 });
+  });
+  it('100 % se dice como 10 de cada 10', () => {
+    expect(fraseSalidas(c(100, 0, 0))).toEqual({ kind: 'end', of10: 10 });
   });
 });
 

@@ -7,6 +7,8 @@ import { epdToFen } from '../../lib/store';
 
 /** Cuántas fichas se ven antes de "Ver los N". */
 const VISIBLES = 3;
+/** La frase de la tarjeta según el trozo más grande de la barra. */
+const FRASE = { gap: 'fraseRival', mine: 'fraseTu', end: 'fraseFinal' } as const;
 const pcts = (c: ExitCounts) => percentsSumming100([c.end, c.gap, c.mine]);
 
 /** La barra de las tres salidas. */
@@ -46,7 +48,7 @@ export function Cabecera({ total, recent }: { total: SummaryTotal; recent: boole
       <span className="small">{t(recent ? 'est.salidas.recientes' : 'est.nPartidas', { count: total.games })}</span>
       {total.games > 0 && (
         <>
-          <p className="frase">{frase.kind === 'compare' ? t('est.salidas.comparar', { mine: frase.mine, other: frase.other }) : t('est.salidas.deDiez', { of10: frase.of10 })}</p>
+          <p className="frase">{t(`est.salidas.${FRASE[frase.kind]}`, { of10: frase.of10 })}</p>
           <Tres counts={total} />
           <div className="tri">
             {(['end', 'gap', 'mine'] as const).map((k, i) => (
