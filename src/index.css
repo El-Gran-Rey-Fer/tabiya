@@ -618,6 +618,11 @@ div.otras .link { text-align: left; }
 .mistake .datos b { color: var(--bad); }
 .mistake .veces { font-weight: 700; font-size: 1.05rem; }
 .mistake button { justify-content: center; }
+/* Acertado hoy: en gris y con un tick grande encima (el botón sigue sirviendo). */
+.mistake { position: relative; }
+.mistake.done > :not(.hecho) { filter: grayscale(1); opacity: 0.45; }
+.mistake .hecho { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; pointer-events: none; }
+.mistake .hecho svg { width: 104px; height: 104px; padding: 18px; border-radius: 50%; background: var(--surface); color: var(--good); border: 3px solid currentColor; }
 @media (max-width: 899px) {
   .mistake-list { grid-template-columns: minmax(0, 1fr); }
   .mistake { grid-template-columns: 124px minmax(0, 1fr); grid-template-rows: auto auto; gap: 8px 12px; }

@@ -50,6 +50,10 @@ jobs:
         run: |
           createdb pruebas_fugas
           psql -d pruebas_fugas -v ON_ERROR_STOP=1 -f tools/pruebas-fugas.sql
+      - name: Probar los errores del Inicio
+        run: |
+          createdb pruebas_errores
+          psql -d pruebas_errores -v ON_ERROR_STOP=1 -f tools/pruebas-errores.sql
 
   navegador:
     # Cuando Vercel publica la vista previa de este commit, pruebas de humo contra

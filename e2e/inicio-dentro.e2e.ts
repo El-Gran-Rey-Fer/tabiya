@@ -40,7 +40,7 @@ async function mockAccount(page: Page, veteran = false, mistakes: Record<string,
     if (path === 'rpc/rep_progress') return send(db.reps.map((r) => ({ repertoire_id: r.id, due: 0, learned: 0, learning: 0 })));
     if (path === 'player_accounts') return send(db.accounts);
     if (path === 'rpc/games_page') return send({ total: 0, sum: {}, rows: [] });
-    if (path === 'rpc/recent_mistakes') return send(mistakes);
+    if (path === 'rpc/recent_mistakes_v2') return send(mistakes);
     if (path === 'rpc/today_session') return send(session);
     if (path === 'rpc/exits_stale') return send(false);
     if (path === 'user_settings') return send([{ data: db.settings }]);
@@ -107,7 +107,7 @@ test('cuenta nueva en un móvil de 390: sin desplazamiento lateral', async ({ pa
 
 const ITALIANA = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq -';
 const error = (epd: string, times: number, repeated: boolean) =>
-  ({ epd, color: 'white', played: 'd3', ply: 7, times, last_at: '2027-01-01T00:00:00Z', repertoire_id: 'rep-1', repeated });
+  ({ epd, color: 'white', played: 'd3', ply: 7, times, last_at: '2027-01-01T00:00:00Z', repertoire_id: 'rep-1', repeated, hit_at: null as string | null });
 
 test('errores repetidos: tarjetas sin la jugada buena, caben en 390 y Practicar abre el estudio', async ({ page }) => {
   const db = await mockAccount(page, true, [error(ITALIANA, 4, true)]);
@@ -124,6 +124,20 @@ test('errores repetidos: tarjetas sin la jugada buena, caben en 390 y Practicar 
   await expect(page).toHaveURL(/\/repertoires\/rep-1\/study$/);
   await page.locator('.study-exit').first().click();
   await expect(page).toHaveURL(/\/home$/);
+});
+
+test('un error acertado hoy se queda en gris con tick; el de otro día ya no sale', async ({ page }) => {
+  await mockAccount(page, true, [{ ...error(ITALIANA, 4, true), hit_at: new Date().toISOString() }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/home');
+  await expect(page.locator('.mistake.done')).toHaveCount(1);
+  await expect(page.getByRole('img', { name: 'Acertado hoy' })).toBeVisible();
+  await page.unrouteAll();
+  await mockAccount(page, true, [{ ...error(ITALIANA, 4, true), hit_at: new Date(Date.now() - 2 * 864e5).toISOString() }]);
+  await page.evaluate(() => indexedDB.deleteDatabase('tabiya'));
+  await page.reload();
+  await expect(page.locator('.hero')).toBeVisible();
+  await expect(page.locator('.mistake')).toHaveCount(0);
 });
 
 test('sin errores repetidos se titulan como los últimos; sin errores no hay bloque', async ({ page }) => {

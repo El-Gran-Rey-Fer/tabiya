@@ -689,6 +689,7 @@
     "veces_one": "{{count}} vez",
     "veces_other": "{{count}} veces",
     "ultimaVez": "Última vez: {{fecha}}",
+    "acertado": "Acertado hoy",
     "jugaste": "Jugaste",
     "pregunta": "¿Qué dice tu repertorio?",
     "practicar": "Practicar"
